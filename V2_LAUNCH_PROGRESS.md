@@ -119,3 +119,8 @@
 ## 2026-11-30 服務券封閉權限回歸測試
 - 5262570206d76f5d293e4ac520c28e87d8f9bb39：新增27項 pgTAP，檢查 anon/authenticated/service_role 對服務券分配及目錄映射的 SELECT/INSERT/UPDATE/DELETE，以及直接核銷 EXECUTE 均未授權。沿用既有 runner，累計79項 pgTAP；尚未取得執行結果。
 - 歷史 migration 0026 缺少 enterprise_esg_assets 的相依性仍待修正；未修改未確認的歷史 schema。五階段維持68/30/5/10/0%，加權20.20%。未合併、部署或修改正式資料庫。
+
+## 2026-11-30 專用 CI 改用 canonical replay
+- 1f873539805c9b1ff65cc3e6a069a98773953dba：新增 canonical replay 專用交易測試模式，沿用封存歷史及後續 migration，執行七份 pgTAP 與並發腳本，保留原驗收模式及隔離清理。
+- 68384f62820adaf91691bf3e2469bcf377c7a123：專用 CI runner 改用上述模式，避免直接重播不完整歷史。尚未確認 CI 通過，0026 相依性是否排除待實測。
+- 五階段維持68/30/5/10/0%，加權20.20%。未合併、部署或修改正式資料庫。
