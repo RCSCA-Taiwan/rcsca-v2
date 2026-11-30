@@ -134,3 +134,8 @@
 - CI 46443106873：application、backup-restore 通過；database-replay job 141933161556 失敗於企業補件舊版純文字 SQL 斷言。頁面已顯示重新送審成功及年度/12/每年6月承諾。
 - 741c5c87aaba9e77d3127c791a256a2c81991ce9：補件回歸新增三項回填斷言，SQL 比對完整四行承諾格式，保留原申請 ID、所有者與 submitted 狀態檢查。新提交 CI 尚待驗收。
 - 五階段暫維持68/30/5/10/0%，加權20.20%；交易底層已有隔離測試證據，但會員、運費、積分及前後台完整整合仍待驗收。未合併、部署或修改正式資料庫。
+
+## 2026-12-01 企業補件驗收定位修正
+- CI 46456345430 專用交易回歸成功；46456345391 application、backup-restore 成功，database-replay job 141980418316 失敗於 Playwright getByLabel 定位，而非資料回填。ARIA snapshot 證實年度、12、每年 6 月均已回填。
+- ea0f80cf16289dbf56ebf39d2912d506d63312e9：三項回填斷言改用 snapshot 對應的 combobox、spinbutton、textbox 角色及精確名稱，保留原值及 SQL 斷言。修正後 CI 尚待驗收。
+- 五階段維持68/30/5/10/0%，加權20.20%。未合併、部署或修改正式資料庫。
