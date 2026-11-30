@@ -346,9 +346,9 @@ try {
       await page.reload();
       await expect(page.getByText('Synthetic additional detail required',{exact:true})).toBeVisible();
       for(let step=0;step<2;step++) await page.getByRole('button',{name:'下一步 →',exact:true}).click();
-      await expect(page.getByLabel('承諾週期',{exact:true})).toHaveValue('yearly');
-      await expect(page.getByLabel('每期提供數量',{exact:true})).toHaveValue('12');
-      await expect(page.getByLabel('預計提供月份／季度',{exact:true})).toHaveValue('每年 6 月');
+      await expect(page.getByRole('combobox',{name:'承諾週期',exact:true})).toHaveValue('yearly');
+      await expect(page.getByRole('spinbutton',{name:'每期提供數量',exact:true})).toHaveValue('12');
+      await expect(page.getByRole('textbox',{name:'預計提供月份／季度',exact:true})).toHaveValue('每年 6 月');
       await page.getByLabel('1% 產品／服務內容＊',{exact:true}).fill('Synthetic corrected product and service description.');
       await page.getByRole('button',{name:'下一步 →',exact:true}).click();
       await page.getByRole('checkbox',{name:'我已核對單位、聯絡窗口與 1% 內容，確認資料正確。',exact:true}).check();
