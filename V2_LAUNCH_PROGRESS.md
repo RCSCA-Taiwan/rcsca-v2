@@ -115,3 +115,7 @@
 - CI 46137469276 / job 140956269220：0009、0010 已通過，0011 statement 1 缺少 private.is_enterprise_user(uuid)（42883）。
 - 1dab3c214c17875f326f409d5e657731ffaf2e58：0011 三處政策改用 0002 已建立的 public.is_enterprise_user，保留原身分、狀態與公開結果限制。待 CI 重播及後續權限驗收。
 - 五階段維持 68/30/5/10/0%，加權20.20%；52項 pgTAP 與並發尚未驗收。未合併、部署或修改正式資料庫。
+
+## 2026-11-30 服務券封閉權限回歸測試
+- 5262570206d76f5d293e4ac520c28e87d8f9bb39：新增27項 pgTAP，檢查 anon/authenticated/service_role 對服務券分配及目錄映射的 SELECT/INSERT/UPDATE/DELETE，以及直接核銷 EXECUTE 均未授權。沿用既有 runner，累計79項 pgTAP；尚未取得執行結果。
+- 歷史 migration 0026 缺少 enterprise_esg_assets 的相依性仍待修正；未修改未確認的歷史 schema。五階段維持68/30/5/10/0%，加權20.20%。未合併、部署或修改正式資料庫。
