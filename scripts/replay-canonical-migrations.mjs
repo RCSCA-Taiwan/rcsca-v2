@@ -107,8 +107,20 @@ try {
   const config = fs.readFileSync(path.join(replayRoot, "supabase", "config.toml"), "utf8");
   const projectId = config.match(/^project_id\s*=\s*"([^"]+)"/m)?.[1];
   if (!projectId) throw new Error("Disposable replay project ID missing");
+  if (process.argv.includes("--group-buy-v2")) {
+    const tests = [
+      "group_buy_v2_security", "group_buy_v2_reservation", "group_buy_v2_payment",
+      "group_buy_v2_refund", "group_buy_v2_settlement", "group_buy_v2_schedule",
+      "enterprise_stock_v2_security",
+    ];
+    for (const test of tests) {
+      run("npx", [...cli, "test", "db", path.join(projectRoot, "supabase", "tests", test + ".test.sql"), "--local", "--workdir", replayRoot]);
+    }
+    run("bash", ["scripts/test-group-buy-v2-concurrency.sh"]);
+  } else {
   run(process.execPath, ["scripts/verify-database-workflows.mjs", `supabase_db_${projectId}`]);
   run(process.execPath, ["scripts/verify-isolated-enterprise-browser.mjs", `supabase_db_${projectId}`, replayRoot]);
+  }
 } finally {
   if (stackStarted) {
     spawnSync("npx", [...cli, "stop", "--workdir", replayRoot, "--no-backup"], {
