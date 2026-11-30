@@ -346,12 +346,15 @@ try {
       await page.reload();
       await expect(page.getByText('Synthetic additional detail required',{exact:true})).toBeVisible();
       for(let step=0;step<2;step++) await page.getByRole('button',{name:'下一步 →',exact:true}).click();
+      await expect(page.getByLabel('承諾週期',{exact:true})).toHaveValue('yearly');
+      await expect(page.getByLabel('每期提供數量',{exact:true})).toHaveValue('12');
+      await expect(page.getByLabel('預計提供月份／季度',{exact:true})).toHaveValue('每年 6 月');
       await page.getByLabel('1% 產品／服務內容＊',{exact:true}).fill('Synthetic corrected product and service description.');
       await page.getByRole('button',{name:'下一步 →',exact:true}).click();
       await page.getByRole('checkbox',{name:'我已核對單位、聯絡窗口與 1% 內容，確認資料正確。',exact:true}).check();
       await page.getByRole('button',{name:'確認並送出共享合作夥伴註冊',exact:true}).click();
       await expect(page.getByRole('status')).toContainText('共享合作夥伴註冊資料已送出');
-      if(sql(`select count(*) from public.enterprise_applications where requester_user_id='${id}' and id='${signupApp}' and status='submitted' and contribution_description='Synthetic corrected product and service description.';`)!=='1') throw new Error('Correction did not reuse original registration');
+      if(sql(`select count(*) from public.enterprise_applications where requester_user_id='${id}' and id='${signupApp}' and status='submitted' and contribution_description=concat_ws(chr(10),'共享內容：Synthetic corrected product and service description.','承諾週期：年度','每期預計數量：12','預計提供時間：每年 6 月');`)!=='1') throw new Error('Correction did not reuse original registration');
       await registrationReviewer.reload();
       await registrationCard.getByPlaceholder('審核說明／需補資料').fill('Verified classified partner and consented public introduction.');
       await registrationCard.getByRole('button',{name:'核准企業身份',exact:true}).click();
