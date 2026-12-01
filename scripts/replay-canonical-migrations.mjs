@@ -114,6 +114,7 @@ try {
       "group_buy_v2_refund", "group_buy_v2_settlement", "group_buy_v2_schedule",
       "enterprise_stock_v2_security", "enterprise_confirmed_service_intake_v2",
       "admin_confirmed_service_intake_v2", "admin_verify_service_capacity_v2",
+      "admin_verify_product_intake_v2",
       "admin_service_share_plans_v2",
       "partner_service_share_submission_v2",
     ];

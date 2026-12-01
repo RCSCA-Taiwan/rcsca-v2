@@ -1,0 +1,116 @@
+'use client';
+
+import { useRef, useState, type FormEvent } from 'react';
+import { getFulfillmentClient } from '../../../lib/reward-fulfillment-api';
+
+type Workspace = {
+  plans: { id: string; title: string; enterprise_name: string; committed_quantity: number;
+    approved_points: number; received_quantity: number }[];
+  receipts: { id: string; title: string; quantity: number; physical_batch_label: string | null;
+    physical_expires_on: string | null; verified_at: string }[];
+};
+
+const errors: Record<string, string> = {
+  admin_required: '需要協會管理員權限。',
+  invalid_product_intake: '請填寫實際驗收數量、批次與驗收紀錄。',
+  product_batch_expired: '此批商品已過有效日期。',
+  product_plan_not_eligible: '此商品承諾已不符合驗收條件，請重新讀取清單。',
+  product_intake_request_mismatch: '請求與既有驗收紀錄不符，請核對最近批次。',
+};
+
+export default function ProductIntake() {
+  const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const [planId, setPlanId] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const running = useRef(false);
+  const request = useRef<{ payload: string; id: string } | null>(null);
+  const plan = workspace?.plans.find(item => item.id === planId);
+
+  async function load() {
+    const { data, error } = await getFulfillmentClient().rpc('admin_product_intake_workspace_v2');
+    if (error) throw error;
+    const current = data as unknown as Workspace;
+    setWorkspace(current);
+    setPlanId(value => current.plans.some(item => item.id === value) ? value : '');
+  }
+
+  async function run(action: () => Promise<void>, fallback: string) {
+    if (running.current) return;
+    running.current = true;
+    setBusy(true);
+    try {
+      await action();
+    } catch (error) {
+      const message = (error as { message?: string })?.message ?? '';
+      setNotice(errors[message] ?? fallback);
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!plan) return;
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const args = {
+      p_plan: plan.id,
+      p_quantity: Number(fields.get('quantity')),
+      p_batch: String(fields.get('batch') ?? '').trim(),
+      p_expires_on: String(fields.get('expires') ?? '') || null,
+      p_note: String(fields.get('note') ?? '').trim(),
+    };
+    void run(async () => {
+      const payload = JSON.stringify(args);
+      if (request.current?.payload !== payload) request.current = { payload, id: crypto.randomUUID() };
+      const { error } = await getFulfillmentClient().rpc('admin_verify_product_intake_v2', {
+        ...args, p_operation: request.current.id,
+      });
+      if (error) throw error;
+      request.current = null;
+      form.reset();
+      try {
+        await load();
+        setNotice(`已驗收並入庫 ${args.p_quantity} 份商品。`);
+      } catch {
+        setNotice('已驗收入庫。清單更新失敗，請重新讀取。');
+      }
+    }, '入庫結果尚未確認。保留原欄位重送會沿用同一筆請求。');
+  }
+
+  return <section className="panel">
+    <h2>企業商品實體驗收入庫</h2>
+    <p>只登錄實際合格的數量，並記下批次、效期及檢查結果。入庫後保留在內部庫存。</p>
+    <button type="button" disabled={busy} onClick={() => void run(async () => {
+      await load();
+      setNotice('');
+    }, '無法讀取商品承諾與驗收批次，請重試。')}>讀取商品承諾及批次</button>
+    {workspace?.plans.length === 0 && <p>目前沒有可驗收的商品承諾。</p>}
+    {!!workspace?.plans.length && <label>商品承諾<select value={planId} disabled={busy} onChange={event => setPlanId(event.target.value)}>
+      <option value="">請選擇</option>
+      {workspace.plans.map(item => <option key={item.id} value={item.id}>{item.enterprise_name}｜{item.title}</option>)}
+    </select></label>}
+    {plan && <>
+      <p>承諾 {plan.committed_quantity} 份｜已驗收 {plan.received_quantity} 份｜每份核定 {plan.approved_points} 點</p>
+      <form key={plan.id} className="partnerComposerGrid" onSubmit={submit}>
+        <label>合格入庫數量<input name="quantity" type="number" min="1" max="2147483647" required disabled={busy}/></label>
+        <label>批次識別<input name="batch" maxLength={180} required disabled={busy}/></label>
+        <label>有效日期（選填）<input name="expires" type="date" disabled={busy}/></label>
+        <label>驗收紀錄<textarea name="note" maxLength={2000} required disabled={busy}
+          placeholder="記錄規格核對、包裝狀況與排除的瑕疵數量"/></label>
+        <button disabled={busy}>確認驗收入庫</button>
+      </form>
+    </>}
+    {!!workspace?.receipts.length && <>
+      <h3>最近驗收批次</h3>
+      <ul>{workspace.receipts.map(receipt => <li key={receipt.id}>
+        {receipt.title}｜{receipt.physical_batch_label ?? '批次未標記'}｜{receipt.quantity} 份
+        {receipt.physical_expires_on && `｜效期 ${receipt.physical_expires_on}`}
+        {'｜'}{new Date(receipt.verified_at).toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei' })}
+      </li>)}</ul>
+    </>}
+    {notice && <p role="status">{notice}</p>}
+  </section>;
+}
