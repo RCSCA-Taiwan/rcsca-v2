@@ -322,6 +322,10 @@ try {
       await page.getByLabel('預計提供月份／季度',{exact:true}).fill('每年 6 月');
       await page.getByLabel('同步提案服務名稱（選填）',{exact:true}).fill('Synthetic registration service');
       await page.getByLabel('本次提案年度',{exact:true}).fill('2027');
+      await page.getByLabel('同步提案商品名稱（選填）',{exact:true}).fill('Synthetic registration product');
+      await page.getByLabel('商品規格與說明',{exact:true}).fill('Synthetic resource specifications');
+      await page.getByLabel('商品提案年度',{exact:true}).fill('2027');
+      await page.getByLabel('商品提案數量',{exact:true}).fill('8');
       await page.getByRole('checkbox',{name:/我同意審核通過後/}).check();
       await page.getByLabel('共享專業網絡公開介紹＊',{exact:true}).fill('Synthetic public event and video service.');
       await page.getByRole('button',{name:'下一步 →',exact:true}).click();
@@ -343,6 +347,7 @@ try {
       await expect(registrationCard).toContainText('分機 123');
       await expect(registrationCard).toContainText('Synthetic product and event service');
       await expect(registrationCard).toContainText('Synthetic registration service');
+      await expect(registrationCard).toContainText('Synthetic registration product');
       await registrationCard.getByPlaceholder('審核說明／需補資料').fill('Synthetic additional detail required');
       await registrationCard.getByRole('button',{name:'請補資料',exact:true}).click();
       await expect(registrationReviewer.getByText('申請狀態已更新並通知申請人。',{exact:true})).toBeVisible();
@@ -352,6 +357,7 @@ try {
       await expect(page.getByRole('combobox',{name:'承諾週期',exact:true})).toHaveValue('yearly');
       await expect(page.getByRole('spinbutton',{name:'每期提供數量',exact:true})).toHaveValue('12');
       await expect(page.getByLabel('同步提案服務名稱（選填）',{exact:true})).toHaveValue('Synthetic registration service');
+      await expect(page.getByLabel('商品提案數量',{exact:true})).toHaveValue('8');
       await expect(page.getByRole('textbox',{name:'預計提供月份／季度',exact:true})).toHaveValue('每年 6 月');
       await page.getByLabel('1% 產品／服務內容＊',{exact:true}).fill('Synthetic corrected product and service description.');
       await page.getByRole('button',{name:'下一步 →',exact:true}).click();
@@ -365,7 +371,10 @@ try {
       await expect(registrationReviewer.getByText('企業已核准，申請帳號已連結企業身份。',{exact:true})).toBeVisible();
       if(sql(`select count(*) from public.enterprise_share_plans where registration_application_id='${signupApp}'
         and title='Synthetic registration service' and description='Synthetic corrected product and service description.'
-        and status='proposed' and committed_quantity=12 and approved_points is null;`)!=='1') throw new Error('Approval did not stage the corrected service commitment');
+        and resource_type='service' and status='proposed' and committed_quantity=12 and approved_points is null;`)!=='1') throw new Error('Approval did not stage the corrected service commitment');
+      if(sql(`select count(*) from public.enterprise_share_plans where registration_application_id='${signupApp}'
+        and resource_type='product' and title='Synthetic registration product' and description='Synthetic resource specifications'
+        and status='proposed' and committed_quantity=8 and approved_points is null;`)!=='1') throw new Error('Approval did not stage the product commitment');
       await page.goto('http://127.0.0.1:3301/1percent-network/directory');
       await page.getByRole('textbox',{name:'搜尋名稱、產業、地區或服務',exact:true}).fill(signupCompany);
       await page.getByRole('combobox').selectOption('events.planning');

@@ -5,6 +5,7 @@ import {networkCategoryPath} from "../../../lib/network-taxonomy";
 import SharePointsReview from "../components/SharePointsReview";
 type A = {
   industry_code?:string|null;professional_codes?:string[];network_public_consent?:boolean;network_public_description?:string|null;
+  product_commitment?: {title:string;year:number;quarter:number|null;quantity:number}|null;
   service_commitment?: {title:string;year:number;quarter:number|null;quantity:number}|null;
   industry?:string|null;address?:string|null;website_url?:string|null;contact_title?:string|null;phone_extension?:string|null;mobile?:string|null;contribution_kind?:string|null;contribution_description?:string|null;
   id: string;
@@ -30,7 +31,7 @@ export default function LiveEnterpriseApplications() {
     const { data, error } = await s
       .from("enterprise_applications")
       .select(
-        "id,company_name,tax_id,contact_name,contact_email,contact_phone,region,share_options,direction,status,created_at,industry,address,website_url,contact_title,phone_extension,mobile,contribution_kind,contribution_description,service_commitment,industry_code,professional_codes,network_public_consent,network_public_description",
+        "id,company_name,tax_id,contact_name,contact_email,contact_phone,region,share_options,direction,status,created_at,industry,address,website_url,contact_title,phone_extension,mobile,contribution_kind,contribution_description,product_commitment,service_commitment,industry_code,professional_codes,network_public_consent,network_public_description",
       )
       .in("status", ["submitted", "under_review", "needs_info"])
       .order("created_at", { ascending: true });
@@ -107,6 +108,7 @@ export default function LiveEnterpriseApplications() {
                 {a.industry&&<p>主要產業：{a.industry_code?networkCategoryPath(a.industry_code):a.industry}</p>}{!!a.professional_codes?.length&&<p>其他專業／服務：{a.professional_codes.map(networkCategoryPath).join("、")}</p>}{a.industry_code&&<p>公開網絡：{a.network_public_consent?"已同意核准後自動公開":"僅建立分類對應，不公開"}</p>}{a.network_public_consent&&<p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>網絡公開介紹：{a.network_public_description}</p>}
                 {a.address&&<p>企業/團體/店家地址：{a.address}</p>}
                 {a.website_url&&<p>網站：{a.website_url}</p>}
+                {a.product_commitment&&<p>同步商品提案：{a.product_commitment.title}｜{a.product_commitment.year} 年{a.product_commitment.quarter?`第 ${a.product_commitment.quarter} 季`:'度'}｜{a.product_commitment.quantity} 份</p>}
                 {a.service_commitment&&<p>同步服務提案：{a.service_commitment.title}｜{a.service_commitment.year} 年{a.service_commitment.quarter?`第 ${a.service_commitment.quarter} 季`:'度'}｜{a.service_commitment.quantity} 席</p>}
                 {a.contribution_description&&<p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>1% 產品／服務內容：{a.contribution_description}</p>}
                 <details>

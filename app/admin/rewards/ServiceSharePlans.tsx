@@ -6,6 +6,7 @@ import { getFulfillmentClient } from '../../../lib/reward-fulfillment-api';
 
 type Plan = {
   id: string;
+  resource_type?: 'product' | 'service';
   title: string;
   description: string | null;
   specification?: string | null;
@@ -141,13 +142,13 @@ export default function ServiceSharePlans() {
         ...args, p_operation: operation(args),
       });
       if (error) throw error;
-      await finish(form, args.p_decision === 'approved' ? '已核准，可接續辦理服務批次驗收。' : '已記錄退回。');
+      await finish(form, args.p_decision === 'approved' ? (plan.resource_type==='product'?'商品承諾已核准，待實體驗收。':'已核准，可接續辦理服務批次驗收。') : '已記錄退回。');
     });
   }
 
   return (
     <section className="panel">
-      <h2>企業服務承諾與點數審核</h2>
+      <h2>企業共享承諾與點數審核</h2>
       <form className="partnerComposerGrid" onSubmit={event => {
         event.preventDefault();
         void run(async () => { await load(); setNotice(''); });
@@ -181,12 +182,12 @@ export default function ServiceSharePlans() {
           {queue.plans.length > 0 && (
             <label>待審承諾<select value={planId} onChange={event => setPlanId(event.target.value)} disabled={busy}>
               <option value="">請選擇</option>
-              {queue.plans.map(item => <option key={item.id} value={item.id}>{item.enterprise_name}｜{item.title}</option>)}
+              {queue.plans.map(item => <option key={item.id} value={item.id}>{item.enterprise_name}｜{item.resource_type==='product'?'商品':'服務'}｜{item.title}</option>)}
             </select></label>
           )}
           {plan && (
             <>
-              <p>{plan.period_year} 年{plan.period_quarter ? `第 ${plan.period_quarter} 季` : '度'} · 承諾 {plan.committed_quantity} 席</p>
+              <p>{plan.period_year} 年{plan.period_quarter ? `第 ${plan.period_quarter} 季` : '度'} · 承諾 {plan.committed_quantity} {plan.resource_type==='product'?'份':'席'}</p>
               <p>{plan.description}</p>
               <ServiceSharePhotos key={plan.id} planId={plan.id}/>
               {plan.specification && <p>服務規格：{plan.specification}</p>}
@@ -197,7 +198,7 @@ export default function ServiceSharePlans() {
                 : plan.policy_id ? '此政策無法計算有效的建議點數。' : '目前無有效換算政策，請手動核定並記錄原因。'}</p>
               {plan.policy_id && <p>換算政策版本 {plan.policy_id}</p>}
               <form key={plan.id} className="partnerComposerGrid" onSubmit={review}>
-                <label>審核結果<select name="decision"><option value="approved">核准</option><option value="needs_info">請企業補件</option><option value="rejected">退回</option></select></label>
+                <label>審核結果<select name="decision"><option value="approved">核准</option>{plan.resource_type!=='product'&&<option value="needs_info">請企業補件</option>}<option value="rejected">退回</option></select></label>
                 <label>核定點數<input name="points" type="number" min="1" max="2147483647"/></label>
                 <label>審核原因<textarea name="note" maxLength={2000}/></label>
                 <button disabled={busy}>儲存審核結果</button>
