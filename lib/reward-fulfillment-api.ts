@@ -10,6 +10,8 @@ type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Fun
  reward_fulfillment_action:{Args:{p_redemption:string;p_action:string;p_note?:string;p_slot?:string|null;p_carrier?:string;p_tracking?:string};Returns:undefined};
  admin_reward_fulfillment_catalog:{Args:Record<PropertyKey,never>;Returns:Json};
  admin_upsert_reward_with_fulfillment:{Args:{p_catalog:Json;p_settings:Json};Returns:string};
+ partner_service_share_workspace_v2:{Args:Record<PropertyKey,never>;Returns:Json};
+ partner_submit_service_share_plan_v2:{Args:{p_operation:string;p_enterprise:string;p_title:string;p_description:string;p_specification:string;p_year:number;p_quarter:number|null;p_quantity:number;p_reference_value:number;p_reference_evidence:string};Returns:string};
  admin_service_share_plan_queue_v2:{Args:{p_enterprise_search:string};Returns:Json};
  admin_create_service_share_plan_v2:{Args:{p_operation:string;p_enterprise:string;p_title:string;p_description:string;p_year:number;p_quarter:number|null;p_quantity:number;p_reference_value:number;p_reference_evidence:string};Returns:string};
  admin_review_service_share_plan_v2:{Args:{p_plan:string;p_operation:string;p_decision:string;p_points:number|null;p_note:string;p_expected_policy:string|null;p_expected_suggestion:number|null};Returns:string};

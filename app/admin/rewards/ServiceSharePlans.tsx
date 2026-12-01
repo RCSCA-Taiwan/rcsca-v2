@@ -7,6 +7,7 @@ type Plan = {
   id: string;
   title: string;
   description: string | null;
+  specification?: string | null;
   enterprise_name: string;
   period_year: number;
   period_quarter: number | null;
@@ -172,6 +173,7 @@ export default function ServiceSharePlans() {
             <>
               <p>{plan.period_year} 年{plan.period_quarter ? `第 ${plan.period_quarter} 季` : '度'} · 承諾 {plan.committed_quantity} 席</p>
               <p>{plan.description}</p>
+              {plan.specification && <p>服務規格：{plan.specification}</p>}
               <p>參考市價 {plan.reference_value_twd == null ? '未提供' : `NT$ ${plan.reference_value_twd}`} · {plan.reference_value_evidence || '未提供佐證'}</p>
               <p>{plan.suggested_points != null
                 ? `建議 ${plan.suggested_points} 點（每元 ${plan.points_per_twd} 點，進位至 ${plan.rounding_increment} 點的倍數）`

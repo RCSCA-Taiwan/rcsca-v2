@@ -1,0 +1,114 @@
+'use client';
+
+import { useRef, useState, type FormEvent } from 'react';
+import { getFulfillmentClient } from '../../../lib/reward-fulfillment-api';
+
+type Workspace = {
+  enterprises: { id: string; name: string; can_submit: boolean }[];
+  plans: { id: string; enterprise_id: string; title: string; period_year: number;
+    period_quarter: number | null; committed_quantity: number; status: string;
+    approved_points: number | null; points_review_note: string | null }[];
+};
+
+const statuses: Record<string, string> = {
+  proposed: '待審核', accepted: '已核准，待驗收', completed: '已完成', withdrawn: '已退回或撤回',
+};
+
+export default function ServiceCommitments() {
+  const [data, setData] = useState<Workspace | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const running = useRef(false);
+  const request = useRef<{ payload: string; id: string } | null>(null);
+
+  async function load() {
+    const result = await getFulfillmentClient().rpc('partner_service_share_workspace_v2');
+    if (result.error) throw result.error;
+    setData(result.data as unknown as Workspace);
+  }
+
+  async function run(action: () => Promise<void>, fallback: string) {
+    if (running.current) return;
+    running.current = true;
+    setBusy(true);
+    try {
+      await action();
+    } catch (error) {
+      const code = (error as { message?: string })?.message;
+      setNotice(code === 'enterprise_editor_required'
+        ? '須由已核准企業的管理員或編輯者送審。'
+        : code === 'invalid_service_share_plan' ? '請核對服務說明、規格、期別、名額與市價佐證。' : fallback);
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const field = (key: string) => String(fields.get(key) ?? '').trim();
+    const args = {
+      p_enterprise: field('enterprise'), p_title: field('title'), p_description: field('description'),
+      p_specification: field('specification'), p_year: Number(field('year')), p_quarter: Number(field('quarter')) || null,
+      p_quantity: Number(field('quantity')), p_reference_value: Number(field('value')), p_reference_evidence: field('evidence'),
+    };
+    void run(async () => {
+      const payload = JSON.stringify(args);
+      if (request.current?.payload !== payload) request.current = { payload, id: crypto.randomUUID() };
+      const { error } = await getFulfillmentClient().rpc('partner_submit_service_share_plan_v2', {
+        ...args, p_operation: request.current.id,
+      });
+      if (error) throw error;
+      request.current = null;
+      form.reset();
+      try {
+        await load();
+        setNotice('服務承諾已送交協會審核。');
+      } catch {
+        setNotice('服務承諾已送審。清單更新失敗，請重新讀取。');
+      }
+    }, '送審結果尚未確認。保留原欄位重送會沿用同一筆請求。');
+  }
+
+  const companies = data?.enterprises.filter(company => company.can_submit) ?? [];
+
+  return <section className="panel">
+    <h2>企業服務共享承諾</h2>
+    <p>依季度或年度提交服務內容，由協會審核點數與確認可履行名額。</p>
+    <button type="button" disabled={busy} onClick={() => void run(async () => {
+      await load();
+      setNotice('');
+    }, '無法讀取企業服務承諾，請重試。')}>讀取服務承諾</button>
+    {data && <>
+      {companies.length > 0 ? (
+        <form className="partnerComposerGrid" onSubmit={submit}>
+          <label>企業<select name="enterprise" required defaultValue=""><option value="">請選擇</option>
+            {companies.map(company => <option key={company.id} value={company.id}>{company.name}</option>)}
+          </select></label>
+          <label>服務名稱<input name="title" required maxLength={180}/></label>
+          <label>服務介紹<textarea name="description" required maxLength={4000}/></label>
+          <label>服務規格<textarea name="specification" required maxLength={4000}
+            placeholder="例如時長、地點、包含項目、適用日期與預約條件"/></label>
+          <label>年度<input name="year" type="number" required min="2026" max="2100"/></label>
+          <label>承諾週期<select name="quarter" defaultValue=""><option value="">整年度</option>
+            {[1, 2, 3, 4].map(quarter => <option key={quarter} value={quarter}>第 {quarter} 季</option>)}
+          </select></label>
+          <label>承諾名額<input name="quantity" type="number" required min="1" max="2147483647"/></label>
+          <label>參考市價（新台幣）<input name="value" type="number" required min="1" max="9999999999"/></label>
+          <label>市價佐證<textarea name="evidence" required maxLength={2000}/></label>
+          <button disabled={busy}>送出服務承諾</button>
+        </form>
+      ) : <p>已核准企業的管理員或編輯者可送審。</p>}
+      {data.plans.length === 0 && <p>目前沒有服務承諾紀錄。</p>}
+      {data.plans.map(plan => <article key={plan.id}>
+        <h3>{plan.title}</h3>
+        <p>{data.enterprises.find(company => company.id === plan.enterprise_id)?.name} · {plan.period_year} 年{plan.period_quarter ? `第 ${plan.period_quarter} 季` : '度'} · {plan.committed_quantity} 席 · {statuses[plan.status]}</p>
+        {plan.approved_points != null && <p>核定 {plan.approved_points} 點</p>}
+        {plan.points_review_note && <p>審核說明：{plan.points_review_note}</p>}
+      </article>)}
+    </>}
+    {notice && <p role="status">{notice}</p>}
+  </section>;
+}

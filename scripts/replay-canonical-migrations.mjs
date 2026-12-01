@@ -115,6 +115,7 @@ try {
       "enterprise_stock_v2_security", "enterprise_confirmed_service_intake_v2",
       "admin_confirmed_service_intake_v2", "admin_verify_service_capacity_v2",
       "admin_service_share_plans_v2",
+      "partner_service_share_submission_v2",
     ];
     for (const test of tests) {
       run("npx", [...cli, "test", "db", path.join(projectRoot, "supabase", "tests", test + ".test.sql"), "--local", "--workdir", replayRoot]);
