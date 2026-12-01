@@ -83,8 +83,9 @@ try {
     .replace(/^site_url\s*=.*$/m, 'site_url = "http://127.0.0.1:3301"')
     .replace(/^additional_redirect_urls\s*=.*$/m, 'additional_redirect_urls = ["http://127.0.0.1:3301/**"]');
   fs.writeFileSync(authConfigPath, authConfig);
-  run("npx", [...cli, "start", "--workdir", replayRoot]);
+  // A failed start can leave partially created containers behind.
   stackStarted = true;
+  run("npx", [...cli, "start", "--workdir", replayRoot]);
   run("npx", [
     ...cli,
     "db",
