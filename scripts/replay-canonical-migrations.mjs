@@ -112,7 +112,7 @@ try {
     const tests = [
       "group_buy_v2_security", "group_buy_v2_reservation", "group_buy_v2_payment",
       "group_buy_v2_refund", "group_buy_v2_settlement", "group_buy_v2_schedule",
-      "enterprise_stock_v2_security",
+      "enterprise_stock_v2_security", "enterprise_confirmed_service_intake_v2",
     ];
     for (const test of tests) {
       run("npx", [...cli, "test", "db", path.join(projectRoot, "supabase", "tests", test + ".test.sql"), "--local", "--workdir", replayRoot]);

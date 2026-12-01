@@ -1,0 +1,70 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+set local search_path=public,extensions;
+select plan(13);
+
+insert into auth.users(id) values ('aa100000-0000-4000-8000-000000000001');
+insert into public.enterprises(id,tax_id,legal_name)
+values ('aa200000-0000-4000-8000-000000000001','98324567','Service intake fixture');
+insert into public.enterprise_share_plans(
+  id,enterprise_id,period_year,resource_type,title,approved_points,committed_quantity,status,valid_from,valid_until
+)
+values (
+  'aa300000-0000-4000-8000-000000000001','aa200000-0000-4000-8000-000000000001',
+  2026,'service','Service intake fixture',50,5,'accepted','2026-12-01','2027-12-31'
+);
+insert into public.enterprise_share_receipts(id,plan_id,quantity,kind,verified_at,verified_by)
+values
+  ('aa400000-0000-4000-8000-000000000001','aa300000-0000-4000-8000-000000000001',1,
+   'confirmed_service_capacity',now(),'aa100000-0000-4000-8000-000000000001'),
+  ('aa400000-0000-4000-8000-000000000002','aa300000-0000-4000-8000-000000000001',1,
+   'confirmed_service_capacity',null,null);
+insert into public.reward_catalog(id,enterprise_id,category,title,point_cost,fulfillment_type)
+select ('aa500000-0000-4000-8000-00000000000'||n)::uuid,
+  'aa200000-0000-4000-8000-000000000001','daily','Service fixture',
+  case when n=3 then 51 else 50 end,'service'
+from generate_series(1,3) n;
+
+create function pg_temp.intake(
+  p_operation uuid, p_receipt uuid default 'aa400000-0000-4000-8000-000000000001',
+  p_reward uuid default 'aa500000-0000-4000-8000-000000000001',
+  p_booking text default 'Book in advance'
+)
+returns uuid language sql as $$
+  select public.enterprise_confirmed_service_intake_v2(
+    p_receipt,p_reward,p_operation,'aa100000-0000-4000-8000-000000000001',
+    'appointment',p_booking,'One appointment'
+  )
+$$;
+
+select throws_ok($q$select pg_temp.intake('aa600000-0000-4000-8000-000000000001',
+  'aa400000-0000-4000-8000-000000000002')$q$,'P0001','Service receipt not eligible','unverified capacity rejected');
+select throws_ok($q$select pg_temp.intake('aa600000-0000-4000-8000-000000000001',
+  p_reward=>'aa500000-0000-4000-8000-000000000003')$q$,'P0001','Service catalog item not eligible','points must match');
+select throws_ok($q$select pg_temp.intake('aa600000-0000-4000-8000-000000000001',
+  p_booking=>' ')$q$,'P0001','Invalid service intake details','booking conditions required');
+select is((select count(*) from public.enterprise_service_catalog_v2
+  where receipt_id in ('aa400000-0000-4000-8000-000000000001','aa400000-0000-4000-8000-000000000002')),
+  0::bigint,'failed intake leaves no catalog mapping');
+
+select is(pg_temp.intake('aa600000-0000-4000-8000-000000000001'),
+  'aa600000-0000-4000-8000-000000000001'::uuid,'verified service enters inventory');
+select is(pg_temp.intake('aa600000-0000-4000-8000-000000000001'),
+  'aa600000-0000-4000-8000-000000000001'::uuid,'identical retry returns original voucher');
+select throws_ok($q$select pg_temp.intake('aa600000-0000-4000-8000-000000000001',
+  p_booking=>'Changed conditions')$q$,'P0001','Service intake request mismatch','retry cannot change terms');
+select throws_ok($q$select pg_temp.intake('aa600000-0000-4000-8000-000000000002',
+  p_reward=>'aa500000-0000-4000-8000-000000000002')$q$,'P0001','Service receipt already mapped','receipt cannot change catalog');
+select throws_ok($q$select pg_temp.intake('aa600000-0000-4000-8000-000000000002')$q$,
+  'P0001','Verified service capacity exhausted','cannot exceed verified quantity');
+select ok((select status='available' and serial_number<>id::text and redeemed_at is null
+  and valid_from='2026-12-01'::date and valid_until='2027-12-31'::date
+  from public.enterprise_service_vouchers where id='aa600000-0000-4000-8000-000000000001'),
+  'voucher inherits dates and receives a separate serial without being issued');
+select ok(not has_function_privilege(role_name,
+  'public.enterprise_confirmed_service_intake_v2(uuid,uuid,uuid,uuid,text,text,text)','EXECUTE'),
+  role_name || ' cannot invoke internal intake')
+from unnest(array['anon','authenticated','service_role']) as roles(role_name);
+
+select * from finish();
+rollback;
