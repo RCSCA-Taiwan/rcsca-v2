@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState, type FormEvent } from 'react';
+import ServiceCapacityVerification from './ServiceCapacityVerification';
 import { getFulfillmentClient } from '../../../lib/reward-fulfillment-api';
 
 type Receipt = {
@@ -100,6 +101,8 @@ export default function ConfirmedServiceIntake() {
   }
 
   return (
+    <>
+    <ServiceCapacityVerification onVerified={refresh}/>
     <section className="panel">
       <h2>已驗收服務名額入庫</h2>
       <p>每次入庫 1 席已驗收名額。入庫後保留為目錄草稿，供後續發券流程使用。</p>
@@ -125,5 +128,6 @@ export default function ConfirmedServiceIntake() {
       )}
       {notice && <p role="status">{notice}</p>}
     </section>
+    </>
   );
 }
