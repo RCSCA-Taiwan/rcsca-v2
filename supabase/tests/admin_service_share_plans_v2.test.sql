@@ -27,9 +27,13 @@ select lives_ok($q$select public.admin_create_service_share_plan_v2(
  'ad300000-0000-4000-8000-000000000001','ad200000-0000-4000-8000-000000000001',
  'Commitment fixture','Studio session',2027,2,5,101,'Price list'
 )$q$,'creation retries safely');
+select set_config('test.share_plan_version',(
+ select item->>'updated_at' from jsonb_array_elements(public.admin_service_share_plan_queue_v2()->'plans') item
+ where item->>'id'='ad300000-0000-4000-8000-000000000001'
+),true);
 select is((select count(*) from public.admin_confirmable_service_plans_v2() where plan_id='ad300000-0000-4000-8000-000000000001'),0::bigint,'proposal cannot be verified');
-select throws_ok($q$select public.admin_review_service_share_plan_v2(
- 'ad300000-0000-4000-8000-000000000001','ad400000-0000-4000-8000-000000000001','approved',220,'',null,null
+select throws_ok($q$select public.admin_review_service_share_plan_version_v2(
+ 'ad300000-0000-4000-8000-000000000001','ad400000-0000-4000-8000-000000000001','approved',220,'',null,null,current_setting('test.share_plan_version')::timestamptz
 )$q$,'P0001','service_share_review_reason_required','manual points without policy require reason');
 reset role;
 
@@ -39,16 +43,16 @@ set local role authenticated;
 select is((select (item->>'suggested_points')::integer
  from jsonb_array_elements(public.admin_service_share_plan_queue_v2()->'plans') item
  where item->>'id'='ad300000-0000-4000-8000-000000000001'),210,'uses effective policy and rounds up');
-select throws_ok($q$select public.admin_review_service_share_plan_v2(
- 'ad300000-0000-4000-8000-000000000001','ad400000-0000-4000-8000-000000000001','approved',210,'',null,null
+select throws_ok($q$select public.admin_review_service_share_plan_version_v2(
+ 'ad300000-0000-4000-8000-000000000001','ad400000-0000-4000-8000-000000000001','approved',210,'',null,null,current_setting('test.share_plan_version')::timestamptz
 )$q$,'P0001','service_share_suggestion_changed','refresh required after policy change');
-select lives_ok($q$select public.admin_review_service_share_plan_v2(
+select lives_ok($q$select public.admin_review_service_share_plan_version_v2(
  'ad300000-0000-4000-8000-000000000001','ad400000-0000-4000-8000-000000000001','approved',220,'Reviewed service scope',
- 'ad500000-0000-4000-8000-000000000001',210
+ 'ad500000-0000-4000-8000-000000000001',210,current_setting('test.share_plan_version')::timestamptz
 )$q$,'explicit decision saves approved points');
-select lives_ok($q$select public.admin_review_service_share_plan_v2(
+select lives_ok($q$select public.admin_review_service_share_plan_version_v2(
  'ad300000-0000-4000-8000-000000000001','ad400000-0000-4000-8000-000000000001','approved',220,'Reviewed service scope',
- 'ad500000-0000-4000-8000-000000000001',210
+ 'ad500000-0000-4000-8000-000000000001',210,current_setting('test.share_plan_version')::timestamptz
 )$q$,'identical review retry succeeds');
 select is((select approved_points from public.admin_confirmable_service_plans_v2()
  where plan_id='ad300000-0000-4000-8000-000000000001'),220,'approved service becomes available for verification');

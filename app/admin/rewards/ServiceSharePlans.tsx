@@ -8,6 +8,8 @@ type Plan = {
   title: string;
   description: string | null;
   specification?: string | null;
+  supplement_text?: string | null;
+  updated_at: string;
   enterprise_name: string;
   period_year: number;
   period_quarter: number | null;
@@ -23,6 +25,8 @@ type Plan = {
 type Queue = { enterprises: { id: string; name: string }[]; plans: Plan[] };
 
 const errors: Record<string, string> = {
+  service_share_plan_changed: '承諾內容或狀態已變更，請重新讀取清單。',
+  invalid_service_supplement: '請填寫需補件的內容，最多 2,000 字。',
   admin_required: '需要協會管理員權限。',
   invalid_service_share_plan: '請填妥服務、承諾期間、名額、整數參考市價與佐證。',
   service_share_enterprise_not_eligible: '此企業目前無法登錄，請重新查詢。',
@@ -120,9 +124,19 @@ export default function ServiceSharePlans() {
       p_note: String(fields.get('note')).trim(),
       p_expected_policy: plan.policy_id,
       p_expected_suggestion: plan.suggested_points,
+      p_expected_updated_at: plan.updated_at,
     };
     void run(async () => {
-      const { error } = await getFulfillmentClient().rpc('admin_review_service_share_plan_v2', {
+      if (args.p_decision === 'needs_info') {
+        const { error } = await getFulfillmentClient().rpc('admin_request_service_share_supplement_v2', {
+          p_plan: args.p_plan, p_operation: operation(args),
+          p_expected_updated_at: args.p_expected_updated_at, p_note: args.p_note,
+        });
+        if (error) throw error;
+        await finish(form, '已請企業補件。');
+        return;
+      }
+      const { error } = await getFulfillmentClient().rpc('admin_review_service_share_plan_version_v2', {
         ...args, p_operation: operation(args),
       });
       if (error) throw error;
@@ -174,13 +188,14 @@ export default function ServiceSharePlans() {
               <p>{plan.period_year} 年{plan.period_quarter ? `第 ${plan.period_quarter} 季` : '度'} · 承諾 {plan.committed_quantity} 席</p>
               <p>{plan.description}</p>
               {plan.specification && <p>服務規格：{plan.specification}</p>}
+              {plan.supplement_text && <p style={{whiteSpace:"pre-wrap"}}>企業最新補件：{plan.supplement_text}</p>}
               <p>參考市價 {plan.reference_value_twd == null ? '未提供' : `NT$ ${plan.reference_value_twd}`} · {plan.reference_value_evidence || '未提供佐證'}</p>
               <p>{plan.suggested_points != null
                 ? `建議 ${plan.suggested_points} 點（每元 ${plan.points_per_twd} 點，進位至 ${plan.rounding_increment} 點的倍數）`
                 : plan.policy_id ? '此政策無法計算有效的建議點數。' : '目前無有效換算政策，請手動核定並記錄原因。'}</p>
               {plan.policy_id && <p>換算政策版本 {plan.policy_id}</p>}
               <form key={plan.id} className="partnerComposerGrid" onSubmit={review}>
-                <label>審核結果<select name="decision"><option value="approved">核准</option><option value="rejected">退回</option></select></label>
+                <label>審核結果<select name="decision"><option value="approved">核准</option><option value="needs_info">請企業補件</option><option value="rejected">退回</option></select></label>
                 <label>核定點數<input name="points" type="number" min="1" max="2147483647"/></label>
                 <label>審核原因<textarea name="note" maxLength={2000}/></label>
                 <button disabled={busy}>儲存審核結果</button>

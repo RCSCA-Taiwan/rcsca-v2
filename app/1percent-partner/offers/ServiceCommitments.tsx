@@ -7,11 +7,11 @@ type Workspace = {
   enterprises: { id: string; name: string; can_submit: boolean }[];
   plans: { id: string; enterprise_id: string; title: string; period_year: number;
     period_quarter: number | null; committed_quantity: number; status: string;
-    approved_points: number | null; points_review_note: string | null }[];
+    approved_points: number | null; points_review_note: string | null; supplement_request_id: string | null }[];
 };
 
 const statuses: Record<string, string> = {
-  proposed: '待審核', accepted: '已核准，待驗收', completed: '已完成', withdrawn: '已退回或撤回',
+  needs_info: '待補件', proposed: '待審核', accepted: '已核准，待驗收', completed: '已完成', withdrawn: '已退回或撤回',
 };
 
 export default function ServiceCommitments() {
@@ -72,6 +72,37 @@ export default function ServiceCommitments() {
     }, '送審結果尚未確認。保留原欄位重送會沿用同一筆請求。');
   }
 
+  function resubmit(event: FormEvent<HTMLFormElement>, planId: string, requestId: string) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const content = String(new FormData(form).get('supplement') ?? '').trim();
+    if (!content) {
+      setNotice('請填寫補件內容。');
+      return;
+    }
+    const args = { p_plan: planId, p_request: requestId, p_content: content };
+    void run(async () => {
+      const payload = JSON.stringify(args);
+      if (request.current?.payload !== payload) request.current = { payload, id: crypto.randomUUID() };
+      const { error } = await getFulfillmentClient().rpc('partner_resubmit_service_share_plan_v2', {
+        ...args, p_operation: request.current.id,
+      });
+      if (error?.message === 'service_share_plan_changed') {
+        setNotice('補件狀態已變更，請重新讀取承諾。');
+        return;
+      }
+      if (error) throw error;
+      request.current = null;
+      form.reset();
+      try {
+        await load();
+        setNotice('補件已送出，原承諾已回到待審核。');
+      } catch {
+        setNotice('補件已送出。清單更新失敗，請重新讀取。');
+      }
+    }, '補件結果尚未確認。保留原欄位重送會沿用同一筆請求。');
+  }
+
   const companies = data?.enterprises.filter(company => company.can_submit) ?? [];
 
   return <section className="panel">
@@ -107,6 +138,14 @@ export default function ServiceCommitments() {
         <p>{data.enterprises.find(company => company.id === plan.enterprise_id)?.name} · {plan.period_year} 年{plan.period_quarter ? `第 ${plan.period_quarter} 季` : '度'} · {plan.committed_quantity} 席 · {statuses[plan.status]}</p>
         {plan.approved_points != null && <p>核定 {plan.approved_points} 點</p>}
         {plan.points_review_note && <p>審核說明：{plan.points_review_note}</p>}
+        {plan.status === 'needs_info' && plan.supplement_request_id && companies.some(company => company.id === plan.enterprise_id) && (
+          <form key={plan.supplement_request_id} className="partnerComposerGrid" onSubmit={event => {
+            if (plan.supplement_request_id) resubmit(event, plan.id, plan.supplement_request_id);
+          }}>
+            <label>補件內容<textarea name="supplement" required maxLength={4000} disabled={busy}/></label>
+            <button disabled={busy}>補件並送回審核</button>
+          </form>
+        )}
       </article>)}
     </>}
     {notice && <p role="status">{notice}</p>}
