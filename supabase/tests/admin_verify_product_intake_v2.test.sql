@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(11);
+select plan(19);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('af100000-0000-4000-8000-000000000001','stock-admin@example.invalid','{}'),
@@ -51,5 +51,33 @@ select is((select count(*) from public.enterprise_share_receipts r
  and s.points_per_unit=75),1::bigint,'receipt and stock preserve actual quantity and authorized points');
 select is((select count(*) from public.enterprise_reward_stock_catalog_v2
  where receipt_id='af400000-0000-4000-8000-000000000001'),0::bigint,'no publication mapping created');
+set local role authenticated;
+select lives_ok($q$select public.admin_link_product_batch_v2('af400000-0000-4000-8000-000000000001')$q$,'verified batch links to draft');
+select lives_ok($q$select public.admin_link_product_batch_v2('af400000-0000-4000-8000-000000000001')$q$,'link retry is safe');
+reset role;
+select is((select count(*) from public.audit_logs where action='physical_stock_catalog_linked_v2'
+ and subject_id='af400000-0000-4000-8000-000000000001'),1::bigint,'link recorded only once');
+select is((select c.status::text from public.reward_catalog c join public.enterprise_reward_stock_catalog_v2 l on l.reward_id=c.id
+ where l.receipt_id='af400000-0000-4000-8000-000000000001'),'draft','catalog stays private');
+select throws_ok($q$update public.reward_catalog set status='approved' where id=(
+ select reward_id from public.enterprise_reward_stock_catalog_v2 where receipt_id='af400000-0000-4000-8000-000000000001'
+)$q$,'P0001','product_inventory_catalog_locked','legacy publication blocked');
+
+insert into public.reward_catalog(id,category,title,point_cost,status,fulfillment_type)
+ values ('af500000-0000-4000-8000-000000000001','daily','Expiry filter fixture',75,'approved','delivery');
+insert into public.enterprise_share_receipts(id,plan_id,quantity,kind,verified_at,verified_by,physical_expires_on)
+values ('af400000-0000-4000-8000-000000000002','af300000-0000-4000-8000-000000000001',2,
+ 'physical_stock',now(),'af100000-0000-4000-8000-000000000001','2001-01-01');
+select public.enterprise_reward_stock_intake_v2('af400000-0000-4000-8000-000000000002');
+set local role authenticated;
+select throws_ok($q$select public.admin_link_product_batch_v2('af400000-0000-4000-8000-000000000002')$q$,
+ 'P0001','product_batch_not_eligible','expired batch cannot link');
+reset role;
+insert into public.enterprise_reward_stock_catalog_v2(receipt_id,reward_id,linked_by)
+values ('af400000-0000-4000-8000-000000000002','af500000-0000-4000-8000-000000000001','af100000-0000-4000-8000-000000000001');
+select is(public.enterprise_reward_available_v2('af500000-0000-4000-8000-000000000001'),0::bigint,'expired batch excluded from available quantity');
+select throws_ok($q$select public.enterprise_stock_reserve_v2(
+ 'af100000-0000-4000-8000-000000000002','af600000-0000-4000-8000-000000000001','af500000-0000-4000-8000-000000000001',1
+)$q$,'P0001','Insufficient verified stock','expired batch cannot be allocated');
 select * from finish();
 rollback;

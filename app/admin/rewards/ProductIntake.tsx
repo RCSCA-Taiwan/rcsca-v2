@@ -7,12 +7,13 @@ type Workspace = {
   plans: { id: string; title: string; enterprise_name: string; committed_quantity: number;
     approved_points: number; received_quantity: number }[];
   receipts: { id: string; title: string; quantity: number; physical_batch_label: string | null;
-    physical_expires_on: string | null; verified_at: string }[];
+    physical_expires_on: string | null; verified_at: string; catalog_draft_id: string | null; expired: boolean }[];
 };
 
 const errors: Record<string, string> = {
   admin_required: '需要協會管理員權限。',
   invalid_product_intake: '請填寫實際驗收數量、批次與驗收紀錄。',
+  product_batch_not_eligible: '此批次目前無法連結草稿，請確認商品資格、效期與庫存。',
   product_batch_expired: '此批商品已過有效日期。',
   product_plan_not_eligible: '此商品承諾已不符合驗收條件，請重新讀取清單。',
   product_intake_request_mismatch: '請求與既有驗收紀錄不符，請核對最近批次。',
@@ -80,6 +81,19 @@ export default function ProductIntake() {
     }, '入庫結果尚未確認。保留原欄位重送會沿用同一筆請求。');
   }
 
+  function linkBatch(receiptId: string) {
+    void run(async () => {
+      const { error } = await getFulfillmentClient().rpc('admin_link_product_batch_v2', {p_receipt:receiptId});
+      if (error) throw error;
+      try {
+        await load();
+        setNotice('已連結至兌換目錄草稿。');
+      } catch {
+        setNotice('已連結草稿。清單更新失敗，請重新讀取。');
+      }
+    }, '連結結果尚未確認，請重試或重新讀取清單。');
+  }
+
   return <section className="panel">
     <h2>企業商品實體驗收入庫</h2>
     <p>只登錄實際合格的數量，並記下批次、效期及檢查結果。入庫後保留在內部庫存。</p>
@@ -109,6 +123,10 @@ export default function ProductIntake() {
         {receipt.title}｜{receipt.physical_batch_label ?? '批次未標記'}｜{receipt.quantity} 份
         {receipt.physical_expires_on && `｜效期 ${receipt.physical_expires_on}`}
         {'｜'}{new Date(receipt.verified_at).toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei' })}
+        {receipt.expired && <span>｜已過期</span>}
+        {receipt.catalog_draft_id ? <span>｜已連結目錄草稿</span> : !receipt.expired &&
+          <button type="button" disabled={busy} onClick={() => linkBatch(receipt.id)}>連結至目錄草稿</button>}
+
       </li>)}</ul>
     </>}
     {notice && <p role="status">{notice}</p>}
