@@ -12,6 +12,8 @@ type Workspace = {
     approved_points: number | null; points_review_note: string | null; supplement_request_id: string | null }[];
 };
 
+type PhotoUploads = { files: File[]; paths: string[] };
+
 const statuses: Record<string, string> = {
   needs_info: '待補件', proposed: '待審核', accepted: '已核准，待驗收', completed: '已完成', withdrawn: '已退回或撤回',
 };
@@ -21,7 +23,8 @@ export default function ServiceCommitments() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const running = useRef(false);
-  const photoUploads = useRef<{ files: File[]; paths: string[] }>({ files: [], paths: [] });
+  const photoUploads = useRef<PhotoUploads>({ files: [], paths: [] });
+  const supplementUploads = useRef(new WeakMap<HTMLFormElement, PhotoUploads>());
   const request = useRef<{ payload: string; id: string } | null>(null);
 
   async function load() {
@@ -40,10 +43,30 @@ export default function ServiceCommitments() {
       const code = (error as { message?: string })?.message;
       setNotice(code === 'enterprise_editor_required'
         ? '須由已核准企業的管理員或編輯者送審。'
+        : code === 'service_share_photo_limit' ? '同一筆承諾含首次送審及補件最多五張照片，請減少本次附圖。'
+        : code === 'invalid_service_share_photos' ? '照片無法附加，請重新選擇照片。'
         : code === 'invalid_service_share_plan' ? '請核對服務說明、規格、期別、名額與市價佐證。' : fallback);
     } finally {
       running.current = false;
       setBusy(false);
+    }
+  }
+
+  async function uploadPhotos(client: ReturnType<typeof getFulfillmentClient>, uploads: PhotoUploads) {
+    if (uploads.files.length > uploads.paths.length) {
+      const { data, error } = await client.auth.getUser();
+      if (error || !data.user) throw error ?? Error('login_required');
+      for (const file of uploads.files.slice(uploads.paths.length)) {
+        const prepared = await prepareCommunityImage(file);
+        try {
+          const path = `${data.user.id}/${crypto.randomUUID()}.jpg`;
+          const upload = await client.storage.from('service-share-photos').upload(path,prepared.blob,{contentType:'image/jpeg'});
+          if (upload.error) throw upload.error;
+          uploads.paths.push(path);
+        } finally {
+          URL.revokeObjectURL(prepared.url);
+        }
+      }
     }
   }
 
@@ -64,22 +87,7 @@ export default function ServiceCommitments() {
     }
     void run(async () => {
       const client = getFulfillmentClient();
-      if (files.length) {
-        const { data, error } = await client.auth.getUser();
-        if (error || !data.user) throw error ?? Error('login_required');
-        const uploads = photoUploads.current;
-        for (const file of uploads.files.slice(uploads.paths.length)) {
-          const prepared = await prepareCommunityImage(file);
-          try {
-            const path = `${data.user.id}/${crypto.randomUUID()}.jpg`;
-            const upload = await client.storage.from('service-share-photos').upload(path,prepared.blob,{contentType:'image/jpeg'});
-            if (upload.error) throw upload.error;
-            uploads.paths.push(path);
-          } finally {
-            URL.revokeObjectURL(prepared.url);
-          }
-        }
-      }
+      await uploadPhotos(client, photoUploads.current);
       const argsWithPhotos = { ...args, p_photos: photoUploads.current.paths };
       const payload = JSON.stringify(argsWithPhotos);
       if (request.current?.payload !== payload) request.current = { payload, id: crypto.randomUUID() };
@@ -107,11 +115,18 @@ export default function ServiceCommitments() {
       setNotice('請填寫補件內容。');
       return;
     }
-    const args = { p_plan: planId, p_request: requestId, p_content: content };
+    const uploads = supplementUploads.current.get(form) ?? {files: [], paths: []};
+    if (uploads.files.length > 5) {
+      setNotice('每筆承諾最多五張照片。');
+      return;
+    }
     void run(async () => {
+      const client = getFulfillmentClient();
+      await uploadPhotos(client, uploads);
+      const args = { p_plan: planId, p_request: requestId, p_content: content, p_photos: uploads.paths };
       const payload = JSON.stringify(args);
       if (request.current?.payload !== payload) request.current = { payload, id: crypto.randomUUID() };
-      const { error } = await getFulfillmentClient().rpc('partner_resubmit_service_share_plan_v2', {
+      const { error } = await client.rpc('partner_resubmit_service_share_with_photos_v2', {
         ...args, p_operation: request.current.id,
       });
       if (error?.message === 'service_share_plan_changed') {
@@ -120,6 +135,7 @@ export default function ServiceCommitments() {
       }
       if (error) throw error;
       request.current = null;
+      supplementUploads.current.delete(form);
       form.reset();
       try {
         await load();
@@ -175,6 +191,12 @@ export default function ServiceCommitments() {
             if (plan.supplement_request_id) resubmit(event, plan.id, plan.supplement_request_id);
           }}>
             <label>補件內容<textarea name="supplement" required maxLength={4000} disabled={busy}/></label>
+            <label>補件照片（整筆承諾合計最多五張）<input type="file" multiple disabled={busy}
+              accept="image/jpeg,image/png,image/webp" onChange={event => {
+                if (event.currentTarget.form) supplementUploads.current.set(event.currentTarget.form, {
+                  files: Array.from(event.currentTarget.files ?? []), paths: [],
+                });
+              }}/></label>
             <button disabled={busy}>補件並送回審核</button>
           </form>
         )}
