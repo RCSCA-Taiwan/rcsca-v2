@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState, type FormEvent } from 'react';
+import ServiceSharePhotos from '../../components/ServiceSharePhotos';
 import { getFulfillmentClient } from '../../../lib/reward-fulfillment-api';
 
 type Plan = {
@@ -187,6 +188,7 @@ export default function ServiceSharePlans() {
             <>
               <p>{plan.period_year} 年{plan.period_quarter ? `第 ${plan.period_quarter} 季` : '度'} · 承諾 {plan.committed_quantity} 席</p>
               <p>{plan.description}</p>
+              <ServiceSharePhotos key={plan.id} planId={plan.id}/>
               {plan.specification && <p>服務規格：{plan.specification}</p>}
               {plan.supplement_text && <p style={{whiteSpace:"pre-wrap"}}>企業最新補件：{plan.supplement_text}</p>}
               <p>參考市價 {plan.reference_value_twd == null ? '未提供' : `NT$ ${plan.reference_value_twd}`} · {plan.reference_value_evidence || '未提供佐證'}</p>

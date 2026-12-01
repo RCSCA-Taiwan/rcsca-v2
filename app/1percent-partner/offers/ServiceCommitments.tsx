@@ -1,6 +1,8 @@
 'use client';
 
 import { useRef, useState, type FormEvent } from 'react';
+import { prepareCommunityImage } from '../../../lib/community-images';
+import ServiceSharePhotos from '../../components/ServiceSharePhotos';
 import { getFulfillmentClient } from '../../../lib/reward-fulfillment-api';
 
 type Workspace = {
@@ -19,6 +21,7 @@ export default function ServiceCommitments() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const running = useRef(false);
+  const photoUploads = useRef<{ files: File[]; paths: string[] }>({ files: [], paths: [] });
   const request = useRef<{ payload: string; id: string } | null>(null);
 
   async function load() {
@@ -54,14 +57,38 @@ export default function ServiceCommitments() {
       p_specification: field('specification'), p_year: Number(field('year')), p_quarter: Number(field('quarter')) || null,
       p_quantity: Number(field('quantity')), p_reference_value: Number(field('value')), p_reference_evidence: field('evidence'),
     };
+    const files = fields.getAll('photos').filter((file): file is File => file instanceof File && !!file.name);
+    if (files.length > 5) {
+      setNotice('每筆承諾最多五張照片。');
+      return;
+    }
     void run(async () => {
-      const payload = JSON.stringify(args);
+      const client = getFulfillmentClient();
+      if (files.length) {
+        const { data, error } = await client.auth.getUser();
+        if (error || !data.user) throw error ?? Error('login_required');
+        const uploads = photoUploads.current;
+        for (const file of uploads.files.slice(uploads.paths.length)) {
+          const prepared = await prepareCommunityImage(file);
+          try {
+            const path = `${data.user.id}/${crypto.randomUUID()}.jpg`;
+            const upload = await client.storage.from('service-share-photos').upload(path,prepared.blob,{contentType:'image/jpeg'});
+            if (upload.error) throw upload.error;
+            uploads.paths.push(path);
+          } finally {
+            URL.revokeObjectURL(prepared.url);
+          }
+        }
+      }
+      const argsWithPhotos = { ...args, p_photos: photoUploads.current.paths };
+      const payload = JSON.stringify(argsWithPhotos);
       if (request.current?.payload !== payload) request.current = { payload, id: crypto.randomUUID() };
-      const { error } = await getFulfillmentClient().rpc('partner_submit_service_share_plan_v2', {
-        ...args, p_operation: request.current.id,
+      const { error } = await client.rpc('partner_submit_service_share_with_photos_v2', {
+        ...argsWithPhotos, p_operation: request.current.id,
       });
       if (error) throw error;
       request.current = null;
+      photoUploads.current = { files: [], paths: [] };
       form.reset();
       try {
         await load();
@@ -129,12 +156,17 @@ export default function ServiceCommitments() {
           <label>承諾名額<input name="quantity" type="number" required min="1" max="2147483647"/></label>
           <label>參考市價（新台幣）<input name="value" type="number" required min="1" max="9999999999"/></label>
           <label>市價佐證<textarea name="evidence" required maxLength={2000}/></label>
+          <label>服務照片（最多五張）<input name="photos" type="file" multiple disabled={busy}
+            accept="image/jpeg,image/png,image/webp" onChange={event => {
+              photoUploads.current = { files: Array.from(event.target.files ?? []), paths: [] };
+            }}/></label>
           <button disabled={busy}>送出服務承諾</button>
         </form>
       ) : <p>已核准企業的管理員或編輯者可送審。</p>}
       {data.plans.length === 0 && <p>目前沒有服務承諾紀錄。</p>}
       {data.plans.map(plan => <article key={plan.id}>
         <h3>{plan.title}</h3>
+        <ServiceSharePhotos planId={plan.id}/>
         <p>{data.enterprises.find(company => company.id === plan.enterprise_id)?.name} · {plan.period_year} 年{plan.period_quarter ? `第 ${plan.period_quarter} 季` : '度'} · {plan.committed_quantity} 席 · {statuses[plan.status]}</p>
         {plan.approved_points != null && <p>核定 {plan.approved_points} 點</p>}
         {plan.points_review_note && <p>審核說明：{plan.points_review_note}</p>}

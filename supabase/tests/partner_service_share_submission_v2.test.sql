@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(14);
+select plan(19);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('ae100000-0000-4000-8000-000000000001','share-editor@example.invalid','{}'),
@@ -15,10 +15,14 @@ insert into public.enterprise_users(enterprise_id,user_id,role) values
  ('ae200000-0000-4000-8000-000000000001','ae100000-0000-4000-8000-000000000001','editor'),
  ('ae200000-0000-4000-8000-000000000001','ae100000-0000-4000-8000-000000000002','viewer');
 
-create function pg_temp.submit_service(p_enterprise uuid default 'ae200000-0000-4000-8000-000000000001', p_spec text default 'One hour')
+insert into storage.objects(bucket_id,name) values (
+ 'service-share-photos','ae100000-0000-4000-8000-000000000001/ae700000-0000-4000-8000-000000000001.jpg'
+);
+create function pg_temp.submit_service(p_enterprise uuid default 'ae200000-0000-4000-8000-000000000001', p_spec text default 'One hour',
+ p_photos text[] default array['ae100000-0000-4000-8000-000000000001/ae700000-0000-4000-8000-000000000001.jpg'])
 returns uuid language sql as $$
-  select public.partner_submit_service_share_plan_v2(
-    'ae300000-0000-4000-8000-000000000001',p_enterprise,'Fixture service','Photography',p_spec,2027,1,1,500,'Price list')
+  select public.partner_submit_service_share_with_photos_v2(
+    'ae300000-0000-4000-8000-000000000001',p_enterprise,'Fixture service','Photography',p_spec,2027,1,1,500,'Price list',p_photos)
 $$;
 
 select set_config('request.jwt.claims','{"sub":"ae100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
@@ -26,8 +30,16 @@ set local role authenticated;
 select throws_ok($q$select pg_temp.submit_service('ae200000-0000-4000-8000-000000000002')$q$,
  'P0001','enterprise_editor_required','cannot submit for another company');
 select is(jsonb_array_length(public.partner_service_share_workspace_v2()->'enterprises'),1,'workspace only returns own enterprises');
+select throws_ok($q$select pg_temp.submit_service(p_photos=>array[
+ 'ae100000-0000-4000-8000-000000000002/ae700000-0000-4000-8000-000000000001.jpg'
+])$q$,'P0001','invalid_service_share_photos','cross-account photo is rejected');
+select throws_ok($q$select pg_temp.submit_service(p_photos=>array[
+ 'ae100000-0000-4000-8000-000000000001/ae700000-0000-4000-8000-000000000002.jpg'
+])$q$,'P0001','invalid_service_share_photos','missing photo rolls back the proposal');
 select is(pg_temp.submit_service(),'ae300000-0000-4000-8000-000000000001'::uuid,'editor can submit');
 select is(pg_temp.submit_service(),'ae300000-0000-4000-8000-000000000001'::uuid,'identical retry returns same ID');
+select throws_ok($q$select pg_temp.submit_service(p_photos=>array[]::text[])$q$,
+ 'P0001','service_share_plan_request_mismatch','retry cannot change submitted photos');
 select throws_ok($q$select pg_temp.submit_service(p_spec=>'Two hours')$q$,
  'P0001','service_share_plan_request_mismatch','same request cannot replace content');
 reset role;
@@ -40,6 +52,8 @@ reset role;
 
 select set_config('request.jwt.claims','{"sub":"ae100000-0000-4000-8000-000000000003","role":"authenticated"}',true);
 set local role authenticated;
+select is(cardinality(public.service_share_photo_paths_v2('ae300000-0000-4000-8000-000000000001')),
+ 1,'review admin can read submitted photo paths');
 select is((select item->>'specification' from jsonb_array_elements(public.admin_service_share_plan_queue_v2()->'plans') item
  where item->>'id'='ae300000-0000-4000-8000-000000000001'),'One hour','submitted specification reaches admin review');
 select set_config('test.pre_supplement_version',(
@@ -74,6 +88,11 @@ select throws_ok($q$select public.admin_review_service_share_plan_version_v2(
 )$q$,'P0001','service_share_plan_changed','stale reviewer cannot approve');
 select is((select item->>'supplement_text' from jsonb_array_elements(public.admin_service_share_plan_queue_v2()->'plans') item
  where item->>'id'='ae300000-0000-4000-8000-000000000001'),'Weekdays','supplement returns to review queue');
+reset role;
+select set_config('request.jwt.claims','{"sub":"ae200000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+set local role authenticated;
+select throws_ok($q$select public.service_share_photo_paths_v2('ae300000-0000-4000-8000-000000000001')$q$,
+ 'P0001','service_share_photo_access_required','nonmember cannot obtain paths');
 reset role;
 select * from finish();
 rollback;
