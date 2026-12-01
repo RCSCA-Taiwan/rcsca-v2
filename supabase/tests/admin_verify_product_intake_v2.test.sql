@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(28);
+select plan(34);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('af100000-0000-4000-8000-000000000001','stock-admin@example.invalid','{}'),
@@ -115,5 +115,19 @@ select is((select count(*) from public.point_transactions where source_id=curren
  'cancellation credits exactly once and retains annual expiry');
 select is((select available_quantity from public.enterprise_reward_stock_v2 where receipt_id='af400000-0000-4000-8000-000000000001'),
  8,'cancelled reservation restores the original batch');
+select ok(not has_function_privilege('authenticated','private.dispatch_enterprise_product_v2(uuid,text)','EXECUTE'),
+ 'dispatch remains internal');
+select throws_ok($q$select private.dispatch_enterprise_product_v2(current_setting('test.product_reservation')::uuid,'TRACK-1')$q$,
+ 'P0001','product_redemption_unavailable','cancelled reservation cannot ship');
+select set_config('test.product_dispatch',pg_temp.reserve_product('af700000-0000-4000-8000-000000000002',1)::text,true);
+select lives_ok($q$select private.dispatch_enterprise_product_v2(current_setting('test.product_dispatch')::uuid,'TRACK-2')$q$,
+ 'active reservation can ship');
+select lives_ok($q$select private.dispatch_enterprise_product_v2(current_setting('test.product_dispatch')::uuid,'TRACK-2')$q$,
+ 'dispatch retry is idempotent');
+select throws_ok($q$select private.dispatch_enterprise_product_v2(current_setting('test.product_dispatch')::uuid,'OTHER')$q$,
+ 'P0001','product_dispatch_request_mismatch','dispatch retry cannot overwrite tracking');
+select throws_ok($q$select private.cancel_enterprise_product_with_points_v2(
+ 'af100000-0000-4000-8000-000000000002',current_setting('test.product_dispatch')::uuid
+)$q$,'P0001','product_already_dispatched','shipped reservation cannot refund or return stock through cancellation');
 select * from finish();
 rollback;
