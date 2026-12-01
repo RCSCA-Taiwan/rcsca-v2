@@ -144,3 +144,8 @@
 - d18f812 對應 CI 46466484340 專用交易回歸成功；46466484288 application、backup-restore 成功，database-replay job 142016589572 已進入完整 Playwright，139 passed、3 failed、1 flaky、5 skipped。三項失敗為公開頁面與手機企業入口 HTTP 404；點數卡位置斷言為 flaky。企業補件不再是本次中止點。
 - 5ba3cafc1b12faf68c4b25f587be0557bbd8f0e0：瀏覽器回歸保留原 console/pageerror 與 401 檢查，新增 404 的資源類型及不含 query 的 URL 路徑，供定位缺失資源；未忽略錯誤。新 CI 待驗收，尚未修復 404 根因。
 - 五階段維持68/30/5/10/0%，加權20.20%。未合併、部署或修改正式資料庫。
+
+## 2026-12-01 首頁輪播 schema 回復
+- 0013129 對應 CI 46499354433 專用交易回歸成功；46499354418 application、backup-restore 成功，database-replay job 142132851088 完整瀏覽器 140 passed、3 failed。三項均為 home_spotlight_items REST 404。
+- 以唯讀查詢核對正式 migration 歷史 20261122215215，確認原始 SQL 已存在於正式歷史但未納入 GitHub 重播。b92f534359858113f0d198fe6756c584182cd5af 原樣回復該 migration 至開發分支，保留 RLS、公開時段及管理權限；不忽略 404、不修改正式資料庫。新 CI 待驗收。
+- 五階段維持68/30/5/10/0%，加權20.20%。未合併、部署或開放交易。
