@@ -9,7 +9,7 @@ export type EnterpriseDetails = {
   phone_extension:string;mobile:string;region:string;contribution_kind:string;
   contribution_description:string;direction:string;
 };
-export type RegistrationServiceCommitment = {title:string;description:string;year:number;quarter:number|null;quantity:number};
+export type RegistrationServiceCommitment = {title:string;description:string;year:number;quarter:number|null;quantity:number;photos?:string[]};
 export type EnterpriseApplication = EnterpriseDetails & {id:string;status:string;review_note:string|null;service_commitment?:RegistrationServiceCommitment|null};
 type ApplicationTable = Database['public']['Tables']['enterprise_applications'];
 type D = Omit<Database,'public'> & {public:Omit<Database['public'],'Tables'|'Functions'> & {

@@ -4,6 +4,8 @@ insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)
 select current_setting(setting)::uuid,current_setting(setting)||'@example.invalid',now(),'{}'::jsonb from unnest(array['rcsca.tax_owner','rcsca.tax_reviewer']) setting;
 insert into public.admin_roles(user_id,role_key) values(current_setting('rcsca.tax_reviewer')::uuid,'enterprise_reviewer');
 select set_config('rcsca.tax_details',jsonb_build_object('industry_code','events.planning','professional_codes',jsonb_build_array('design.video'),'network_public_consent',true,'network_public_description','Synthetic public professional introduction','company_name','Synthetic categorized partner','tax_id','23456789','industry','ignored client label','region','臺北市','address','Private address must not be published','website_url','https://example.invalid','contact_name','Private contact','contact_title','Manager','contact_email','private@example.invalid','contact_phone','02-20000000','phone_extension','','mobile','0900000000','contribution_kind','service','contribution_description','Private pricing and scheduling conditions','direction','consult')::text,true);
+insert into storage.objects(bucket_id,name)
+values ('service-share-photos',current_setting('rcsca.tax_owner')||'/registration/11111111-1111-4111-8111-111111111111.jpg');
 select set_config('request.jwt.claims',json_build_object('sub',current_setting('rcsca.tax_owner'),'role','authenticated')::text,true);
 set local role authenticated;
 do $$declare d jsonb:=current_setting('rcsca.tax_details')::jsonb;key uuid:=current_setting('rcsca.tax_request')::uuid;begin
@@ -12,6 +14,7 @@ do $$declare d jsonb:=current_setting('rcsca.tax_details')::jsonb;key uuid:=curr
  begin perform public.submit_enterprise_registration(d||'{"network_public_description":""}',key);raise exception 'missing_public_description_accepted';exception when raise_exception then if sqlerrm<>'public_description_required' then raise;end if;end;
  begin perform public.submit_enterprise_registration(d||'{"service_commitment":{"title":"Invalid","description":"Text","year":2027,"quantity":0}}',key);raise exception 'invalid_commitment_accepted';exception when raise_exception then if sqlerrm<>'invalid_service_commitment' then raise;end if;end;
  d:=d||'{"service_commitment":{"title":"Synthetic registered service","description":"Service conditions","year":2027,"quarter":2,"quantity":5}}';
+ d:=jsonb_set(d,'{service_commitment,photos}',jsonb_build_array(current_setting('rcsca.tax_owner')||'/registration/11111111-1111-4111-8111-111111111111.jpg'));
  perform set_config('rcsca.tax_app',public.submit_enterprise_registration(d,key)::text,true);
  if public.submit_enterprise_registration(d,key)::text<>current_setting('rcsca.tax_app') then raise exception 'request_duplicated';end if;
  begin perform public.submit_enterprise_registration(d||'{"professional_codes":["events.photo"]}',key);raise exception 'changed_mapping_on_retry';exception when raise_exception then if sqlerrm<>'request_conflict' then raise;end if;end;
@@ -35,6 +38,9 @@ do $$begin
    and enterprise_id=current_setting('rcsca.tax_enterprise')::uuid and resource_type='service' and status='proposed'
    and title='Synthetic registered service' and period_year=2027 and period_quarter=2 and committed_quantity=5
    and approved_points is null)<>1 then raise exception 'registered_plan_not_staged_for_review';end if;
+ if (select count(*) from public.enterprise_share_plan_images i join public.enterprise_share_plans p on p.id=i.plan_id
+   where p.registration_application_id=current_setting('rcsca.tax_app')::uuid and i.display_order=1)<>1
+ then raise exception 'approved_registration_photo_not_linked';end if;
  if (select count(*) from public.enterprise_network_entries where enterprise_id=current_setting('rcsca.tax_enterprise')::uuid)<>2 then raise exception 'primary_specialty_mapping_missing';end if;
  if (select count(*) from public.network_categories)<>176 then raise exception 'taxonomy_catalog_count_changed';end if;
  if has_table_privilege('authenticated','public.enterprise_network_entries','INSERT') then raise exception 'direct_mapping_write_granted';end if;
