@@ -9,10 +9,11 @@ export type EnterpriseDetails = {
   phone_extension:string;mobile:string;region:string;contribution_kind:string;
   contribution_description:string;direction:string;
 };
-export type EnterpriseApplication = EnterpriseDetails & {id:string;status:string;review_note:string|null};
+export type RegistrationServiceCommitment = {title:string;description:string;year:number;quarter:number|null;quantity:number};
+export type EnterpriseApplication = EnterpriseDetails & {id:string;status:string;review_note:string|null;service_commitment?:RegistrationServiceCommitment|null};
 type ApplicationTable = Database['public']['Tables']['enterprise_applications'];
 type D = Omit<Database,'public'> & {public:Omit<Database['public'],'Tables'|'Functions'> & {
-  Tables:Omit<Database['public']['Tables'],'enterprise_applications'> & {enterprise_applications:Omit<ApplicationTable,'Row'> & {Row:ApplicationTable['Row'] & Partial<EnterpriseDetails>}};
+  Tables:Omit<Database['public']['Tables'],'enterprise_applications'> & {enterprise_applications:Omit<ApplicationTable,'Row'> & {Row:ApplicationTable['Row'] & Partial<EnterpriseDetails> & {service_commitment?:RegistrationServiceCommitment|null}}};
   Functions:Database['public']['Functions'] & {submit_enterprise_registration:{Args:{p_details:Json;p_request:string;p_application:string|null};Returns:string}};
 }};
 export function getEnterpriseRegistrationClient(){return getSupabaseBrowserClient() as unknown as SupabaseClient<D>;}

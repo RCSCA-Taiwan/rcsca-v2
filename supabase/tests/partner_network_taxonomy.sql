@@ -10,6 +10,8 @@ do $$declare d jsonb:=current_setting('rcsca.tax_details')::jsonb;key uuid:=curr
  begin perform public.submit_enterprise_registration(d||'{"industry_code":"unknown"}',key);raise exception 'unknown_category_accepted';exception when raise_exception then if sqlerrm<>'invalid_industry_category' then raise;end if;end;
  begin perform public.submit_enterprise_registration(d||'{"professional_codes":["unknown"]}',key);raise exception 'unknown_specialty_accepted';exception when raise_exception then if sqlerrm<>'invalid_professional_categories' then raise;end if;end;
  begin perform public.submit_enterprise_registration(d||'{"network_public_description":""}',key);raise exception 'missing_public_description_accepted';exception when raise_exception then if sqlerrm<>'public_description_required' then raise;end if;end;
+ begin perform public.submit_enterprise_registration(d||'{"service_commitment":{"title":"Invalid","description":"Text","year":2027,"quantity":0}}',key);raise exception 'invalid_commitment_accepted';exception when raise_exception then if sqlerrm<>'invalid_service_commitment' then raise;end if;end;
+ d:=d||'{"service_commitment":{"title":"Synthetic registered service","description":"Service conditions","year":2027,"quarter":2,"quantity":5}}';
  perform set_config('rcsca.tax_app',public.submit_enterprise_registration(d,key)::text,true);
  if public.submit_enterprise_registration(d,key)::text<>current_setting('rcsca.tax_app') then raise exception 'request_duplicated';end if;
  begin perform public.submit_enterprise_registration(d||'{"professional_codes":["events.photo"]}',key);raise exception 'changed_mapping_on_retry';exception when raise_exception then if sqlerrm<>'request_conflict' then raise;end if;end;
@@ -18,6 +20,9 @@ do $$declare d jsonb:=current_setting('rcsca.tax_details')::jsonb;key uuid:=curr
  perform public.network_submit_categorized_profile('legal.law','Synthetic category node','Test','','Test');
 end$$;
 reset role;
+do $$begin
+ if exists(select 1 from public.enterprise_share_plans where registration_application_id=current_setting('rcsca.tax_app')::uuid) then raise exception 'pending_registration_created_plan';end if;
+end$$;
 set local role anon;
 do $$begin if exists(select 1 from public.public_network_directory where display_name in ('Synthetic categorized partner','Synthetic category node')) then raise exception 'pending_registration_published';end if;end$$;
 reset role;
@@ -26,6 +31,10 @@ set local role authenticated;
 select set_config('rcsca.tax_enterprise',public.admin_review_enterprise_application(current_setting('rcsca.tax_app')::uuid,'approved','Verified classification and consented public introduction')::text,true);
 reset role;
 do $$begin
+ if (select count(*) from public.enterprise_share_plans where registration_application_id=current_setting('rcsca.tax_app')::uuid
+   and enterprise_id=current_setting('rcsca.tax_enterprise')::uuid and resource_type='service' and status='proposed'
+   and title='Synthetic registered service' and period_year=2027 and period_quarter=2 and committed_quantity=5
+   and approved_points is null)<>1 then raise exception 'registered_plan_not_staged_for_review';end if;
  if (select count(*) from public.enterprise_network_entries where enterprise_id=current_setting('rcsca.tax_enterprise')::uuid)<>2 then raise exception 'primary_specialty_mapping_missing';end if;
  if (select count(*) from public.network_categories)<>176 then raise exception 'taxonomy_catalog_count_changed';end if;
  if has_table_privilege('authenticated','public.enterprise_network_entries','INSERT') then raise exception 'direct_mapping_write_granted';end if;
