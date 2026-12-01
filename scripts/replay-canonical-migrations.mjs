@@ -117,6 +117,11 @@ try {
     for (const test of tests) {
       run("npx", [...cli, "test", "db", path.join(projectRoot, "supabase", "tests", test + ".test.sql"), "--local", "--workdir", replayRoot]);
     }
+    // Verify that the loopback port belongs to this disposable container before inserting fixtures.
+    const published = run("docker", ["port", `supabase_db_${projectId}`, "5432/tcp"], { capture: true }).stdout.trim().split(/\r?\n/);
+    if (!published.some((address) => address === "127.0.0.1:54322" || address === "0.0.0.0:54322")) {
+      throw new Error("Disposable database does not own the concurrency test port");
+    }
     run("bash", ["scripts/test-group-buy-v2-concurrency.sh"]);
   } else {
   run(process.execPath, ["scripts/verify-database-workflows.mjs", `supabase_db_${projectId}`]);
