@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(19);
+select plan(28);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('af100000-0000-4000-8000-000000000001','stock-admin@example.invalid','{}'),
@@ -79,5 +79,41 @@ select is(public.enterprise_reward_available_v2('af500000-0000-4000-8000-0000000
 select throws_ok($q$select public.enterprise_stock_reserve_v2(
  'af100000-0000-4000-8000-000000000002','af600000-0000-4000-8000-000000000001','af500000-0000-4000-8000-000000000001',1
 )$q$,'P0001','Insufficient verified stock','expired batch cannot be allocated');
+select ok(not has_function_privilege('authenticated','private.reserve_enterprise_product_with_points_v2(uuid,uuid,uuid,integer)','EXECUTE'),
+ 'member cannot call the internal points transaction');
+create function pg_temp.reserve_product(p_request uuid,p_quantity integer)
+returns uuid language sql as $$
+ select private.reserve_enterprise_product_with_points_v2(
+  'af100000-0000-4000-8000-000000000002',p_request,reward_id,p_quantity)
+ from public.enterprise_reward_stock_catalog_v2 where receipt_id='af400000-0000-4000-8000-000000000001'
+$$;
+select throws_ok($q$select pg_temp.reserve_product('af700000-0000-4000-8000-000000000001',2)$q$,
+ 'P0001','active_member_required','inactive membership cannot spend');
+insert into public.memberships(user_id,membership_type,status)
+values ('af100000-0000-4000-8000-000000000002','annual','active');
+insert into private.membership_register(user_id,membership_year,membership_type,full_name,member_since,confirmed_by)
+values ('af100000-0000-4000-8000-000000000002',2026,'annual','Synthetic product member','2026-01-01','af100000-0000-4000-8000-000000000001');
+
+select throws_ok($q$select pg_temp.reserve_product('af700000-0000-4000-8000-000000000001',2)$q$,
+ 'P0001','insufficient_points','insufficient funds cannot reserve');
+insert into public.point_transactions(user_id,tx_type,points,source_type)
+values ('af100000-0000-4000-8000-000000000002','earn',800,'test');
+select throws_ok($q$select pg_temp.reserve_product('af700000-0000-4000-8000-000000000001',9)$q$,
+ 'P0001','Insufficient verified stock','inventory shortfall leaves no debit');
+select set_config('test.product_reservation',pg_temp.reserve_product('af700000-0000-4000-8000-000000000001',2)::text,true);
+select is(pg_temp.reserve_product('af700000-0000-4000-8000-000000000001',2),
+ current_setting('test.product_reservation')::uuid,'retry returns same reservation');
+select is((select sum(points) from public.point_transactions where source_id=current_setting('test.product_reservation')::uuid),
+ -150::bigint,'reservation records exactly one debit');
+select is((select available_quantity from public.enterprise_reward_stock_v2 where receipt_id='af400000-0000-4000-8000-000000000001'),
+ 6,'reservation reduces the linked batch');
+select private.cancel_enterprise_product_with_points_v2('af100000-0000-4000-8000-000000000002',current_setting('test.product_reservation')::uuid);
+select private.cancel_enterprise_product_with_points_v2('af100000-0000-4000-8000-000000000002',current_setting('test.product_reservation')::uuid);
+select is((select count(*) from public.point_transactions where source_id=current_setting('test.product_reservation')::uuid
+ and source_type in ('enterprise_product_spend_v2','enterprise_product_refund_v2')
+ and expires_at=(private.member_points_wallet('af100000-0000-4000-8000-000000000002')->>'expires_at')::timestamptz),2::bigint,
+ 'cancellation credits exactly once and retains annual expiry');
+select is((select available_quantity from public.enterprise_reward_stock_v2 where receipt_id='af400000-0000-4000-8000-000000000001'),
+ 8,'cancelled reservation restores the original batch');
 select * from finish();
 rollback;
