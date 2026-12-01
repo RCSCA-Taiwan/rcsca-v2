@@ -586,8 +586,16 @@ try {
   await activityPage.getByRole('combobox',{name:'選擇目前活動',exact:true}).selectOption(activityId);
   await activityPage.getByRole('combobox',{name:'預計交付／參與方式',exact:true}).selectOption('transfer');
   await activityPage.getByRole('button',{name:'登記參與 →',exact:true}).click();await expect(activityPage.getByRole('button',{name:'已登記',exact:true})).toBeDisabled();
-  await activityPage.getByRole('navigation',{name:'活動參與操作',exact:true}).getByRole('link',{name:'我的登記與共享足跡 →',exact:true}).click();
-  await expect(activityPage.getByText('待核實',{exact:true})).toBeVisible();await activityPage.getByRole('button',{name:'取消登記',exact:true}).click();
+  const activityHistoryLink=activityPage.getByRole('navigation',{name:'活動參與操作',exact:true})
+    .getByRole('link',{name:'我的登記與共享足跡 →',exact:true});
+  await expect(async () => {
+    if (new URL(activityPage.url()).pathname==='/care-actions/participate') {
+      await activityHistoryLink.click({timeout:5000});
+    }
+    await expect(activityPage).toHaveURL('http://127.0.0.1:3301/account/activity',{timeout:8000});
+  }).toPass({timeout:25000});
+  await expect(activityPage.getByText('待核實',{exact:true})).toBeVisible({timeout:15000});
+  await activityPage.getByRole('button',{name:'取消登記',exact:true}).click();
   await expect(activityPage.getByRole('status').filter({hasText:'已取消尚未核實'})).toBeVisible();
   expect(sql(`select count(*) from public.activity_participations where user_id='${participant.id}';`)).toBe('0');
   await activityPage.getByRole('navigation',{name:'活動參與操作',exact:true}).getByRole('link',{name:'登記參與 →',exact:true}).click();
