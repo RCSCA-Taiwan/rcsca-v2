@@ -4,9 +4,9 @@ import MemberServiceSlots from './MemberServiceSlots';
 import {useEffect, useState} from 'react';
 import {getFulfillmentClient} from '../../lib/reward-fulfillment-api';
 
-type Booking = {issuance_id: string; request_id: string; requested_at: string; status: string; is_current: boolean};
+type Booking = {issuance_id: string; request_id: string; requested_at: string; status: string; is_current: boolean; slot_id: string | null};
 type Voucher = {issuance_id: string; title: string; serial_number: string | null; status: string};
-const labels: Record<string, string> = {pending: '待企業回覆', confirmed: '已確認', declined: '已婉拒', withdrawn: '已撤回'};
+const labels: Record<string, string> = {pending: '待企業回覆', confirmed: '已確認', declined: '已婉拒', withdrawn: '已撤回', rescheduled: '已改期'};
 const time = new Intl.DateTimeFormat('zh-TW', {dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Taipei'});
 
 export default function MemberServiceBookings({vouchers}: {vouchers: Voucher[]}) {
@@ -17,7 +17,7 @@ export default function MemberServiceBookings({vouchers}: {vouchers: Voucher[]})
 
   async function refresh() {
     try {
-      const {data, error} = await getFulfillmentClient().rpc('member_service_booking_details_v2');
+      const {data, error} = await getFulfillmentClient().rpc('member_service_booking_schedule_v2');
       if (error) throw error;
       setBookings(data ?? []);
     } catch {
@@ -97,6 +97,10 @@ export default function MemberServiceBookings({vouchers}: {vouchers: Voucher[]})
             {booking && <p>{time.format(new Date(booking.requested_at))} · {voucher.status === 'cancelled' ? '服務券已取消' : labels[booking.status]}</p>}
             {available && booking?.status === 'pending' && (
               <button type="button" disabled={busy || Boolean(request)} onClick={() => void withdraw(booking)}>撤回預約</button>
+            )}
+            {available && booking?.status === 'confirmed' && booking.slot_id && new Date(booking.requested_at).getTime() > Date.now() && (
+              <MemberServiceSlots key={booking.request_id} issuanceId={voucher.issuance_id} onBooked={refresh}
+                existing={{slotId: booking.slot_id, requestId: booking.request_id}} />
             )}
             {previous.length > 0 && (
               <details>

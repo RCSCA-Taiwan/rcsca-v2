@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(53);
+select plan(56);
 
 insert into auth.users(id) values ('aa100000-0000-4000-8000-000000000001');
 insert into public.enterprises(id,tax_id,legal_name)
@@ -187,6 +187,14 @@ set local role authenticated;
 select is((select count(*) from public.partner_service_slots_v2()),0::bigint,'unauthorized staff sees no slot workspace');
 select is((select count(*) from public.member_service_slots_v2(current_setting('test.service_issuance')::uuid)),
  0::bigint,'cancelled voucher cannot see fixed slots');
+reset role;
+select ok(not has_function_privilege('anon','public.member_reschedule_service_slot_v2(uuid,uuid,uuid,uuid)','EXECUTE'),
+ 'anonymous callers cannot reschedule');
+set local role authenticated;
+select throws_ok($q$select public.member_reschedule_service_slot_v2(current_setting('test.service_issuance')::uuid,
+ 'aa700000-0000-4000-8000-000000000003','aa700000-0000-4000-8000-000000000004','aa700000-0000-4000-8000-000000000005')$q$,
+ 'P0001','service_booking_unavailable','cancelled voucher cannot be rescheduled');
+select is((select count(*) from public.member_service_booking_schedule_v2()),0::bigint,'empty booking schedule is safe to read');
 reset role;
 select * from finish();
 rollback;
