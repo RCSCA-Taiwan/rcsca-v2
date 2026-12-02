@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(35);
+select plan(62);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -107,5 +107,51 @@ select is(private.group_buy_confirm_formal_delivery_v2('f5100000-0000-4000-8000-
 select is(private.group_buy_confirm_formal_delivery_v2('f5100000-0000-4000-8000-000000000001','f4300000-0000-4000-8000-000000000004'),'delivered','receipt confirmation is replayable');
 select ok(not has_function_privilege('authenticated','private.group_buy_formal_dispatch_queue_v2(uuid)','EXECUTE'),
  'formal recipient data is unavailable through client roles');
+
+insert into public.group_buy_v2_staff_permissions(user_id,permission)
+select 'f1000000-0000-4000-8000-000000000003',permission
+from unnest(array['review_refund','resolve_dispute','approve_settlement']) as roles(permission);
+insert into public.group_buy_v2_settlements(proposal_id,version,eligible_order_count,gross_product_receipts)
+values ('f2000000-0000-4000-8000-000000000002',1,0,0);
+select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000004","role":"authenticated"}',true);
+select throws_ok($q$select private.group_buy_open_formal_dispute_v2('f5100000-0000-4000-8000-000000000001','f4400000-0000-4000-8000-000000000001','Shipment arrived damaged')$q$,'P0001','group_buy_formal_order_unavailable','seller cannot open a buyer dispute');
+select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+select throws_ok($q$select private.group_buy_open_formal_dispute_v2('f5100000-0000-4000-8000-000000000003','f4400000-0000-4000-8000-000000000001','Shipment arrived damaged')$q$,'P0001','group_buy_formal_order_unavailable','preview order cannot enter the formal dispute workflow');
+select set_config('test.formal_dispute',private.group_buy_open_formal_dispute_v2('f5100000-0000-4000-8000-000000000001','f4400000-0000-4000-8000-000000000001','Shipment arrived damaged')::text,true);
+select is(private.group_buy_open_formal_dispute_v2('f5100000-0000-4000-8000-000000000001','f4400000-0000-4000-8000-000000000001','Shipment arrived damaged'),current_setting('test.formal_dispute')::uuid,'same buyer dispute request is replayable');
+select throws_ok($q$select private.group_buy_open_formal_dispute_v2('f5100000-0000-4000-8000-000000000001','f4400000-0000-4000-8000-000000000001','Changed reason')$q$,'P0001','group_buy_dispute_request_mismatch','retry cannot change the dispute reason');
+select throws_ok($q$select private.group_buy_open_formal_dispute_v2('f5100000-0000-4000-8000-000000000001','f4400000-0000-4000-8000-000000000002','Shipment arrived damaged')$q$,'P0001','group_buy_dispute_already_open','one unresolved dispute per order');
+select is((select status from public.group_buy_v2_settlements where proposal_id='f2000000-0000-4000-8000-000000000002' and version=1),
+ 'void','new dispute invalidates an existing settlement draft');
+select ok(public.group_buy_v2_has_settlement_hold('f2000000-0000-4000-8000-000000000002'),'open dispute holds settlement');
+select throws_ok($q$select private.group_buy_request_formal_refund_v2(current_setting('test.formal_dispute')::uuid,'f4400000-0000-4000-8000-000000000003',60,10,'Fixture review')$q$,'P0001','group_buy_refund_staff_required','buyer cannot reserve a refund');
+select throws_ok($q$select private.group_buy_record_delivery_clearance_v2('f5100000-0000-4000-8000-000000000001','f4400000-0000-4000-8000-000000000008','Carrier proof checked and applicable window elapsed')$q$,'P0001','group_buy_clearance_staff_required','buyer cannot certify the dispute window');
+select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
+select throws_ok($q$select private.group_buy_record_delivery_clearance_v2('f5100000-0000-4000-8000-000000000001','f4400000-0000-4000-8000-000000000008','Carrier proof checked and applicable window elapsed')$q$,'P0001','group_buy_delivery_clearance_held','open dispute blocks delivery clearance');
+select set_config('test.formal_refund',private.group_buy_request_formal_refund_v2(current_setting('test.formal_dispute')::uuid,'f4400000-0000-4000-8000-000000000003',60,10,'Fixture review')::text,true);
+select is(private.group_buy_request_formal_refund_v2(current_setting('test.formal_dispute')::uuid,'f4400000-0000-4000-8000-000000000003',60,10,'Fixture review'),current_setting('test.formal_refund')::uuid,'refund request retry returns the same record');
+select throws_ok($q$select private.group_buy_request_formal_refund_v2(current_setting('test.formal_dispute')::uuid,'f4400000-0000-4000-8000-000000000004',21,0,'Fixture review')$q$,'P0001','Refund exceeds receipts','formal product refunds cannot exceed verified product receipts');
+select throws_ok($q$select private.group_buy_request_formal_refund_v2(current_setting('test.formal_dispute')::uuid,'f4400000-0000-4000-8000-000000000004',0,11,'Fixture review')$q$,'P0001','Refund exceeds receipts','formal shipping refunds cannot exceed the separate shipping charge');
+select throws_ok($q$select private.group_buy_resolve_formal_dispute_v2(current_setting('test.formal_dispute')::uuid,'Agreed partial refund recorded')$q$,'P0001','Pending refund','pending refund blocks dispute resolution');
+select set_config('test.formal_later_refund',private.group_buy_request_formal_refund_v2(current_setting('test.formal_dispute')::uuid,'f4400000-0000-4000-8000-000000000004',10,1,'Fixture review')::text,true);
+select throws_ok($q$select private.group_buy_review_formal_refund_v2(current_setting('test.formal_refund')::uuid,'paid',60,'fixture-formal-refund-1','Fixture review')$q$,'P0001','group_buy_refund_amount_mismatch','recorded bank refund must match both components');
+select is(private.group_buy_review_formal_refund_v2(current_setting('test.formal_refund')::uuid,'paid',70,'fixture-formal-refund-1','Fixture review'),'paid','staff records a reconciled refund');
+select is(private.group_buy_review_formal_refund_v2(current_setting('test.formal_refund')::uuid,'paid',70,'fixture-formal-refund-1','Fixture review'),'paid','repeating refund reconciliation is safe');
+select throws_ok($q$select private.group_buy_review_formal_refund_v2(current_setting('test.formal_later_refund')::uuid,'paid',11,'fixture-formal-refund-1','Fixture review')$q$,
+ '23505',null,'bank evidence cannot be used for a second refund');
+select is(private.group_buy_review_formal_refund_v2(current_setting('test.formal_later_refund')::uuid,'rejected',null,null,'Fixture review'),'rejected','unused refund can be rejected after review');
+select lives_ok($q$select private.group_buy_resolve_formal_dispute_v2(current_setting('test.formal_dispute')::uuid,'Agreed partial refund recorded')$q$,'authorized staff resolves the dispute');
+select ok(not public.group_buy_v2_has_settlement_hold('f2000000-0000-4000-8000-000000000002'),'settlement hold clears once dispute and refunds are reviewed');
+select set_config('test.formal_clearance',private.group_buy_record_delivery_clearance_v2('f5100000-0000-4000-8000-000000000001','f4400000-0000-4000-8000-000000000008','Carrier proof checked and applicable window elapsed')::text,true);
+select is(private.group_buy_record_delivery_clearance_v2('f5100000-0000-4000-8000-000000000001','f4400000-0000-4000-8000-000000000008','Carrier proof checked and applicable window elapsed'),current_setting('test.formal_clearance')::timestamptz,'same clearance retries without changing its time');
+select throws_ok($q$select private.group_buy_record_delivery_clearance_v2('f5100000-0000-4000-8000-000000000001','f4400000-0000-4000-8000-000000000008','Changed evidence')$q$,'P0001','group_buy_clearance_already_recorded','clearance evidence is immutable');
+select is((select confirmed_by from private.group_buy_v2_delivery_clearances where order_id='f5100000-0000-4000-8000-000000000001'),
+ 'f1000000-0000-4000-8000-000000000003'::uuid,'delivery clearance identifies the staff reviewer');
+select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+select is(private.group_buy_open_formal_dispute_v2('f5100000-0000-4000-8000-000000000001','f4400000-0000-4000-8000-000000000001','Shipment arrived damaged'),current_setting('test.formal_dispute')::uuid,'a late network retry still returns the existing dispute');
+select throws_ok($q$select private.group_buy_open_formal_dispute_v2('f5100000-0000-4000-8000-000000000001','f4400000-0000-4000-8000-000000000006','Shipment arrived damaged')$q$,'P0001','group_buy_dispute_window_closed','cleared order rejects a new dispute transaction');
+select ok(not has_function_privilege('authenticated','private.group_buy_open_formal_dispute_v2(uuid,uuid,text)','EXECUTE')
+ and not has_function_privilege('service_role','private.group_buy_review_formal_refund_v2(uuid,text,numeric,text,text)','EXECUTE'),
+ 'formal dispute and refund helpers remain internal');
 select * from finish();
 rollback;
