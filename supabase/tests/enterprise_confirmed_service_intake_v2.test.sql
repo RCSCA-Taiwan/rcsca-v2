@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(23);
+select plan(28);
 
 insert into auth.users(id) values ('aa100000-0000-4000-8000-000000000001');
 insert into public.enterprises(id,tax_id,legal_name)
@@ -108,5 +108,19 @@ select is((select sum(points) from public.point_transactions
  -50::bigint,'only one debit is recorded');
 select ok(not has_function_privilege('authenticated','private.issue_enterprise_service_voucher_v2(uuid,uuid,uuid,integer)','EXECUTE'),
  'members cannot directly issue a service voucher');
+select set_config('request.jwt.claims','{"sub":"aa100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select throws_ok($q$select private.cancel_enterprise_service_issuance_v2(current_setting('test.service_issuance')::uuid)$q$,
+ 'P0001','admin_required','non-admin cannot cancel service');
+insert into public.admin_roles(user_id,role_key) values ('aa100000-0000-4000-8000-000000000001','admin');
+select lives_ok($q$select private.cancel_enterprise_service_issuance_v2(current_setting('test.service_issuance')::uuid)$q$,
+ 'admin can cancel unused service voucher');
+select lives_ok($q$select private.cancel_enterprise_service_issuance_v2(current_setting('test.service_issuance')::uuid)$q$,
+ 'cancellation can be retried');
+select is((select count(*) from public.point_transactions
+ where source_type='enterprise_service_refund_v2' and source_id=current_setting('test.service_issuance')::uuid
+ and points=50 and expires_at=(select points_expires_at from private.enterprise_service_issuances_v2
+ where id=current_setting('test.service_issuance')::uuid)),1::bigint,'exactly one refund at original expiry');
+select is((select status::text from public.enterprise_service_vouchers where id='aa600000-0000-4000-8000-000000000001'),
+ 'cancelled','cancelled voucher cannot return to inventory');
 select * from finish();
 rollback;
