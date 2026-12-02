@@ -4,9 +4,12 @@ import {useEffect, useState} from 'react';
 import SiteHeader from '../SiteHeader';
 import {getFulfillmentClient} from '../../lib/reward-fulfillment-api';
 
+import ProductCheckout from './ProductCheckout';
+
 type Catalog = {
   items: {reward_id: string; title: string; point_cost: number; available_quantity: number}[];
   delivery_fee_ntd: number | null;
+  checkout_enabled: boolean;
 };
 
 export default function SharedProductsPage() {
@@ -36,7 +39,10 @@ export default function SharedProductsPage() {
     return () => { active = false; };
   }, []);
 
-  const total = catalog?.items.reduce((sum, item) => sum + item.point_cost * (quantities[item.reward_id] ?? 0), 0) ?? 0;
+  const items = (catalog?.items ?? []).map(({reward_id, point_cost}) => ({
+    reward_id, point_cost, quantity: quantities[reward_id] ?? 0,
+  })).filter(item => item.quantity > 0);
+  const total = items.reduce((sum, item) => sum + item.point_cost * item.quantity, 0);
 
   return (
     <main>
@@ -68,7 +74,9 @@ export default function SharedProductsPage() {
               </ul>
               <p aria-live="polite">預估扣除 {total.toLocaleString('zh-TW')} 點</p>
               <p>{catalog.delivery_fee_ntd === null ? '配送費待確認' : `配送費 NT$ ${catalog.delivery_fee_ntd}`}</p>
-              <p>目前開放試算，兌換尚未開放。</p>
+              {catalog.checkout_enabled && catalog.delivery_fee_ntd === 0
+                ? <ProductCheckout items={items} />
+                : <p>目前開放試算，兌換尚未開放。</p>}
             </>
           )}
         </div>
