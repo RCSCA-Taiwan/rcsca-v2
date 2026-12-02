@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(54);
+select plan(61);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('af100000-0000-4000-8000-000000000001','stock-admin@example.invalid','{}'),
@@ -186,5 +186,25 @@ select is(pg_temp.product_order('af800000-0000-4000-8000-000000000001',1,75),
  current_setting('test.product_order')::uuid,'checkout retry returns original order');
 select throws_ok($q$select pg_temp.product_order('af800000-0000-4000-8000-000000000001',2,75)$q$,
  'P0001','product_order_request_mismatch','checkout retry cannot change order quantities');
+set local role authenticated;
+select throws_ok($q$select public.admin_update_enterprise_product_order_v2(current_setting('test.product_order')::uuid,'cancel')$q$,
+ 'P0001','admin_required','member cannot cancel grouped order');
+reset role;
+select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select set_config('test.product_order_ship',pg_temp.product_order('af800000-0000-4000-8000-000000000002',1,75)::text,true);
+set local role authenticated;
+select lives_ok($q$select public.admin_update_enterprise_product_order_v2(current_setting('test.product_order')::uuid,'cancel')$q$,
+ 'admin can cancel grouped order');
+select lives_ok($q$select public.admin_update_enterprise_product_order_v2(current_setting('test.product_order')::uuid,'cancel')$q$,
+ 'grouped cancellation can be retried');
+select lives_ok($q$select public.admin_update_enterprise_product_order_v2(current_setting('test.product_order_ship')::uuid,'dispatch','GROUP-1')$q$,
+ 'admin can ship grouped order');
+select is((select tracking_reference from public.admin_enterprise_product_orders_v2() where reservation_id=current_setting('test.product_order_ship')::uuid),
+ 'GROUP-1','admin sees grouped tracking');
+select throws_ok($q$select public.admin_update_enterprise_product_order_v2(current_setting('test.product_order_ship')::uuid,'cancel')$q$,
+ 'P0001','product_order_already_dispatched','dispatched order cannot refund');
+reset role;
+select is((select count(*) from public.audit_logs where action='product_order_cancelled_v2'
+ and subject_id=current_setting('test.product_order')),1::bigint,'grouped cancellation is audited once');
 select * from finish();
 rollback;
