@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(56);
+select plan(59);
 
 insert into auth.users(id) values ('aa100000-0000-4000-8000-000000000001');
 insert into public.enterprises(id,tax_id,legal_name)
@@ -195,6 +195,13 @@ select throws_ok($q$select public.member_reschedule_service_slot_v2(current_sett
  'aa700000-0000-4000-8000-000000000003','aa700000-0000-4000-8000-000000000004','aa700000-0000-4000-8000-000000000005')$q$,
  'P0001','service_booking_unavailable','cancelled voucher cannot be rescheduled');
 select is((select count(*) from public.member_service_booking_schedule_v2()),0::bigint,'empty booking schedule is safe to read');
+reset role;
+select ok(not has_table_privilege('authenticated','private.enterprise_service_stays_v2','SELECT'),
+ 'stay dates cannot be queried directly');
+select ok(not has_function_privilege('anon','public.member_request_service_stay_v2(uuid,uuid,date,date)','EXECUTE'),
+ 'anonymous callers cannot request lodging');
+set local role authenticated;
+select is((select count(*) from public.member_service_stays_v2()),0::bigint,'non-lodging vouchers do not appear in stay listing');
 reset role;
 select * from finish();
 rollback;

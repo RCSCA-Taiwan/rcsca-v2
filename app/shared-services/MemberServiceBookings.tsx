@@ -5,37 +5,50 @@ import {useEffect, useState} from 'react';
 import {getFulfillmentClient} from '../../lib/reward-fulfillment-api';
 
 type Booking = {issuance_id: string; request_id: string; requested_at: string; status: string; is_current: boolean; slot_id: string | null};
+type Stay = {issuance_id: string; request_id: string | null; checkout_on: string | null};
 type Voucher = {issuance_id: string; title: string; serial_number: string | null; status: string};
 const labels: Record<string, string> = {pending: '待企業回覆', confirmed: '已確認', declined: '已婉拒', withdrawn: '已撤回', rescheduled: '已改期'};
 const time = new Intl.DateTimeFormat('zh-TW', {dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Taipei'});
 
+const day = new Intl.DateTimeFormat('zh-TW', {dateStyle: 'medium', timeZone: 'Asia/Taipei'});
+
 export default function MemberServiceBookings({vouchers}: {vouchers: Voucher[]}) {
   const [bookings, setBookings] = useState<Booking[] | null>(null);
+  const [stays, setStays] = useState<Stay[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const [request, setRequest] = useState<{p_issuance: string; p_request: string; p_requested_at: string} | null>(null);
+  const [request, setRequest] = useState<{p_issuance: string; p_request: string; localTime: string; checkout?: string} | null>(null);
 
   async function refresh() {
     try {
-      const {data, error} = await getFulfillmentClient().rpc('member_service_booking_schedule_v2');
-      if (error) throw error;
-      setBookings(data ?? []);
+      const client = getFulfillmentClient();
+      const [schedule, lodging] = await Promise.all([
+        client.rpc('member_service_booking_schedule_v2'),
+        client.rpc('member_service_stays_v2'),
+      ]);
+      if (schedule.error || lodging.error) throw schedule.error ?? lodging.error;
+      setBookings(schedule.data ?? []);
+      setStays(lodging.data ?? []);
     } catch {
       setMessage('無法讀取預約紀錄，請重新查詢。');
     }
   }
 
   const hasVouchers = vouchers.length > 0;
-  useEffect(() => { if (hasVouchers) void refresh(); }, [hasVouchers]);
+  useEffect(() => { if (hasVouchers) void refresh(); }, [vouchers, hasVouchers]);
 
-  async function submit(id: string, localTime: string) {
+  async function submit(id: string, localTime: string, checkout?: string) {
     if (busy) return;
-    const payload = request ?? {p_issuance: id, p_request: crypto.randomUUID(), p_requested_at: localTime + ':00+08:00'};
+    const payload = request ?? {p_issuance: id, p_request: crypto.randomUUID(), localTime, checkout};
     setRequest(payload);
     setBusy(true);
     setMessage('');
     try {
-      const {error} = await getFulfillmentClient().rpc('member_request_service_booking_v2', payload);
+      const client = getFulfillmentClient();
+      const args = {p_issuance: payload.p_issuance, p_request: payload.p_request};
+      const {error} = payload.checkout
+        ? await client.rpc('member_request_service_stay_v2', {...args, p_checkin: payload.localTime, p_checkout: payload.checkout})
+        : await client.rpc('member_request_service_booking_v2', {...args, p_requested_at: payload.localTime + ':00+08:00'});
       if (error) {
         if (error.code === 'P0001') {
           setRequest(null);
@@ -89,12 +102,17 @@ export default function MemberServiceBookings({vouchers}: {vouchers: Voucher[]})
       {bookings && vouchers.map(voucher => {
         const booking = bookings.find(item => item.issuance_id === voucher.issuance_id && item.is_current);
         const previous = bookings.filter(item => item.issuance_id === voucher.issuance_id && !item.is_current);
+        const lodging = stays.filter(stay => stay.issuance_id === voucher.issuance_id);
+        const format = (item: Booking) => {
+          const checkout = lodging.find(stay => stay.request_id === item.request_id)?.checkout_on;
+          return checkout ? `入住 ${day.format(new Date(item.requested_at))} · 退房 ${checkout}` : time.format(new Date(item.requested_at));
+        };
         const available = Boolean(voucher.serial_number);
         if (!booking && !available) return null;
         return (
           <article key={voucher.issuance_id}>
             <h3>{voucher.title}</h3>
-            {booking && <p>{time.format(new Date(booking.requested_at))} · {voucher.status === 'cancelled' ? '服務券已取消' : labels[booking.status]}</p>}
+            {booking && <p>{format(booking)} · {voucher.status === 'cancelled' ? '服務券已取消' : labels[booking.status]}</p>}
             {available && booking?.status === 'pending' && (
               <button type="button" disabled={busy || Boolean(request)} onClick={() => void withdraw(booking)}>撤回預約</button>
             )}
@@ -105,18 +123,22 @@ export default function MemberServiceBookings({vouchers}: {vouchers: Voucher[]})
             {previous.length > 0 && (
               <details>
                 <summary>先前提出的時段</summary>
-                <ul>{previous.map(item => <li key={item.request_id}>{time.format(new Date(item.requested_at))} · {labels[item.status]}</li>)}</ul>
+                <ul>{previous.map(item => <li key={item.request_id}>{format(item)} · {labels[item.status]}</li>)}</ul>
               </details>
             )}
             {available && (!booking || booking.status === 'declined' || booking.status === 'withdrawn') && (
               <div>
-              <MemberServiceSlots issuanceId={voucher.issuance_id} onBooked={refresh} />
+              {lodging.length === 0 && <MemberServiceSlots issuanceId={voucher.issuance_id} onBooked={refresh} />}
               <form onSubmit={event => {
                 event.preventDefault();
-                const value = new FormData(event.currentTarget).get('time');
-                if (typeof value === 'string' && value) void submit(voucher.issuance_id, value);
+                const fields = new FormData(event.currentTarget);
+                const value = fields.get('time');
+                const checkout = fields.get('checkout');
+                if (typeof value === 'string' && value) void submit(voucher.issuance_id, value, typeof checkout === 'string' ? checkout : undefined);
               }}>
-                <label>希望時段（台灣時間） <input name="time" type="datetime-local" required disabled={busy || Boolean(request)} /></label>
+                <label>{lodging.length > 0 ? '入住日期' : '希望時段（台灣時間）'} <input name="time"
+                  type={lodging.length > 0 ? 'date' : 'datetime-local'} required disabled={busy || Boolean(request)} /></label>
+                {lodging.length > 0 && <label>退房日期 <input name="checkout" type="date" required disabled={busy || Boolean(request)} /></label>}
                 <button type="submit" disabled={busy || Boolean(request)}>提出預約</button>
               </form>
               </div>
