@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(41);
+select plan(45);
 select ok(not has_table_privilege('authenticated','public.group_buy_v2_orders','INSERT'),'buyers cannot insert orders directly');
 select ok(not has_table_privilege('authenticated','public.group_buy_v2_fulfillment','SELECT'),'recipient data is private');
 select ok(not has_table_privilege('anon','public.group_buy_v2_payment_reports','SELECT'),'anonymous cannot read payment reports');
@@ -79,6 +79,13 @@ select ok(not has_table_privilege('authenticated','private.group_buy_preview_del
 set local role authenticated;
 select is((select count(*) from public.my_group_buy_preview_disputes_v2()),0::bigint,'missing buyer has no dispute history');
 select throws_ok('select public.admin_group_buy_preview_disputes_v2()','P0001','admin_required','dispute queue requires an operator');
+reset role;
+select ok(not has_function_privilege('anon','public.admin_record_group_buy_preview_refund_v2(uuid,numeric,numeric,text)','EXECUTE'),
+ 'anonymous cannot record test refunds');
+select ok(not has_table_privilege('authenticated','private.group_buy_preview_refunds_v2','SELECT'),'refund records require a filtered endpoint');
+set local role authenticated;
+select is((select count(*) from public.my_group_buy_preview_refunds_v2()),0::bigint,'missing buyer has no refunds');
+select throws_ok('select public.admin_group_buy_preview_settlement_v2(null)','P0001','admin_required','settlement estimate requires an operator');
 reset role;
 select * from finish();
 rollback;

@@ -2,6 +2,7 @@
 
 import {useState} from 'react';
 import GroupBuyApplicationPhotos from '../../../group-buy/GroupBuyApplicationPhotos';
+import GroupBuySettlementPreview from './GroupBuySettlementPreview';
 import SiteHeader from '../../../SiteHeader';
 import {getFulfillmentClient} from '../../../../lib/reward-fulfillment-api';
 
@@ -165,6 +166,7 @@ export default function GroupBuyReviewPage() {
                   {counts.needs_expiry > 0 && <button type="button" disabled={busy} onClick={() => void expire(row.id)}>登錄已到期驗收單</button>}
                 </div>
               )}
+              {row.status === 'scheduled' && preview && counts && <GroupBuySettlementPreview proposalId={row.id} />}
               {row.status === 'scheduled' && preview && (
                 <button type="button" disabled={busy} onClick={() => void togglePreview(row)}>
                   {preview.includes(row.id) ? '關閉下單驗收' : '開啟下單驗收'}
