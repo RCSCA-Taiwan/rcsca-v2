@@ -49,6 +49,7 @@ export default function PaymentPreviewReview() {
     <section className="portalSection"><div className="portalWrap">
       <h1>團購付款核對驗收</h1>
       <a className="textRoute" href="/admin/group-buy/review-v2">返回團購審核</a>
+      <p><a className="textRoute" href="/admin/group-buy/dispute-preview">交付爭議驗收 →</a></p>
       <p>僅記錄測試核對結果。</p>
       <button type="button" disabled={busy} onClick={() => void run()}>查詢付款回報</button>
       {message && <p role="status">{message}</p>}

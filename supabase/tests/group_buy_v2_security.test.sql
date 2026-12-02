@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(37);
+select plan(41);
 select ok(not has_table_privilege('authenticated','public.group_buy_v2_orders','INSERT'),'buyers cannot insert orders directly');
 select ok(not has_table_privilege('authenticated','public.group_buy_v2_fulfillment','SELECT'),'recipient data is private');
 select ok(not has_table_privilege('anon','public.group_buy_v2_payment_reports','SELECT'),'anonymous cannot read payment reports');
@@ -71,6 +71,14 @@ set local role authenticated;
 select is((select count(*) from public.my_group_buy_preview_dispatch_queue_v2()),0::bigint,'missing identity sees no seller dispatch rows');
 select throws_ok('select public.member_receive_group_buy_preview_v2(null)','P0001',
  'group_buy_preview_order_unavailable','missing identity cannot confirm delivery');
+reset role;
+select ok(not has_function_privilege('anon','public.member_open_group_buy_preview_dispute_v2(uuid,text,text)','EXECUTE'),
+ 'anonymous cannot open delivery disputes');
+select ok(not has_table_privilege('authenticated','private.group_buy_preview_delivery_disputes_v2','SELECT'),
+ 'dispute details require a filtered endpoint');
+set local role authenticated;
+select is((select count(*) from public.my_group_buy_preview_disputes_v2()),0::bigint,'missing buyer has no dispute history');
+select throws_ok('select public.admin_group_buy_preview_disputes_v2()','P0001','admin_required','dispute queue requires an operator');
 reset role;
 select * from finish();
 rollback;
