@@ -166,13 +166,13 @@ select throws_ok('select public.admin_preview_enterprise_product_catalog_v2()','
 reset role;
 select ok(not has_function_privilege('authenticated','private.enterprise_product_catalog_items_v2()','EXECUTE'),'internal catalog not directly readable');
 create function pg_temp.product_order(p_request uuid,p_quantity integer,p_price integer,p_missing boolean default false)
-returns uuid language sql as $
+returns uuid language sql as $$
  select private.reserve_enterprise_product_order_v2(
   'af100000-0000-4000-8000-000000000002',p_request,
   jsonb_build_array(jsonb_build_object('reward_id',reward_id,'quantity',p_quantity,'point_cost',p_price))
   || case when p_missing then '[{"reward_id":"ffffffff-ffff-ffff-ffff-ffffffffffff","quantity":1,"point_cost":75}]'::jsonb else '[]'::jsonb end)
  from public.enterprise_reward_stock_catalog_v2 where receipt_id='af400000-0000-4000-8000-000000000001'
-$;
+$$;
 select ok(not has_function_privilege('authenticated','private.reserve_enterprise_product_order_v2(uuid,uuid,jsonb)','EXECUTE'),
  'multi-product checkout remains private');
 select throws_ok($q$select pg_temp.product_order('af800000-0000-4000-8000-000000000001',1,75,true)$q$,
@@ -208,13 +208,13 @@ select is((select count(*) from public.audit_logs where action='product_order_ca
  and subject_id=current_setting('test.product_order')),1::bigint,'grouped cancellation is audited once');
 select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000002","role":"authenticated"}',true);
 create function pg_temp.delivery_checkout(p_fee integer,p_address text default '台北市測試路 1 號')
-returns uuid language sql as $
+returns uuid language sql as $$
  select private.checkout_enterprise_product_delivery_v2(
   'af800000-0000-4000-8000-000000000003',
   jsonb_build_array(jsonb_build_object('reward_id',reward_id,'quantity',1,'point_cost',75)),
   '測試收件人','0912345678',p_address,p_fee)
  from public.enterprise_reward_stock_catalog_v2 where receipt_id='af400000-0000-4000-8000-000000000001'
-$;
+$$;
 select throws_ok('select pg_temp.delivery_checkout(60)','P0001','product_delivery_unavailable','unconfigured delivery cannot checkout');
 insert into private.enterprise_product_delivery_policy_v2(fee_ntd) values (60);
 select throws_ok('select pg_temp.delivery_checkout(50)','P0001','product_delivery_fee_changed','delivery fee must match trusted quote');
@@ -251,12 +251,12 @@ select is((public.member_enterprise_product_catalog_v2()->>'delivery_fee_ntd')::
 select is(jsonb_array_length(public.member_enterprise_product_catalog_v2()->'items'),1,'active member sees verified catalog item');
 reset role;
 create function pg_temp.preview_checkout()
-returns uuid language sql as $
+returns uuid language sql as $$
  select public.member_checkout_enterprise_products_v2(
  'af800000-0000-4000-8000-000000000004',
  jsonb_build_array(jsonb_build_object('reward_id',current_setting('test.preview_reward')::uuid,'quantity',1,'point_cost',75)),
  '測試收件人','0912345678','台北市測試路 1 號',0)
-$;
+$$;
 select set_config('test.preview_reward',reward_id::text,true)
  from public.enterprise_reward_stock_catalog_v2 where receipt_id='af400000-0000-4000-8000-000000000001';
 set local role authenticated;

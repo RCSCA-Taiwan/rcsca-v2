@@ -90,11 +90,11 @@ insert into private.membership_register(user_id,membership_year,membership_type,
 values ('aa100000-0000-4000-8000-000000000001',extract(year from now() at time zone 'Asia/Taipei')::int,'annual',
  'Service issuance fixture',(now() at time zone 'Asia/Taipei')::date,'aa100000-0000-4000-8000-000000000001');
 create function pg_temp.issue_service(p_points integer)
-returns uuid language sql as $
+returns uuid language sql as $$
  select private.issue_enterprise_service_voucher_v2(
  'aa100000-0000-4000-8000-000000000001','aa700000-0000-4000-8000-000000000001',
  'aa500000-0000-4000-8000-000000000001',p_points)
-$;
+$$;
 select throws_ok('select pg_temp.issue_service(50)','P0001','insufficient_points','wallet must cover service');
 insert into public.point_transactions(user_id,tx_type,points,source_type)
 values ('aa100000-0000-4000-8000-000000000001','earn',100,'test');
