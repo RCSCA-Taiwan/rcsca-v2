@@ -140,7 +140,7 @@ select is((select serial_number from public.member_enterprise_service_vouchers_v
 reset role;
 select ok(not has_function_privilege('anon','public.member_request_service_booking_v2(uuid,uuid,timestamptz)','EXECUTE'),
  'anonymous callers cannot request bookings');
-select ok(not has_function_privilege('authenticated','private.enterprise_service_bookings_v2','SELECT'),
+select ok(not has_table_privilege('authenticated','private.enterprise_service_bookings_v2','SELECT'),
  'authenticated users cannot select raw booking rows');
 set local role authenticated;
 select throws_ok($q$select public.member_request_service_booking_v2(current_setting('test.service_issuance')::uuid,
