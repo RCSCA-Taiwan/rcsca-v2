@@ -1,0 +1,125 @@
+'use client';
+
+import {useEffect, useState} from 'react';
+import SiteHeader from '../SiteHeader';
+import {getFulfillmentClient} from '../../lib/reward-fulfillment-api';
+
+type Service = {reward_id: string; title: string; points: number; available_quantity: number; checkout_enabled: boolean};
+type Voucher = {issuance_id: string; title: string; points: number; status: string; valid_until: string | null;
+  serial_number: string | null; booking_conditions: string | null; included_services: string | null};
+type Request = {p_request: string; p_reward: string; p_points: number};
+
+const labels: Record<string, string> = {issued: '可使用', redeemed: '已核銷', cancelled: '已取消', expired: '已到期'};
+const checkoutErrors: Record<string, string> = {
+  service_checkout_closed: '目前未開放此服務兌換。',
+  active_member_required: '請確認本年度會籍有效。',
+  insufficient_points: '共享點不足。',
+  service_points_changed: '服務點數已變更，請重新載入目錄。',
+  service_voucher_unavailable: '服務名額已不足，請重新載入目錄。',
+};
+
+export default function SharedServicesPage() {
+  const [services, setServices] = useState<Service[] | null>(null);
+  const [vouchers, setVouchers] = useState<Voucher[] | null>(null);
+  const [catalogMessage, setCatalogMessage] = useState('');
+  const [voucherMessage, setVoucherMessage] = useState('');
+  const [checkoutMessage, setCheckoutMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<Request | null>(null);
+
+  async function loadCatalog() {
+    try {
+      const {data, error} = await getFulfillmentClient().rpc('member_enterprise_service_catalog_v2');
+      setServices(error ? null : data ?? []);
+      setCatalogMessage(error ? '請登入並確認本年度會籍有效，或稍後重試。' : '');
+    } catch {
+      setServices(null);
+      setCatalogMessage('暫時無法讀取服務目錄。');
+    }
+  }
+
+  async function loadVouchers() {
+    try {
+      const {data, error} = await getFulfillmentClient().rpc('member_enterprise_service_vouchers_v2');
+      setVouchers(error ? null : data ?? []);
+      setVoucherMessage(error ? '請登入查詢服務券，或稍後重試。' : '');
+    } catch {
+      setVouchers(null);
+      setVoucherMessage('暫時無法讀取服務券。');
+    }
+  }
+
+  useEffect(() => { void loadCatalog(); void loadVouchers(); }, []);
+
+  async function checkout(service?: Service) {
+    if (busy || (!pending && !service)) return;
+    if (!pending && service && !window.confirm(`確定扣除 ${service.points} 點兌換「${service.title}」？`)) return;
+    const request = pending ?? (service && {
+      p_request: crypto.randomUUID(), p_reward: service.reward_id, p_points: service.points,
+    });
+    if (!request) return;
+    setPending(request);
+    setBusy(true);
+    setCheckoutMessage('');
+    try {
+      const {data, error} = await getFulfillmentClient().rpc('member_issue_enterprise_service_preview_v2', request);
+      if (data && !error) {
+        setPending(null);
+        setCheckoutMessage('已發券，請在「我的服務券」查看。');
+        await Promise.all([loadCatalog(), loadVouchers()]);
+      } else if (error && checkoutErrors[error.message] && !pending) {
+        setPending(null);
+        setCheckoutMessage(checkoutErrors[error.message]);
+        await loadCatalog();
+      } else {
+        setCheckoutMessage('兌換狀態未確認，請查詢我的服務券或重試原兌換。');
+      }
+    } catch {
+      setCheckoutMessage('連線中斷，請查詢我的服務券或重試原兌換。');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main>
+      <SiteHeader />
+      <section className="portalSection">
+        <div className="portalWrap">
+          <h1>共享服務</h1>
+          <a className="textRoute" href="/shared-products">共享商品</a>
+          {catalogMessage && <p role="status">{catalogMessage}</p>}
+          {services?.length === 0 && <p>目前沒有可兌換的服務。</p>}
+          <ul>
+            {services?.map(service => (
+              <li key={service.reward_id}>
+                <h2>{service.title}</h2>
+                <p>{service.points} 點 · 可用 {service.available_quantity} 份</p>
+                {service.checkout_enabled
+                  ? <button type="button" disabled={busy || Boolean(pending)} onClick={() => void checkout(service)}>兌換服務券</button>
+                  : <p>兌換尚未開放</p>}
+              </li>
+            ))}
+          </ul>
+          {pending && <button type="button" disabled={busy} onClick={() => void checkout()}>重試原兌換</button>}
+          {checkoutMessage && <p role="status">{checkoutMessage}</p>}
+          <h2>我的服務券</h2>
+          <button type="button" disabled={busy} onClick={() => void loadVouchers()}>重新查詢</button>
+          {voucherMessage && <p role="status">{voucherMessage}</p>}
+          {vouchers?.length === 0 && <p>目前沒有服務券。</p>}
+          <ul>
+            {vouchers?.map(voucher => (
+              <li key={voucher.issuance_id}>
+                <h3>{voucher.title}</h3>
+                <p>{labels[voucher.status] ?? voucher.status} · {voucher.points} 點{voucher.valid_until && ` · 有效至 ${voucher.valid_until}`}</p>
+                {voucher.included_services && <p>包含項目：{voucher.included_services}</p>}
+                {voucher.booking_conditions && <p>預約條件：{voucher.booking_conditions}</p>}
+                {voucher.serial_number && <p>核銷券號 <code>{voucher.serial_number}</code></p>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    </main>
+  );
+}

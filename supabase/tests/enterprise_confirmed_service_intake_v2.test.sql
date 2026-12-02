@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(30);
+select plan(34);
 
 insert into auth.users(id) values ('aa100000-0000-4000-8000-000000000001');
 insert into public.enterprises(id,tax_id,legal_name)
@@ -127,5 +127,16 @@ select ok(not has_function_privilege('authenticated','private.redeem_enterprise_
 select throws_ok($q$select private.redeem_enterprise_service_serial_v2(
  (select serial_number from public.enterprise_service_vouchers where id='aa600000-0000-4000-8000-000000000001'))$q$,
  'P0001','service_voucher_unavailable','cancelled voucher and unauthorized staff receive the same rejection');
+select ok(not has_function_privilege('anon','public.member_enterprise_service_vouchers_v2()','EXECUTE'),
+ 'anonymous clients cannot access voucher history');
+set local role authenticated;
+select throws_ok($q$select public.member_issue_enterprise_service_preview_v2(
+ 'aa700000-0000-4000-8000-000000000001','aa500000-0000-4000-8000-000000000001',50)$q$,
+ 'P0001','service_checkout_closed','member service checkout defaults to closed');
+select is((select status from public.member_enterprise_service_vouchers_v2()
+ where issuance_id=current_setting('test.service_issuance')::uuid),'cancelled','member sees own cancelled voucher');
+select is((select serial_number from public.member_enterprise_service_vouchers_v2()
+ where issuance_id=current_setting('test.service_issuance')::uuid),null::text,'cancelled voucher serial is hidden');
+reset role;
 select * from finish();
 rollback;

@@ -51,6 +51,7 @@ export default function SharedProductsPage() {
       <section className="portalSection">
         <div className="portalWrap">
           <h1>共享商品</h1>
+          <a className="textRoute" href="/shared-services">共享服務與我的服務券</a>
           {message && <p role="status">{message}</p>}
           {catalog?.items.length === 0 && <p>目前沒有可兌換的商品。</p>}
           {catalog && catalog.items.length > 0 && (
