@@ -18,6 +18,7 @@ type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Fun
  admin_service_share_plan_queue_v2:{Args:{p_enterprise_search:string};Returns:Json};
  admin_create_service_share_plan_v2:{Args:{p_operation:string;p_enterprise:string;p_title:string;p_description:string;p_year:number;p_quarter:number|null;p_quantity:number;p_reference_value:number;p_reference_evidence:string};Returns:string};
  admin_review_service_share_plan_version_v2:{Args:{p_plan:string;p_operation:string;p_decision:string;p_points:number|null;p_note:string;p_expected_policy:string|null;p_expected_suggestion:number|null;p_expected_updated_at:string};Returns:string};
+ admin_preview_enterprise_product_catalog_v2:{Args:Record<PropertyKey,never>;Returns:{reward_id:string;title:string;point_cost:number;available_quantity:number}[]};
  admin_product_redemptions_v2:{Args:Record<PropertyKey,never>;Returns:{reservation_id:string;title:string;quantity:number;points:number;status:string;tracking_reference:string|null}[]};
  admin_update_product_redemption_v2:{Args:{p_reservation:string;p_action:string;p_tracking:string|null};Returns:undefined};
  admin_link_product_batch_v2:{Args:{p_receipt:string};Returns:string};

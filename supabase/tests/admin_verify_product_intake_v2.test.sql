@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(43);
+select plan(48);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('af100000-0000-4000-8000-000000000001','stock-admin@example.invalid','{}'),
@@ -153,5 +153,17 @@ reset role;
 select is((select count(*) from public.audit_logs where action='physical_stock_cancelled_v2'
  and subject_id=current_setting('test.product_admin_cancel') and actor_user_id='af100000-0000-4000-8000-000000000001'),
  1::bigint,'admin cancellation is audited once');
+select ok(not has_function_privilege('anon','public.admin_preview_enterprise_product_catalog_v2()','EXECUTE'),'anon cannot preview stock');
+set local role authenticated;
+select is((select available_quantity from public.admin_preview_enterprise_product_catalog_v2() where title='Physical intake fixture'),
+ 7::bigint,'preview shows only remaining verified inventory');
+select is((select count(*) from public.admin_preview_enterprise_product_catalog_v2() where title='Expiry filter fixture'),
+ 0::bigint,'legacy catalog items do not appear in preview');
+reset role;
+select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+set local role authenticated;
+select throws_ok('select public.admin_preview_enterprise_product_catalog_v2()','P0001','admin_required','member cannot preview stock');
+reset role;
+select ok(not has_function_privilege('authenticated','private.enterprise_product_catalog_items_v2()','EXECUTE'),'internal catalog not directly readable');
 select * from finish();
 rollback;
