@@ -112,6 +112,7 @@ try {
     const tests = [
       "group_buy_v2_security", "group_buy_v2_reservation", "group_buy_v2_payment",
       "group_buy_v2_refund", "group_buy_v2_settlement", "group_buy_v2_schedule",
+      "group_buy_v2_preview_end_to_end",
       "enterprise_stock_v2_security", "enterprise_confirmed_service_intake_v2",
       "admin_confirmed_service_intake_v2", "admin_verify_service_capacity_v2",
       "admin_verify_product_intake_v2",
