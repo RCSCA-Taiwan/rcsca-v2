@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(13);
+select plan(17);
 
 insert into auth.users(id) values ('aa100000-0000-4000-8000-000000000001');
 insert into public.enterprises(id,tax_id,legal_name)
@@ -66,5 +66,21 @@ select ok(not has_function_privilege(role_name,
   role_name || ' cannot invoke internal intake')
 from unnest(array['anon','authenticated','service_role']) as roles(role_name);
 
+update public.enterprise_share_plans
+set valid_from=(now() at time zone 'Asia/Taipei')::date-1,valid_until=(now() at time zone 'Asia/Taipei')::date+2
+where id='aa300000-0000-4000-8000-000000000001';
+update public.enterprise_service_vouchers
+set valid_from=(now() at time zone 'Asia/Taipei')::date-1,valid_until=(now() at time zone 'Asia/Taipei')::date
+where id='aa600000-0000-4000-8000-000000000001';
+select is(private.lock_enterprise_service_voucher_v2('aa500000-0000-4000-8000-000000000001'),
+ 'aa600000-0000-4000-8000-000000000001'::uuid,'voucher remains selectable through its final Taiwan calendar day');
+update public.enterprise_service_vouchers
+set valid_until=(now() at time zone 'Asia/Taipei')::date-1 where id='aa600000-0000-4000-8000-000000000001';
+select is(private.lock_enterprise_service_voucher_v2('aa500000-0000-4000-8000-000000000001'),
+ null::uuid,'expired voucher is not selected');
+select ok(not has_function_privilege('authenticated','private.lock_enterprise_service_voucher_v2(uuid)','EXECUTE'),
+ 'members cannot invoke internal inventory selector');
+select ok(not has_table_privilege('authenticated','private.enterprise_service_available_vouchers_v2','SELECT'),
+ 'members cannot read internal inventory view');
 select * from finish();
 rollback;
