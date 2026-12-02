@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(46);
+select plan(49);
 
 insert into auth.users(id) values ('aa100000-0000-4000-8000-000000000001');
 insert into public.enterprises(id,tax_id,legal_name)
@@ -171,5 +171,13 @@ select is((select count(*) from private.approved_service_redemption_preview_v2
  0::bigint,'unapproved enterprises never enter effective preview');
 select ok(exists(select 1 from pg_catalog.pg_trigger where tgname='revoke_departed_service_staff_v2'
  and tgrelid='public.enterprise_users'::regclass and not tgisinternal),'membership changes are wired to revoke grants');
+select ok(not has_function_privilege('anon','public.member_withdraw_service_booking_v2(uuid,uuid)','EXECUTE'),
+ 'anonymous users cannot withdraw a booking');
+select ok(not has_table_privilege('authenticated','private.enterprise_service_booking_history_v2','SELECT'),
+ 'archived bookings are available only through owner-filtered RPC');
+set local role authenticated;
+select is((select count(*) from public.member_service_booking_details_v2()),0::bigint,
+ 'member with no booking has empty history');
+reset role;
 select * from finish();
 rollback;

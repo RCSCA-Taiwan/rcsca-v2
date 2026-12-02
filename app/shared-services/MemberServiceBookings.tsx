@@ -3,9 +3,9 @@
 import {useEffect, useState} from 'react';
 import {getFulfillmentClient} from '../../lib/reward-fulfillment-api';
 
-type Booking = {issuance_id: string; requested_at: string; status: string};
+type Booking = {issuance_id: string; request_id: string; requested_at: string; status: string; is_current: boolean};
 type Voucher = {issuance_id: string; title: string; serial_number: string | null; status: string};
-const labels: Record<string, string> = {pending: '待企業回覆', confirmed: '已確認', declined: '已婉拒'};
+const labels: Record<string, string> = {pending: '待企業回覆', confirmed: '已確認', declined: '已婉拒', withdrawn: '已撤回'};
 const time = new Intl.DateTimeFormat('zh-TW', {dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Taipei'});
 
 export default function MemberServiceBookings({vouchers}: {vouchers: Voucher[]}) {
@@ -16,7 +16,7 @@ export default function MemberServiceBookings({vouchers}: {vouchers: Voucher[]})
 
   async function refresh() {
     try {
-      const {data, error} = await getFulfillmentClient().rpc('member_service_bookings_v2');
+      const {data, error} = await getFulfillmentClient().rpc('member_service_booking_details_v2');
       if (error) throw error;
       setBookings(data ?? []);
     } catch {
@@ -55,6 +55,29 @@ export default function MemberServiceBookings({vouchers}: {vouchers: Voucher[]})
     }
   }
 
+  async function withdraw(booking: Booking) {
+    if (busy || request || !window.confirm('確定撤回這個預約時段？服務券仍保留。')) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const {error} = await getFulfillmentClient().rpc('member_withdraw_service_booking_v2', {
+        p_issuance: booking.issuance_id, p_request: booking.request_id,
+      });
+      if (error) {
+        setMessage(error.message === 'service_booking_not_pending'
+          ? '企業已回覆這筆預約，請重新查看結果。'
+          : '無法確認撤回結果，請重新查看預約。');
+      } else {
+        setMessage('已撤回預約，可以提出新時段。');
+      }
+      await refresh();
+    } catch {
+      setMessage('連線中斷，請重新查詢預約。');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!hasVouchers) return null;
   return (
     <section>
@@ -63,14 +86,24 @@ export default function MemberServiceBookings({vouchers}: {vouchers: Voucher[]})
       {message && <p role="status">{message}</p>}
       {request && <button type="button" disabled={busy} onClick={() => void submit(request.p_issuance, '')}>重試原預約</button>}
       {bookings && vouchers.map(voucher => {
-        const booking = bookings.find(item => item.issuance_id === voucher.issuance_id);
+        const booking = bookings.find(item => item.issuance_id === voucher.issuance_id && item.is_current);
+        const previous = bookings.filter(item => item.issuance_id === voucher.issuance_id && !item.is_current);
         const available = Boolean(voucher.serial_number);
         if (!booking && !available) return null;
         return (
           <article key={voucher.issuance_id}>
             <h3>{voucher.title}</h3>
             {booking && <p>{time.format(new Date(booking.requested_at))} · {voucher.status === 'cancelled' ? '服務券已取消' : labels[booking.status]}</p>}
-            {available && (!booking || booking.status === 'declined') && (
+            {available && booking?.status === 'pending' && (
+              <button type="button" disabled={busy || Boolean(request)} onClick={() => void withdraw(booking)}>撤回預約</button>
+            )}
+            {previous.length > 0 && (
+              <details>
+                <summary>先前提出的時段</summary>
+                <ul>{previous.map(item => <li key={item.request_id}>{time.format(new Date(item.requested_at))} · {labels[item.status]}</li>)}</ul>
+              </details>
+            )}
+            {available && (!booking || booking.status === 'declined' || booking.status === 'withdrawn') && (
               <form onSubmit={event => {
                 event.preventDefault();
                 const value = new FormData(event.currentTarget).get('time');

@@ -4,7 +4,7 @@ import {useEffect, useState} from 'react';
 import {getFulfillmentClient} from '../../../lib/reward-fulfillment-api';
 
 type Booking = {issuance_id: string; request_id: string; requested_at: string; status: string; title: string};
-const labels: Record<string, string> = {pending: '待回覆', confirmed: '已確認', declined: '已婉拒'};
+const labels: Record<string, string> = {pending: '待回覆', confirmed: '已確認', declined: '已婉拒', withdrawn: '已撤回'};
 const time = new Intl.DateTimeFormat('zh-TW', {dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Taipei'});
 
 export default function ServiceBookingQueue() {
