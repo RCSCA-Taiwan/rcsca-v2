@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(19);
+select plan(23);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('fa100000-0000-4000-8000-000000000001','group-buy-preview-seller@example.invalid','{}'),
@@ -66,6 +66,8 @@ reset role;
 select pg_temp.switch_actor('fa100000-0000-4000-8000-000000000001');
 set local role authenticated;
 select is((select count(*) from public.my_group_buy_preview_dispatch_queue_v2()),0::bigint,'recipient hidden before matched payment');
+select is((select count(*) from public.my_group_buy_preview_dispatch_export_v2(current_setting('test.e2e_proposal')::uuid)),
+ 0::bigint,'unverified orders cannot be exported');
 reset role;
 
 select pg_temp.switch_actor('fa100000-0000-4000-8000-000000000003');
@@ -77,12 +79,18 @@ select pg_temp.switch_actor('fa100000-0000-4000-8000-000000000001');
 set local role authenticated;
 select is((select recipient_name from public.my_group_buy_preview_dispatch_queue_v2() where order_id=current_setting('test.e2e_order')::uuid),
  'Fixture','verified seller sees synthetic recipient');
+select is((select recipient_phone from public.my_group_buy_preview_dispatch_export_v2(current_setting('test.e2e_proposal')::uuid)),
+ '0900000000','export includes the selected campaign’s pending recipient');
 select lives_ok($q$select public.seller_dispatch_group_buy_preview_v2(
  current_setting('test.e2e_order')::uuid,'Fixture carrier','TEST-E2E-SHIP')$q$,'seller dispatches in preview');
+select is((select count(*) from public.my_group_buy_preview_dispatch_export_v2(current_setting('test.e2e_proposal')::uuid)),
+ 0::bigint,'dispatched orders disappear from the export');
 reset role;
 
 select pg_temp.switch_actor('fa100000-0000-4000-8000-000000000002');
 set local role authenticated;
+select is((select count(*) from public.my_group_buy_preview_dispatch_export_v2(current_setting('test.e2e_proposal')::uuid)),
+ 0::bigint,'buyer cannot export seller shipping data');
 select lives_ok($q$select public.member_receive_group_buy_preview_v2(current_setting('test.e2e_order')::uuid)$q$,
  'buyer confirms receipt');
 select lives_ok($q$select public.member_open_group_buy_preview_dispute_v2(current_setting('test.e2e_order')::uuid,

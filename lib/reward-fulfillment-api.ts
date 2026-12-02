@@ -10,6 +10,7 @@ type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Fun
  my_group_buy_preview_disputes_v2:{Args:Record<PropertyKey,never>;Returns:{order_id:string;category:string;details:string;outcome:string;resolution:string|null}[]};
  admin_group_buy_preview_disputes_v2:{Args:Record<PropertyKey,never>;Returns:{order_id:string;title:string;category:string;details:string;outcome:string;resolution:string|null}[]};
  admin_resolve_group_buy_preview_dispute_v2:{Args:{p_order:string;p_outcome:string;p_resolution:string};Returns:undefined};
+ my_group_buy_preview_dispatch_export_v2:{Args:{p_proposal:string};Returns:{order_id:string;title:string;quantity:number;method:string;recipient_name:string|null;recipient_phone:string|null;address:string|null;store_chain:string|null;store_code:string|null;store_name:string|null}[]};
  my_group_buy_preview_dispatch_queue_v2:{Args:Record<PropertyKey,never>;Returns:{order_id:string;title:string;quantity:number;method:string;recipient_name:string|null;recipient_phone:string|null;address:string|null;store_chain:string|null;store_code:string|null;store_name:string|null;carrier:string|null;test_tracking:string|null;received:boolean}[]};
  seller_dispatch_group_buy_preview_v2:{Args:{p_order:string;p_carrier:string;p_tracking:string};Returns:undefined};
  member_receive_group_buy_preview_v2:{Args:{p_order:string};Returns:undefined};
