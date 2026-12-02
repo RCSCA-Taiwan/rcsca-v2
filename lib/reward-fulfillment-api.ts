@@ -2,6 +2,9 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import type {Database,Json} from './database.types';
 import {getSupabaseBrowserClient} from './supabase-browser';
 type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Functions:Database['public']['Functions']&{
+ group_buy_application_options_v2:{Args:Record<PropertyKey,never>;Returns:{enabled:boolean;individual:boolean;enterprises:{id:string;name:string}[]}};
+ submit_group_buy_application_v2:{Args:{p_request:string;p_enterprise:string|null;p_application:Json};Returns:string};
+ my_group_buy_applications_v2:{Args:Record<PropertyKey,never>;Returns:{id:string;title:string;status:string;created_at:string}[]};
  reward_cancellation_list:{Args:{p_manage:boolean};Returns:Json};
  reward_cancellation_action:{Args:{p_redemption:string;p_action:string;p_note:string};Returns:undefined};
  reward_available_slots:{Args:{p_reward:string};Returns:Json};

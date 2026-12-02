@@ -1,0 +1,129 @@
+'use client';
+
+import {useEffect, useState} from 'react';
+import SiteHeader from '../../SiteHeader';
+import {getFulfillmentClient} from '../../../lib/reward-fulfillment-api';
+
+type Options = {enabled: boolean; individual: boolean; enterprises: {id: string; name: string}[]};
+type Application = {id: string; title: string; status: string};
+type Request = {
+  p_request: string; p_enterprise: string | null;
+  p_application: Record<string, string | {title: string; description: string}[]>;
+};
+const labels: Record<string, string> = {submitted: '待審核', approved: '已核准', rejected: '未通過',
+  scheduled: '已排程', open: '開團中', closed: '已結束', cancelled: '已取消'};
+
+export default function GroupBuyApplicationPage() {
+  const [options, setOptions] = useState<Options | null>(null);
+  const [applications, setApplications] = useState<Application[]>([]);
+  const [identity, setIdentity] = useState('');
+  const [pending, setPending] = useState<Request | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+
+  async function loadApplications() {
+    const {data, error} = await getFulfillmentClient().rpc('my_group_buy_applications_v2');
+    if (!error) setApplications(data ?? []);
+  }
+
+  useEffect(() => {
+    async function initialize() {
+      try {
+        const {data, error} = await getFulfillmentClient().rpc('group_buy_application_options_v2');
+        if (error || !data) throw error;
+        setOptions(data);
+        if (data.enabled) await loadApplications();
+      } catch {
+        setMessage('請登入後重新開啟申請頁。');
+      }
+    }
+    void initialize();
+  }, []);
+
+  async function submit(fields?: FormData) {
+    if (busy) return;
+    const read = (key: string) => String(fields?.get(key) ?? '').trim();
+    const request = pending ?? (fields && identity && {
+      p_request: crypto.randomUUID(),
+      p_enterprise: identity === 'individual' ? null : identity,
+      p_application: {
+        title: read('title'), description: read('description'), item_type: read('item_type'),
+        retail_price: read('retail_price'), group_price: read('group_price'), quantity_limit: read('quantity_limit'),
+        retail_evidence: read('retail_evidence'), fulfillment_terms: read('fulfillment_terms'), return_terms: read('return_terms'),
+        gifts: identity === 'individual' ? [1, 2].map(n => ({title: read(`gift_title_${n}`), description: read(`gift_description_${n}`)})) : [],
+      },
+    });
+    if (!request) return;
+    setPending(request);
+    setBusy(true);
+    setMessage('');
+    try {
+      const {data, error} = await getFulfillmentClient().rpc('submit_group_buy_application_v2', request);
+      if (error) {
+        if (error.code === 'P0001' && !pending) setPending(null);
+        setMessage(error.message === 'group_price_must_be_lower'
+          ? '團購價必須低於市售價。' : '無法確認送審，請核對填寫內容或重試原申請。');
+      } else if (data) {
+        setPending(null);
+        setIdentity('');
+        setMessage(`已送交審核。申請編號 ${data}`);
+        await loadApplications();
+      }
+    } catch {
+      setMessage('連線中斷，可重試原申請。');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main>
+      <SiteHeader />
+      <section className="portalSection">
+        <div className="portalWrap">
+          <h1>共享團購申請驗收</h1>
+          <a className="textRoute" href="/group-buy">返回共享團購</a>
+          {!options && !message && <p>查詢申請資格中。</p>}
+          {options && !options.enabled && <p>目前未開放送件。</p>}
+          {options?.enabled && !options.individual && options.enterprises.length === 0 && <p>目前沒有可用的申請身分。</p>}
+          {message && <p role="status">{message}</p>}
+          {options?.enabled && (options.individual || options.enterprises.length > 0) && (
+            <form onSubmit={event => {event.preventDefault(); void submit(new FormData(event.currentTarget));}}>
+              <fieldset disabled={busy || Boolean(pending)}>
+                <label>發起身分 <select required value={identity} onChange={event => setIdentity(event.currentTarget.value)}>
+                  <option value="">選擇身分</option>
+                  {options.individual && <option value="individual">個人會員</option>}
+                  {options.enterprises.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+                </select></label>
+                {identity && <>
+                  <label>商品或組合名稱 <input name="title" required maxLength={180} /></label>
+                  <label>類型 <select name="item_type"><option value="product">單一商品</option><option value="bundle">固定組合</option></select></label>
+                  <label>商品說明 <textarea name="description" required maxLength={2000} /></label>
+                  <label>市售價 <input name="retail_price" type="number" min="0.01" step="0.01" required /></label>
+                  <label>團購價 <input name="group_price" type="number" min="0.01" step="0.01" required /></label>
+                  <label>市售價佐證 <textarea name="retail_evidence" required maxLength={800} /></label>
+                  <label>供應份數 <select name="quantity_limit"><option value="50">50 份</option><option value="100">100 份</option></select></label>
+                  <label>交付說明 <textarea name="fulfillment_terms" required maxLength={1000} /></label>
+                  <label>退貨說明 <textarea name="return_terms" required maxLength={1000} /></label>
+                  {identity === 'individual' ? <>
+                    <p>每檔行政費 NT$1,000，結算時扣抵。另須提供兩件實體共享品。</p>
+                    {[1, 2].map(n => <div key={n}>
+                      <label>第 {n} 件共享品名稱 <input name={`gift_title_${n}`} required maxLength={180} /></label>
+                      <label>第 {n} 件共享品說明 <textarea name={`gift_description_${n}`} required maxLength={1000} /></label>
+                    </div>)}
+                  </> : <p>每檔基本費 NT$2,000，加每筆有效成交訂單 NT$20，結算時扣抵。</p>}
+                </>}
+              </fieldset>
+              {pending ? <button type="button" disabled={busy} onClick={() => void submit()}>重試原申請</button>
+                : <button type="submit" disabled={busy || !identity}>送交審核</button>}
+            </form>
+          )}
+          {applications.length > 0 && <>
+            <h2>我的申請</h2>
+            <ul>{applications.map(row => <li key={row.id}>{row.title} · {labels[row.status] ?? row.status}</li>)}</ul>
+          </>}
+        </div>
+      </section>
+    </main>
+  );
+}
