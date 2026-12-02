@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(45);
+select plan(48);
 select ok(not has_table_privilege('authenticated','public.group_buy_v2_orders','INSERT'),'buyers cannot insert orders directly');
 select ok(not has_table_privilege('authenticated','public.group_buy_v2_fulfillment','SELECT'),'recipient data is private');
 select ok(not has_table_privilege('anon','public.group_buy_v2_payment_reports','SELECT'),'anonymous cannot read payment reports');
@@ -86,6 +86,13 @@ select ok(not has_table_privilege('authenticated','private.group_buy_preview_ref
 set local role authenticated;
 select is((select count(*) from public.my_group_buy_preview_refunds_v2()),0::bigint,'missing buyer has no refunds');
 select throws_ok('select public.admin_group_buy_preview_settlement_v2(null)','P0001','admin_required','settlement estimate requires an operator');
+reset role;
+select ok(not has_function_privilege('anon','public.admin_stage_group_buy_reward_v2(uuid,integer,text,date)','EXECUTE'),
+ 'anonymous callers cannot stage reward inventory');
+select ok(not has_table_privilege('authenticated','private.group_buy_reward_inventory_v2','SELECT'),
+ 'reward inventory drafts are private');
+set local role authenticated;
+select throws_ok('select public.admin_group_buy_reward_inventory_v2(null)','P0001','admin_required','reward inventory requires an administrator');
 reset role;
 select * from finish();
 rollback;

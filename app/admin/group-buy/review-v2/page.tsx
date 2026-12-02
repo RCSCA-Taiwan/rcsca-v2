@@ -2,6 +2,7 @@
 
 import {useState} from 'react';
 import GroupBuyApplicationPhotos from '../../../group-buy/GroupBuyApplicationPhotos';
+import GroupBuyRewardInventory from './GroupBuyRewardInventory';
 import GroupBuySettlementPreview from './GroupBuySettlementPreview';
 import SiteHeader from '../../../SiteHeader';
 import {getFulfillmentClient} from '../../../../lib/reward-fulfillment-api';
@@ -160,6 +161,10 @@ export default function GroupBuyReviewPage() {
                   <button type="submit" disabled={busy}>退回申請</button>
                 </form>
               </>}
+              {row.proposer_category === 'individual_member' && ['approved', 'scheduled'].includes(row.status) && (
+                <GroupBuyRewardInventory key={row.gifts.filter(gift => gift.verified).map(gift => gift.id).join(',')}
+                  proposalId={row.id} />
+              )}
               {counts && (
                 <div>
                   <p>驗收份數 · 保留 {counts.reserved} · 取消 {counts.cancelled} · 到期 {counts.expired}</p>

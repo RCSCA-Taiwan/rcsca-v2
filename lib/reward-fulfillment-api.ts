@@ -28,6 +28,8 @@ type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Fun
  member_group_buy_preview_quote_v2:{Args:{p_proposal:string;p_method:string;p_quantity:number};Returns:number};
  member_group_buy_preview_checkout_v2:{Args:{p_proposal:string;p_request:string;p_quantity:number;p_fee:number;p_delivery:Json};Returns:string};
  my_group_buy_checkout_previews_v2:{Args:Record<PropertyKey,never>;Returns:{order_id:string;title:string;quantity:number;shipping_fee:number;status:string;expires_at:string}[]};
+ admin_group_buy_reward_inventory_v2:{Args:{p_proposal:string};Returns:{contribution_id:string;title:string;description:string|null;reward_id:string|null;points:number|null;batch:string|null;expires_on:string|null}[]};
+ admin_stage_group_buy_reward_v2:{Args:{p_contribution:string;p_points:number;p_batch:string;p_expires:string|null};Returns:string};
  admin_group_buy_application_queue_v2:{Args:Record<PropertyKey,never>;Returns:Json};
  admin_group_buy_application_action_v2:{Args:{p_proposal:string;p_action:string;p_note:string|null;p_gift:string|null;p_week:string|null};Returns:undefined};
  group_buy_application_options_v2:{Args:Record<PropertyKey,never>;Returns:{enabled:boolean;individual:boolean;enterprises:{id:string;name:string}[]}};
