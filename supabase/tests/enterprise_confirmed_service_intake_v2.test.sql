@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(49);
+select plan(53);
 
 insert into auth.users(id) values ('aa100000-0000-4000-8000-000000000001');
 insert into public.enterprises(id,tax_id,legal_name)
@@ -178,6 +178,15 @@ select ok(not has_table_privilege('authenticated','private.enterprise_service_bo
 set local role authenticated;
 select is((select count(*) from public.member_service_booking_details_v2()),0::bigint,
  'member with no booking has empty history');
+reset role;
+select ok(not has_table_privilege('authenticated','private.enterprise_service_slots_v2','SELECT'),
+ 'fixed slot inventory cannot be queried directly');
+select ok(not has_function_privilege('anon','public.member_book_service_slot_v2(uuid,uuid,uuid)','EXECUTE'),
+ 'anonymous callers cannot reserve seats');
+set local role authenticated;
+select is((select count(*) from public.partner_service_slots_v2()),0::bigint,'unauthorized staff sees no slot workspace');
+select is((select count(*) from public.member_service_slots_v2(current_setting('test.service_issuance')::uuid)),
+ 0::bigint,'cancelled voucher cannot see fixed slots');
 reset role;
 select * from finish();
 rollback;

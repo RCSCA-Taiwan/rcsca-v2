@@ -1,5 +1,6 @@
 'use client';
 
+import MemberServiceSlots from './MemberServiceSlots';
 import {useEffect, useState} from 'react';
 import {getFulfillmentClient} from '../../lib/reward-fulfillment-api';
 
@@ -104,6 +105,8 @@ export default function MemberServiceBookings({vouchers}: {vouchers: Voucher[]})
               </details>
             )}
             {available && (!booking || booking.status === 'declined' || booking.status === 'withdrawn') && (
+              <div>
+              <MemberServiceSlots issuanceId={voucher.issuance_id} onBooked={refresh} />
               <form onSubmit={event => {
                 event.preventDefault();
                 const value = new FormData(event.currentTarget).get('time');
@@ -112,6 +115,7 @@ export default function MemberServiceBookings({vouchers}: {vouchers: Voucher[]})
                 <label>希望時段（台灣時間） <input name="time" type="datetime-local" required disabled={busy || Boolean(request)} /></label>
                 <button type="submit" disabled={busy || Boolean(request)}>提出預約</button>
               </form>
+              </div>
             )}
           </article>
         );

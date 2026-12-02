@@ -24,6 +24,10 @@ type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Fun
  member_request_service_booking_v2:{Args:{p_issuance:string;p_request:string;p_requested_at:string};Returns:undefined};
  member_withdraw_service_booking_v2:{Args:{p_issuance:string;p_request:string};Returns:undefined};
  member_service_booking_details_v2:{Args:Record<PropertyKey,never>;Returns:{issuance_id:string;request_id:string;requested_at:string;status:string;is_current:boolean}[]};
+ partner_service_slots_v2:{Args:Record<PropertyKey,never>;Returns:{reward_id:string;title:string;slot_id:string|null;starts_at:string|null;capacity:number|null}[]};
+ partner_create_service_slot_v2:{Args:{p_slot:string;p_reward:string;p_start:string;p_capacity:number};Returns:string};
+ member_service_slots_v2:{Args:{p_issuance:string};Returns:{slot_id:string;starts_at:string;remaining:number}[]};
+ member_book_service_slot_v2:{Args:{p_issuance:string;p_slot:string;p_request:string};Returns:undefined};
  member_service_bookings_v2:{Args:Record<PropertyKey,never>;Returns:{issuance_id:string;requested_at:string;status:string}[]};
  partner_service_booking_queue_v2:{Args:Record<PropertyKey,never>;Returns:{issuance_id:string;request_id:string;requested_at:string;status:string;title:string}[]};
  partner_decide_service_booking_v2:{Args:{p_issuance:string;p_request:string;p_decision:string};Returns:undefined};
