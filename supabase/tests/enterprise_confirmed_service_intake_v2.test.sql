@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(43);
+select plan(46);
 
 insert into auth.users(id) values ('aa100000-0000-4000-8000-000000000001');
 insert into public.enterprises(id,tax_id,legal_name)
@@ -162,5 +162,14 @@ select lives_ok($q$select public.admin_set_service_redemption_staff_v2(
 select is((select count(*) from public.audit_logs where action='service_staff_revoked_v2'
  and subject_id='aa200000-0000-4000-8000-000000000001/aa100000-0000-4000-8000-000000000001'),
  0::bigint,'no-op revocation does not add audit events');
+select ok(not has_table_privilege('authenticated','private.approved_service_redemption_preview_v2','SELECT'),
+ 'effective preview view is private');
+insert into private.enterprise_service_redemption_preview_v2(enterprise_id) values ('aa200000-0000-4000-8000-000000000001');
+select is((select count(*) from private.approved_service_redemption_preview_v2
+ where enterprise_id='aa200000-0000-4000-8000-000000000001'
+ and enterprise_id in (select id from public.enterprises where status<>'approved')),
+ 0::bigint,'unapproved enterprises never enter effective preview');
+select ok(exists(select 1 from pg_catalog.pg_trigger where tgname='revoke_departed_service_staff_v2'
+ and tgrelid='public.enterprise_users'::regclass and not tgisinternal),'membership changes are wired to revoke grants');
 select * from finish();
 rollback;
