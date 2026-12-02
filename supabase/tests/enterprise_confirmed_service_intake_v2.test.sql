@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(17);
+select plan(23);
 
 insert into auth.users(id) values ('aa100000-0000-4000-8000-000000000001');
 insert into public.enterprises(id,tax_id,legal_name)
@@ -82,5 +82,31 @@ select ok(not has_function_privilege('authenticated','private.lock_enterprise_se
  'members cannot invoke internal inventory selector');
 select ok(not has_table_privilege('authenticated','private.enterprise_service_available_vouchers_v2','SELECT'),
  'members cannot read internal inventory view');
+update public.enterprise_service_vouchers set valid_until=(now() at time zone 'Asia/Taipei')::date
+where id='aa600000-0000-4000-8000-000000000001';
+insert into public.memberships(user_id,membership_type,status)
+values ('aa100000-0000-4000-8000-000000000001','annual','active');
+insert into private.membership_register(user_id,membership_year,membership_type,full_name,member_since,confirmed_by)
+values ('aa100000-0000-4000-8000-000000000001',extract(year from now() at time zone 'Asia/Taipei')::int,'annual',
+ 'Service issuance fixture',(now() at time zone 'Asia/Taipei')::date,'aa100000-0000-4000-8000-000000000001');
+create function pg_temp.issue_service(p_points integer)
+returns uuid language sql as $
+ select private.issue_enterprise_service_voucher_v2(
+ 'aa100000-0000-4000-8000-000000000001','aa700000-0000-4000-8000-000000000001',
+ 'aa500000-0000-4000-8000-000000000001',p_points)
+$;
+select throws_ok('select pg_temp.issue_service(50)','P0001','insufficient_points','wallet must cover service');
+insert into public.point_transactions(user_id,tx_type,points,source_type)
+values ('aa100000-0000-4000-8000-000000000001','earn',100,'test');
+select throws_ok('select pg_temp.issue_service(49)','P0001','service_points_changed','quoted points must match');
+select set_config('test.service_issuance',pg_temp.issue_service(50)::text,true);
+select is(pg_temp.issue_service(50),current_setting('test.service_issuance')::uuid,'retry returns original issuance');
+select is((select status::text from public.enterprise_service_vouchers where id='aa600000-0000-4000-8000-000000000001'),
+ 'issued','verified voucher is issued');
+select is((select sum(points) from public.point_transactions
+ where source_type='enterprise_service_spend_v2' and source_id=current_setting('test.service_issuance')::uuid),
+ -50::bigint,'only one debit is recorded');
+select ok(not has_function_privilege('authenticated','private.issue_enterprise_service_voucher_v2(uuid,uuid,uuid,integer)','EXECUTE'),
+ 'members cannot directly issue a service voucher');
 select * from finish();
 rollback;
