@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(80);
+select plan(84);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('af100000-0000-4000-8000-000000000001','stock-admin@example.invalid','{}'),
@@ -271,6 +271,17 @@ set local role authenticated;
 select is(public.member_enterprise_product_catalog_v2()->>'checkout_enabled','true','eligible member sees checkout preview');
 select set_config('test.preview_order',pg_temp.preview_checkout()::text,true);
 select is(pg_temp.preview_checkout(),current_setting('test.preview_order')::uuid,'allowed member can retry without creating another order');
+reset role;
+select ok(not has_function_privilege('anon','public.member_enterprise_product_orders_v2()','EXECUTE'),'anon cannot read redemption history');
+set local role authenticated;
+select is((select status from public.member_enterprise_product_orders_v2() where order_id=current_setting('test.preview_order')::uuid),
+ 'reserved','member can recover own submitted preview order');
+select is((select status from public.member_enterprise_product_orders_v2() where order_id=current_setting('test.product_delivery')::uuid),
+ 'cancelled','member can see own cancellation');
+reset role;
+select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+set local role authenticated;
+select is((select count(*) from public.member_enterprise_product_orders_v2()),0::bigint,'other account cannot read member orders');
 reset role;
 select * from finish();
 rollback;

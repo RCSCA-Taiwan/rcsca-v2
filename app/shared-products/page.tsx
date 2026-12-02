@@ -4,6 +4,7 @@ import {useEffect, useState} from 'react';
 import SiteHeader from '../SiteHeader';
 import {getFulfillmentClient} from '../../lib/reward-fulfillment-api';
 
+import ProductOrderHistory from './ProductOrderHistory';
 import ProductCheckout from './ProductCheckout';
 
 type Catalog = {
@@ -81,6 +82,7 @@ export default function SharedProductsPage() {
           )}
         </div>
       </section>
+      <ProductOrderHistory />
     </main>
   );
 }

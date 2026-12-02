@@ -19,6 +19,7 @@ type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Fun
  admin_create_service_share_plan_v2:{Args:{p_operation:string;p_enterprise:string;p_title:string;p_description:string;p_year:number;p_quarter:number|null;p_quantity:number;p_reference_value:number;p_reference_evidence:string};Returns:string};
  admin_review_service_share_plan_version_v2:{Args:{p_plan:string;p_operation:string;p_decision:string;p_points:number|null;p_note:string;p_expected_policy:string|null;p_expected_suggestion:number|null;p_expected_updated_at:string};Returns:string};
  admin_preview_enterprise_product_catalog_v2:{Args:Record<PropertyKey,never>;Returns:{reward_id:string;title:string;point_cost:number;available_quantity:number}[]};
+ member_enterprise_product_orders_v2:{Args:Record<PropertyKey,never>;Returns:{order_id:string;title:string;quantity:number;points:number;fee_ntd:number;status:string;tracking_reference:string|null;created_at:string}[]};
  member_checkout_enterprise_products_v2:{Args:{p_request:string;p_items:Json;p_recipient:string;p_phone:string;p_address:string;p_quoted_fee_ntd:number};Returns:string};
  member_enterprise_product_catalog_v2:{Args:Record<PropertyKey,never>;Returns:{items:{reward_id:string;title:string;point_cost:number;available_quantity:number}[];delivery_fee_ntd:number|null;checkout_enabled:boolean}};
  admin_enterprise_product_delivery_v2:{Args:{p_order:string};Returns:{recipient:string;phone:string;address:string;fee_ntd:number}[]};
