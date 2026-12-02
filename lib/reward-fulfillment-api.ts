@@ -24,6 +24,11 @@ type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Fun
  admin_expire_group_buy_preview_orders_v2:{Args:{p_proposal:string};Returns:number};
  admin_set_group_buy_checkout_preview_v2:{Args:{p_proposal:string;p_enabled:boolean};Returns:undefined};
  admin_group_buy_checkout_previews_v2:{Args:Record<PropertyKey,never>;Returns:string[]};
+ member_group_buy_preview_details_v2:{Args:{p_proposal:string};Returns:{
+  title:string;description:string|null;item_type:string;retail_price:number;group_price:number;quantity_limit:number;
+  per_buyer_limit:number|null;fulfillment_terms:string;return_terms:string;
+  shipping:{method:string;fee_per_box:number;units_per_box:number;free_from_units:number|null}[];photo_paths:string[];
+ }};
  member_group_buy_checkout_previews_v2:{Args:Record<PropertyKey,never>;Returns:{proposal_id:string;title:string;unit_price:number;remaining:number;methods:string[]}[]};
  member_group_buy_preview_quote_v2:{Args:{p_proposal:string;p_method:string;p_quantity:number};Returns:number};
  member_group_buy_preview_checkout_v2:{Args:{p_proposal:string;p_request:string;p_quantity:number;p_fee:number;p_delivery:Json};Returns:string};

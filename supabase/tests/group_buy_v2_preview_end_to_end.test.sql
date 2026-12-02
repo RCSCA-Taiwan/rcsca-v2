@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(23);
+select plan(27);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('fa100000-0000-4000-8000-000000000001','group-buy-preview-seller@example.invalid','{}'),
@@ -21,6 +21,7 @@ insert into private.group_buy_application_preview_v2 values ('fa100000-0000-4000
 insert into private.group_buy_checkout_preview_users_v2 values ('fa100000-0000-4000-8000-000000000002');
 insert into private.group_buy_checkout_preview_operators_v2 values ('fa100000-0000-4000-8000-000000000003');
 
+insert into storage.objects(bucket_id,name) values ('group-buy-application-photos','fa100000-0000-4000-8000-000000000001/fa300000-0000-4000-8000-000000000010.jpg');
 create function pg_temp.switch_actor(p_user uuid)
 returns text language sql as $$
  select set_config('request.jwt.claims',jsonb_build_object('sub',p_user,'role','authenticated')::text,true)
@@ -34,9 +35,11 @@ select set_config('test.e2e_proposal',public.submit_group_buy_application_with_p
  "group_price":"2500","quantity_limit":"50","per_buyer_limit":"2","retail_evidence":"Fixture",
  "fulfillment_terms":"Fixture","return_terms":"Fixture","gifts":[],
  "shipping":[{"method":"home","fee_per_box":"60","units_per_box":"2","free_from_units":""}]}'::jsonb,
- array[]::text[])::text,true);
+ array['fa100000-0000-4000-8000-000000000001/fa300000-0000-4000-8000-000000000010.jpg']::text[])::text,true);
 select is((select status from public.my_group_buy_application_reviews_v2() where id=current_setting('test.e2e_proposal')::uuid),
  'submitted','seller sees their proposal');
+select throws_ok($q$select public.member_group_buy_preview_details_v2(current_setting('test.e2e_proposal')::uuid)$q$,
+ 'P0001','group_buy_preview_unavailable','draft detail is not a buyer offer');
 select throws_ok($q$select public.admin_group_buy_application_queue_v2()$q$,'P0001','admin_required','seller cannot review');
 reset role;
 
@@ -54,6 +57,12 @@ select pg_temp.switch_actor('fa100000-0000-4000-8000-000000000002');
 set local role authenticated;
 select is(public.member_group_buy_preview_quote_v2(current_setting('test.e2e_proposal')::uuid,'home',1),60::numeric,
  'buyer sees the approved box rate');
+select is(public.member_group_buy_preview_details_v2(current_setting('test.e2e_proposal')::uuid)->>'item_type',
+ 'bundle','approved campaign exposes its product type');
+select is((public.member_group_buy_preview_details_v2(current_setting('test.e2e_proposal')::uuid)->'shipping'->0->>'units_per_box')::int,
+ 2,'buyer sees approved per-box capacity');
+select is((select count(*) from storage.objects where bucket_id='group-buy-application-photos'
+ and name='fa100000-0000-4000-8000-000000000001/fa300000-0000-4000-8000-000000000010.jpg'),1::bigint,'allowed buyer can read the approved product photo');
 select set_config('test.e2e_order',public.member_group_buy_preview_checkout_v2(
  current_setting('test.e2e_proposal')::uuid,'fa300000-0000-4000-8000-000000000002',1,60,
  '{"method":"home","name":"Fixture","phone":"0900000000","address":"Synthetic road"}'::jsonb)::text,true);

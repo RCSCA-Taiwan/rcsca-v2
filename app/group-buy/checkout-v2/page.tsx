@@ -7,6 +7,12 @@ import SiteHeader from '../../SiteHeader';
 import {getFulfillmentClient} from '../../../lib/reward-fulfillment-api';
 
 type Offer = {proposal_id: string; title: string; unit_price: number; remaining: number; methods: string[]};
+type Details = {
+  title: string; description: string | null; item_type: string; retail_price: number; group_price: number;
+  quantity_limit: number; per_buyer_limit: number | null; fulfillment_terms: string; return_terms: string;
+  shipping: {method: string; fee_per_box: number; units_per_box: number; free_from_units: number | null}[];
+  photo_paths: string[];
+};
 type Order = {order_id: string; title: string; quantity: number; shipping_fee: number; status: string; expires_at: string};
 type Request = {p_proposal: string; p_request: string; p_quantity: number; p_fee: number; p_delivery: Record<string, string>};
 const time = new Intl.DateTimeFormat('zh-TW', {dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Taipei'});
@@ -16,6 +22,9 @@ export default function GroupBuyCheckoutPreview() {
   const [offers, setOffers] = useState<Offer[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [selected, setSelected] = useState('');
+  const [details, setDetails] = useState<Details | null>(null);
+  const [detailMessage, setDetailMessage] = useState('');
+  const [photos, setPhotos] = useState<string[]>([]);
   const [method, setMethod] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [fee, setFee] = useState<number | null>(null);
@@ -38,8 +47,39 @@ export default function GroupBuyCheckoutPreview() {
 
   useEffect(() => { void refresh().catch(() => setMessage('請登入後重新查詢驗收檔次。')); }, []);
 
+  useEffect(() => {
+    if (!selected) return;
+    let active = true;
+    async function loadDetails() {
+      setDetailMessage('讀取商品詳情中。');
+      try {
+        const client = getFulfillmentClient();
+        const {data, error} = await client.rpc('member_group_buy_preview_details_v2', {p_proposal: selected});
+        if (error || !data) throw error ?? Error('details_unavailable');
+        if (!active) return;
+        setDetails(data);
+        setDetailMessage('');
+        if (data.photo_paths.length > 0) {
+          const signed = await client.storage.from('group-buy-application-photos').createSignedUrls(data.photo_paths, 120);
+          if (!active) return;
+          if (signed.error) {
+            setDetailMessage('商品照片暫時無法顯示。');
+          } else {
+            const urls = signed.data.flatMap(item => item.signedUrl ? [item.signedUrl] : []);
+            setPhotos(urls);
+            if (urls.length < data.photo_paths.length) setDetailMessage('部分商品照片暫時無法顯示。');
+          }
+        }
+      } catch {
+        if (active) setDetailMessage('無法讀取商品詳情，請重新選擇檔次。');
+      }
+    }
+    void loadDetails();
+    return () => {active = false;};
+  }, [selected]);
+
   async function quote() {
-    if (!offer || !method || !Number.isInteger(quantity) || quantity < 1) return;
+    if (!offer || !details || !method || !Number.isInteger(quantity) || quantity < 1) return;
     setBusy(true);
     setMessage('');
     setFee(null);
@@ -117,18 +157,35 @@ export default function GroupBuyCheckoutPreview() {
         <button type="button" disabled={busy} onClick={() => void refresh().catch(() => setMessage('無法更新驗收資料。'))}>重新查詢</button>
         {loaded && offers.length === 0 && <p>目前沒有可驗收的檔次。</p>}
         {offers.length > 0 && <fieldset disabled={busy || Boolean(pending)}>
-          <label>檔次 <select value={selected} onChange={event => {setSelected(event.target.value); setMethod(''); setFee(null);}}>
+          <label>檔次 <select value={selected} onChange={event => {if (selected === event.target.value) return;
+            setDetails(null); setPhotos([]); setDetailMessage(''); setSelected(event.target.value); setMethod(''); setFee(null);}}>
             <option value="">選擇檔次</option>
             {offers.map(item => <option key={item.proposal_id} value={item.proposal_id}>{item.title}</option>)}
           </select></label>
           {offer && <>
             <p>每份 NT$ {offer.unit_price} · 剩餘 {offer.remaining} 份</p>
+            {detailMessage && <p role="status">{detailMessage}</p>}
+            {details && <>
+              <p>{details.item_type === 'bundle' ? '固定組合' : '單一商品'} · 市售參考 NT$ {details.retail_price}
+                {details.per_buyer_limit !== null && ` · 每位買家限購 ${details.per_buyer_limit} 份`}</p>
+              {details.description && <p>{details.description}</p>}
+              {photos.map((url, index) => <img key={url} src={url} alt={`${offer.title}照片 ${index + 1}`}
+                width={160} style={{maxWidth:'100%', height:'auto'}} />)}
+              <dl>
+                <dt>交付說明</dt><dd>{details.fulfillment_terms}</dd>
+                <dt>退貨說明</dt><dd>{details.return_terms}</dd>
+              </dl>
+              <ul>{details.shipping.map(rate => <li key={rate.method}>
+                {labels[rate.method] ?? rate.method} · 每箱 NT$ {rate.fee_per_box} · 每箱最多 {rate.units_per_box} 份
+                {rate.free_from_units !== null && ` · 單筆滿 ${rate.free_from_units} 份免運`}
+              </li>)}</ul>
+            </>}
             <label>數量 <input type="number" min={1} max={100} step={1} value={quantity || ''} onChange={event => {setQuantity(event.target.valueAsNumber || 0); setFee(null);}} /></label>
             <label>配送 <select value={method} onChange={event => {setMethod(event.target.value); setFee(null);}}>
               <option value="">選擇配送</option>
               {offer.methods.map(item => <option key={item} value={item}>{labels[item] ?? item}</option>)}
             </select></label>
-            <button type="button" disabled={!method || quantity < 1 || quantity > offer.remaining} onClick={() => void quote()}>查詢運費</button>
+            <button type="button" disabled={!details || !method || quantity < 1 || quantity > offer.remaining} onClick={() => void quote()}>查詢運費</button>
           </>}
         </fieldset>}
         {offer && fee !== null && <form onSubmit={event => {event.preventDefault(); void checkout(new FormData(event.currentTarget));}}>
