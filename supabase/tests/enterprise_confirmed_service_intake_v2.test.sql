@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(38);
+select plan(43);
 
 insert into auth.users(id) values ('aa100000-0000-4000-8000-000000000001');
 insert into public.enterprises(id,tax_id,legal_name)
@@ -149,5 +149,18 @@ select throws_ok($q$select public.member_request_service_booking_v2(current_sett
 select is((select count(*) from public.partner_service_booking_queue_v2()),0::bigint,
  'partner booking queue starts closed');
 reset role;
+select ok(not has_function_privilege('anon','public.admin_set_service_redemption_staff_v2(uuid,uuid,boolean)','EXECUTE'),
+ 'anonymous users cannot manage staff');
+select is((select enterprise_id from public.admin_service_redemption_staff_v2('98324567')),
+ 'aa200000-0000-4000-8000-000000000001'::uuid,'admin can find enterprise by exact tax ID');
+select throws_ok($q$select public.admin_set_service_redemption_staff_v2(
+ 'aa200000-0000-4000-8000-000000000001','aa100000-0000-4000-8000-000000000001',true)$q$,
+ 'P0001','service_staff_ineligible','enterprise membership is mandatory');
+select lives_ok($q$select public.admin_set_service_redemption_staff_v2(
+ 'aa200000-0000-4000-8000-000000000001','aa100000-0000-4000-8000-000000000001',false)$q$,
+ 'repeated revocation is safe');
+select is((select count(*) from public.audit_logs where action='service_staff_revoked_v2'
+ and subject_id='aa200000-0000-4000-8000-000000000001/aa100000-0000-4000-8000-000000000001'),
+ 0::bigint,'no-op revocation does not add audit events');
 select * from finish();
 rollback;

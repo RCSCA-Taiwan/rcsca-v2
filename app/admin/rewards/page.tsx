@@ -1,3 +1,4 @@
+import ServiceRedemptionStaff from './ServiceRedemptionStaff';
 import ServiceVoucherIssuances from './ServiceVoucherIssuances';
 import ProductCatalogPreview from './ProductCatalogPreview';
 import ProductRedemptions from './ProductRedemptions';
@@ -10,4 +11,4 @@ import ServiceSharePlans from './ServiceSharePlans';
 import ProductIntake from './ProductIntake';
 import ConfirmedServiceIntake from './ConfirmedServiceIntake';
 import LiveRewardCatalog from './LiveRewardCatalog';
-export default function AdminRewards(){return <main className="adminPage"><SiteHeader/><section className="flowHero"><div className="portalWrap"><div className="eyebrow">共享所 · 核銷</div><h1>核准、扣點、庫存與兌換碼在同一條受控流程完成。</h1><p>XP 不因兌換扣除；公益指定資源也不會進入這個流程。</p></div></section><section className="portalSection"><div className="portalWrap"><PartnerOfferReview/><LiveRewardCatalog/><ServiceSharePlans/><ProductIntake/><ProductCatalogPreview/><ProductRedemptions/><ConfirmedServiceIntake/><ServiceVoucherIssuances/><RewardCancellations manage/><FulfillmentOrders manage/><LiveAdminRewards/></div></section></main>}
+export default function AdminRewards(){return <main className="adminPage"><SiteHeader/><section className="flowHero"><div className="portalWrap"><div className="eyebrow">共享所 · 核銷</div><h1>核准、扣點、庫存與兌換碼在同一條受控流程完成。</h1><p>XP 不因兌換扣除；公益指定資源也不會進入這個流程。</p></div></section><section className="portalSection"><div className="portalWrap"><PartnerOfferReview/><LiveRewardCatalog/><ServiceSharePlans/><ProductIntake/><ProductCatalogPreview/><ProductRedemptions/><ConfirmedServiceIntake/><ServiceVoucherIssuances/><ServiceRedemptionStaff/><RewardCancellations manage/><FulfillmentOrders manage/><LiveAdminRewards/></div></section></main>}
