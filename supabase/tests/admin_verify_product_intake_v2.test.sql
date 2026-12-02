@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(48);
+select plan(54);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('af100000-0000-4000-8000-000000000001','stock-admin@example.invalid','{}'),
@@ -165,5 +165,26 @@ set local role authenticated;
 select throws_ok('select public.admin_preview_enterprise_product_catalog_v2()','P0001','admin_required','member cannot preview stock');
 reset role;
 select ok(not has_function_privilege('authenticated','private.enterprise_product_catalog_items_v2()','EXECUTE'),'internal catalog not directly readable');
+create function pg_temp.product_order(p_request uuid,p_quantity integer,p_price integer,p_missing boolean default false)
+returns uuid language sql as $
+ select private.reserve_enterprise_product_order_v2(
+  'af100000-0000-4000-8000-000000000002',p_request,
+  jsonb_build_array(jsonb_build_object('reward_id',reward_id,'quantity',p_quantity,'point_cost',p_price))
+  || case when p_missing then '[{"reward_id":"ffffffff-ffff-ffff-ffff-ffffffffffff","quantity":1,"point_cost":75}]'::jsonb else '[]'::jsonb end)
+ from public.enterprise_reward_stock_catalog_v2 where receipt_id='af400000-0000-4000-8000-000000000001'
+$;
+select ok(not has_function_privilege('authenticated','private.reserve_enterprise_product_order_v2(uuid,uuid,jsonb)','EXECUTE'),
+ 'multi-product checkout remains private');
+select throws_ok($q$select pg_temp.product_order('af800000-0000-4000-8000-000000000001',1,75,true)$q$,
+ 'P0001','product_order_stock_unavailable','unavailable second item rolls back checkout');
+select is((select available_quantity from public.enterprise_reward_stock_v2 where receipt_id='af400000-0000-4000-8000-000000000001'),
+ 7,'failed multi-item order preserves first item stock');
+select throws_ok($q$select pg_temp.product_order('af800000-0000-4000-8000-000000000001',1,76)$q$,
+ 'P0001','product_order_price_changed','checkout checks quoted points');
+select set_config('test.product_order',pg_temp.product_order('af800000-0000-4000-8000-000000000001',1,75)::text,true);
+select is(pg_temp.product_order('af800000-0000-4000-8000-000000000001',1,75),
+ current_setting('test.product_order')::uuid,'checkout retry returns original order');
+select throws_ok($q$select pg_temp.product_order('af800000-0000-4000-8000-000000000001',2,75)$q$,
+ 'P0001','product_order_request_mismatch','checkout retry cannot change order quantities');
 select * from finish();
 rollback;
