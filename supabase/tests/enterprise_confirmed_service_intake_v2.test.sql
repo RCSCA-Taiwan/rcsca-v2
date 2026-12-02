@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(59);
+select plan(62);
 
 insert into auth.users(id) values ('aa100000-0000-4000-8000-000000000001');
 insert into public.enterprises(id,tax_id,legal_name)
@@ -130,8 +130,8 @@ select throws_ok($q$select private.redeem_enterprise_service_serial_v2(
 select ok(not has_function_privilege('anon','public.member_enterprise_service_vouchers_v2()','EXECUTE'),
  'anonymous clients cannot access voucher history');
 set local role authenticated;
-select throws_ok($q$select public.member_issue_enterprise_service_preview_v2(
- 'aa700000-0000-4000-8000-000000000001','aa500000-0000-4000-8000-000000000001',50)$q$,
+select throws_ok($q$select public.member_issue_enterprise_service_offer_v2(
+ 'aa700000-0000-4000-8000-000000000001','aa500000-0000-4000-8000-000000000001',50,repeat('0',64))$q$,
  'P0001','service_checkout_closed','member service checkout defaults to closed');
 select is((select status from public.member_enterprise_service_vouchers_v2()
  where issuance_id=current_setting('test.service_issuance')::uuid),'cancelled','member sees own cancelled voucher');
@@ -202,6 +202,15 @@ select ok(not has_function_privilege('anon','public.member_request_service_stay_
  'anonymous callers cannot request lodging');
 set local role authenticated;
 select is((select count(*) from public.member_service_stays_v2()),0::bigint,'non-lodging vouchers do not appear in stay listing');
+reset role;
+select ok(not has_function_privilege('authenticated','public.member_issue_enterprise_service_preview_v2(uuid,uuid,integer)','EXECUTE'),
+ 'checkout without terms confirmation is no longer directly callable');
+select ok(not has_function_privilege('anon','public.member_enterprise_service_offers_v2()','EXECUTE'),
+ 'anonymous clients cannot access the member catalog');
+set local role authenticated;
+select throws_ok($q$select public.member_issue_enterprise_service_offer_v2(
+ 'aa700000-0000-4000-8000-000000000001','aa500000-0000-4000-8000-000000000001',50,null)$q$,
+ 'P0001','service_terms_required','a terms version is required');
 reset role;
 select * from finish();
 rollback;

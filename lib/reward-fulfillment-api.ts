@@ -37,7 +37,8 @@ type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Fun
  partner_service_booking_queue_v2:{Args:Record<PropertyKey,never>;Returns:{issuance_id:string;request_id:string;requested_at:string;status:string;title:string}[]};
  partner_decide_service_booking_v2:{Args:{p_issuance:string;p_request:string;p_decision:string};Returns:undefined};
  member_enterprise_service_catalog_v2:{Args:Record<PropertyKey,never>;Returns:{reward_id:string;title:string;points:number;available_quantity:number;checkout_enabled:boolean}[]};
- member_issue_enterprise_service_preview_v2:{Args:{p_request:string;p_reward:string;p_points:number};Returns:string};
+ member_issue_enterprise_service_offer_v2:{Args:{p_request:string;p_reward:string;p_points:number;p_terms_version:string};Returns:string};
+ member_enterprise_service_offers_v2:{Args:Record<PropertyKey,never>;Returns:{reward_id:string;title:string;points:number;available_quantity:number;checkout_enabled:boolean;service_kind:string;booking_conditions:string|null;included_services:string|null;valid_from:string|null;valid_until:string|null;terms_version:string}[]};
  member_enterprise_service_vouchers_v2:{Args:Record<PropertyKey,never>;Returns:{issuance_id:string;title:string;points:number;status:string;valid_until:string|null;serial_number:string|null;booking_conditions:string|null;included_services:string|null}[]};
  member_enterprise_product_orders_v2:{Args:Record<PropertyKey,never>;Returns:{order_id:string;title:string;quantity:number;points:number;fee_ntd:number;status:string;tracking_reference:string|null;created_at:string}[]};
  member_checkout_enterprise_products_v2:{Args:{p_request:string;p_items:Json;p_recipient:string;p_phone:string;p_address:string;p_quoted_fee_ntd:number};Returns:string};
