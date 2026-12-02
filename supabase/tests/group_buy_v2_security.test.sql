@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(21);
+select plan(25);
 select ok(not has_table_privilege('authenticated','public.group_buy_v2_orders','INSERT'),'buyers cannot insert orders directly');
 select ok(not has_table_privilege('authenticated','public.group_buy_v2_fulfillment','SELECT'),'recipient data is private');
 select ok(not has_table_privilege('anon','public.group_buy_v2_payment_reports','SELECT'),'anonymous cannot read payment reports');
@@ -38,6 +38,16 @@ set local role authenticated;
 select is((select count(*) from public.member_group_buy_checkout_previews_v2()),0::bigint,'member preview starts closed');
 select throws_ok($q$select public.admin_set_group_buy_checkout_preview_v2(null,true)$q$,
  'P0001','admin_required','operator permission is required to enable campaign preview');
+reset role;
+select ok(not has_function_privilege('anon','public.member_cancel_group_buy_preview_order_v2(uuid)','EXECUTE'),
+ 'anonymous cannot cancel a preview order');
+select ok(not has_function_privilege('anon','public.admin_group_buy_preview_inventory_v2()','EXECUTE'),
+ 'anonymous cannot see preview inventory');
+set local role authenticated;
+select throws_ok('select public.member_cancel_group_buy_preview_order_v2(null)','P0001',
+ 'group_buy_preview_order_unavailable','unknown order cannot be cancelled');
+select throws_ok('select public.admin_expire_group_buy_preview_orders_v2(null)','P0001',
+ 'admin_required','operators only can expire preview orders');
 reset role;
 select * from finish();
 rollback;

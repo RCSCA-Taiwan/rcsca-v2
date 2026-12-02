@@ -4,6 +4,7 @@ import {useState} from 'react';
 import SiteHeader from '../../../SiteHeader';
 import {getFulfillmentClient} from '../../../../lib/reward-fulfillment-api';
 
+type PreviewInventory = {proposal_id: string; reserved: number; cancelled: number; expired: number; needs_expiry: number};
 type Gift = {id: string; title: string; description: string; verified: boolean};
 type Proposal = {
   id: string; title: string; enterprise_name: string | null; applicant_name: string | null; description: string; item_type: string; retail_price: number; group_price: number;
@@ -25,6 +26,7 @@ const errors: Record<string, string> = {
 export default function GroupBuyReviewPage() {
   const [rows, setRows] = useState<Proposal[] | null>(null);
   const [preview, setPreview] = useState<string[] | null>(null);
+  const [inventory, setInventory] = useState<PreviewInventory[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -47,11 +49,35 @@ export default function GroupBuyReviewPage() {
       }
       const {data, error} = await client.rpc('admin_group_buy_application_queue_v2');
       if (error) throw error;
-      const gates = await client.rpc('admin_group_buy_checkout_previews_v2');
-      setPreview(gates.error ? null : gates.data ?? []);
+      await loadPreviewControls();
       setRows(Array.isArray(data) ? data as unknown as Proposal[] : []);
     } catch {
       setMessage('無法讀取最新申請，請確認管理員權限後重試。');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function loadPreviewControls() {
+    const client = getFulfillmentClient();
+    const [gates, counts] = await Promise.all([
+      client.rpc('admin_group_buy_checkout_previews_v2'), client.rpc('admin_group_buy_preview_inventory_v2'),
+    ]);
+    setPreview(gates.error ? null : gates.data ?? []);
+    setInventory(counts.error ? [] : counts.data ?? []);
+  }
+
+  async function expire(proposalId: string) {
+    if (busy) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const {data, error} = await getFulfillmentClient().rpc('admin_expire_group_buy_preview_orders_v2', {p_proposal: proposalId});
+      if (error) throw error;
+      await loadPreviewControls();
+      setMessage(`已登錄 ${data} 筆到期驗收單。`);
+    } catch {
+      setMessage('無法確認到期處理，請重新查詢。');
     } finally {
       setBusy(false);
     }
@@ -86,8 +112,9 @@ export default function GroupBuyReviewPage() {
           <button type="button" disabled={busy} onClick={() => void run()}>查詢申請</button>
           {message && <p role="status">{message}</p>}
           {rows?.length === 0 && <p>目前沒有新制團購申請。</p>}
-          {rows?.map(row => (
-            <article className="portalCard" key={row.id}>
+          {rows?.map(row => {
+            const counts = inventory.find(item => item.proposal_id === row.id);
+            return <article className="portalCard" key={row.id}>
               <h2>{row.title}</h2>
               <p>{labels[row.status]} · {row.proposer_category === 'individual_member' ? '個人會員' : '企業／店家'} · {row.item_type === 'bundle' ? '固定組合' : '單一商品'}</p>
               {(row.enterprise_name || row.applicant_name) && <p>{[row.enterprise_name, row.applicant_name].filter(Boolean).join(' · ')}</p>}
@@ -129,6 +156,12 @@ export default function GroupBuyReviewPage() {
                   <button type="submit" disabled={busy}>退回申請</button>
                 </form>
               </>}
+              {counts && (
+                <div>
+                  <p>驗收份數 · 保留 {counts.reserved} · 取消 {counts.cancelled} · 到期 {counts.expired}</p>
+                  {counts.needs_expiry > 0 && <button type="button" disabled={busy} onClick={() => void expire(row.id)}>登錄已到期驗收單</button>}
+                </div>
+              )}
               {row.status === 'scheduled' && preview && (
                 <button type="button" disabled={busy} onClick={() => void togglePreview(row)}>
                   {preview.includes(row.id) ? '關閉下單驗收' : '開啟下單驗收'}
@@ -144,8 +177,8 @@ export default function GroupBuyReviewPage() {
                   <button type="submit" disabled={busy}>排入週次</button>
                 </form>
               )}
-            </article>
-          ))}
+            </article>;
+          })}
         </div>
       </section>
     </main>

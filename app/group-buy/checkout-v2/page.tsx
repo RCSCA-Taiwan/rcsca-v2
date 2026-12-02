@@ -81,6 +81,25 @@ export default function GroupBuyCheckoutPreview() {
     }
   }
 
+  async function cancel(order: Order) {
+    if (busy || pending || !window.confirm('確定取消這筆驗收訂單並釋出份數？')) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const {data, error} = await getFulfillmentClient().rpc('member_cancel_group_buy_preview_order_v2', {
+        p_order: order.order_id,
+      });
+      if (error) throw error;
+      setMessage(data === 'expired' ? '訂單已到期，份數已釋出。' : '訂單已取消，份數已釋出。');
+      setFee(null);
+      await refresh();
+    } catch {
+      setMessage('無法確認取消結果，請重新查詢驗收訂單。');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <main>
       <SiteHeader />
@@ -89,6 +108,7 @@ export default function GroupBuyCheckoutPreview() {
         <a className="textRoute" href="/group-buy">返回共享團購</a>
         <p>請使用合成收件資料。驗收單不收款、不出貨。</p>
         {message && <p role="status">{message}</p>}
+        <button type="button" disabled={busy} onClick={() => void refresh().catch(() => setMessage('無法更新驗收資料。'))}>重新查詢</button>
         {loaded && offers.length === 0 && <p>目前沒有可驗收的檔次。</p>}
         {offers.length > 0 && <fieldset disabled={busy || Boolean(pending)}>
           <label>檔次 <select value={selected} onChange={event => {setSelected(event.target.value); setMethod(''); setFee(null);}}>
@@ -122,7 +142,9 @@ export default function GroupBuyCheckoutPreview() {
         {orders.length > 0 && <>
           <h2>我的驗收訂單</h2>
           <ul>{orders.map(order => (
-            <li key={order.order_id}>{order.title} · {order.quantity} 份 · 運費 NT$ {order.shipping_fee} · {order.status === 'reserved' ? `保留至 ${time.format(new Date(order.expires_at))}` : order.status === 'expired' ? '已到期' : order.status}</li>
+            <li key={order.order_id}>{order.title} · {order.quantity} 份 · 運費 NT$ {order.shipping_fee} · {order.status === 'reserved' ? `保留至 ${time.format(new Date(order.expires_at))}` : order.status === 'expired' ? '已到期' : order.status === 'cancelled' ? '已取消' : order.status}
+              {order.status === 'reserved' && <button type="button" disabled={busy || Boolean(pending)} onClick={() => void cancel(order)}>取消保留</button>}
+            </li>
           ))}</ul>
         </>}
       </div></section>

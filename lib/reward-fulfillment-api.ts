@@ -2,6 +2,9 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import type {Database,Json} from './database.types';
 import {getSupabaseBrowserClient} from './supabase-browser';
 type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Functions:Database['public']['Functions']&{
+ member_cancel_group_buy_preview_order_v2:{Args:{p_order:string};Returns:string};
+ admin_group_buy_preview_inventory_v2:{Args:Record<PropertyKey,never>;Returns:{proposal_id:string;reserved:number;cancelled:number;expired:number;needs_expiry:number}[]};
+ admin_expire_group_buy_preview_orders_v2:{Args:{p_proposal:string};Returns:number};
  admin_set_group_buy_checkout_preview_v2:{Args:{p_proposal:string;p_enabled:boolean};Returns:undefined};
  admin_group_buy_checkout_previews_v2:{Args:Record<PropertyKey,never>;Returns:string[]};
  member_group_buy_checkout_previews_v2:{Args:Record<PropertyKey,never>;Returns:{proposal_id:string;title:string;unit_price:number;remaining:number;methods:string[]}[]};
