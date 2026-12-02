@@ -1,6 +1,7 @@
 'use client';
 
 import {useEffect, useState} from 'react';
+import MemberServiceBookings from './MemberServiceBookings';
 import SiteHeader from '../SiteHeader';
 import {getFulfillmentClient} from '../../lib/reward-fulfillment-api';
 
@@ -118,6 +119,7 @@ export default function SharedServicesPage() {
               </li>
             ))}
           </ul>
+          <MemberServiceBookings vouchers={vouchers ?? []} />
         </div>
       </section>
     </main>

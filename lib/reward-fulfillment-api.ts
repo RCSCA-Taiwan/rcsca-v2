@@ -21,6 +21,10 @@ type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Fun
  admin_create_service_share_plan_v2:{Args:{p_operation:string;p_enterprise:string;p_title:string;p_description:string;p_year:number;p_quarter:number|null;p_quantity:number;p_reference_value:number;p_reference_evidence:string};Returns:string};
  admin_review_service_share_plan_version_v2:{Args:{p_plan:string;p_operation:string;p_decision:string;p_points:number|null;p_note:string;p_expected_policy:string|null;p_expected_suggestion:number|null;p_expected_updated_at:string};Returns:string};
  admin_preview_enterprise_product_catalog_v2:{Args:Record<PropertyKey,never>;Returns:{reward_id:string;title:string;point_cost:number;available_quantity:number}[]};
+ member_request_service_booking_v2:{Args:{p_issuance:string;p_request:string;p_requested_at:string};Returns:undefined};
+ member_service_bookings_v2:{Args:Record<PropertyKey,never>;Returns:{issuance_id:string;requested_at:string;status:string}[]};
+ partner_service_booking_queue_v2:{Args:Record<PropertyKey,never>;Returns:{issuance_id:string;request_id:string;requested_at:string;status:string;title:string}[]};
+ partner_decide_service_booking_v2:{Args:{p_issuance:string;p_request:string;p_decision:string};Returns:undefined};
  member_enterprise_service_catalog_v2:{Args:Record<PropertyKey,never>;Returns:{reward_id:string;title:string;points:number;available_quantity:number;checkout_enabled:boolean}[]};
  member_issue_enterprise_service_preview_v2:{Args:{p_request:string;p_reward:string;p_points:number};Returns:string};
  member_enterprise_service_vouchers_v2:{Args:Record<PropertyKey,never>;Returns:{issuance_id:string;title:string;points:number;status:string;valid_until:string|null;serial_number:string|null;booking_conditions:string|null;included_services:string|null}[]};

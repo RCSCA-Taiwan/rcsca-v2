@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(34);
+select plan(38);
 
 insert into auth.users(id) values ('aa100000-0000-4000-8000-000000000001');
 insert into public.enterprises(id,tax_id,legal_name)
@@ -137,6 +137,17 @@ select is((select status from public.member_enterprise_service_vouchers_v2()
  where issuance_id=current_setting('test.service_issuance')::uuid),'cancelled','member sees own cancelled voucher');
 select is((select serial_number from public.member_enterprise_service_vouchers_v2()
  where issuance_id=current_setting('test.service_issuance')::uuid),null::text,'cancelled voucher serial is hidden');
+reset role;
+select ok(not has_function_privilege('anon','public.member_request_service_booking_v2(uuid,uuid,timestamptz)','EXECUTE'),
+ 'anonymous callers cannot request bookings');
+select ok(not has_function_privilege('authenticated','private.enterprise_service_bookings_v2','SELECT'),
+ 'authenticated users cannot select raw booking rows');
+set local role authenticated;
+select throws_ok($q$select public.member_request_service_booking_v2(current_setting('test.service_issuance')::uuid,
+ 'aa700000-0000-4000-8000-000000000002',now()+interval '1 hour')$q$,
+ 'P0001','service_booking_unavailable','cancelled voucher cannot be booked');
+select is((select count(*) from public.partner_service_booking_queue_v2()),0::bigint,
+ 'partner booking queue starts closed');
 reset role;
 select * from finish();
 rollback;
