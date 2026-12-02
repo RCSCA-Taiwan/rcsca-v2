@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(29);
+select plan(33);
 select ok(not has_table_privilege('authenticated','public.group_buy_v2_orders','INSERT'),'buyers cannot insert orders directly');
 select ok(not has_table_privilege('authenticated','public.group_buy_v2_fulfillment','SELECT'),'recipient data is private');
 select ok(not has_table_privilege('anon','public.group_buy_v2_payment_reports','SELECT'),'anonymous cannot read payment reports');
@@ -56,5 +56,12 @@ select ok(not has_function_privilege('authenticated','public.submit_group_buy_ap
 select ok(not has_table_privilege('authenticated','private.group_buy_application_photos_v2','SELECT'),
  'attachment paths have no direct read grant');
 select is((select public from storage.buckets where id='group-buy-application-photos'),false,'proposal photos use private storage');
+select ok(not has_function_privilege('anon','public.member_report_group_buy_preview_payment_v2(uuid,uuid,numeric,timestamptz,text)','EXECUTE'),
+ 'anonymous cannot report a payment');
+select ok(not has_table_privilege('authenticated','private.group_buy_preview_payment_reviews_v2','INSERT'),'users cannot directly verify payments');
+set local role authenticated;
+select is((select count(*) from public.my_group_buy_preview_payment_reports_v2()),0::bigint,'missing buyer has no payment reports');
+select throws_ok('select public.admin_group_buy_preview_payment_queue_v2()','P0001','admin_required','payment queue requires an operator');
+reset role;
 select * from finish();
 rollback;

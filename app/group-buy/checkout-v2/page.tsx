@@ -1,6 +1,7 @@
 'use client';
 
 import {useEffect, useState} from 'react';
+import GroupBuyPaymentPreview from './GroupBuyPaymentPreview';
 import SiteHeader from '../../SiteHeader';
 import {getFulfillmentClient} from '../../../lib/reward-fulfillment-api';
 
@@ -147,6 +148,7 @@ export default function GroupBuyCheckoutPreview() {
             </li>
           ))}</ul>
         </>}
+        {orders.length > 0 && <GroupBuyPaymentPreview orders={orders} />}
       </div></section>
     </main>
   );

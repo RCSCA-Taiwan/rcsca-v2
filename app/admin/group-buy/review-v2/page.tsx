@@ -112,6 +112,7 @@ export default function GroupBuyReviewPage() {
           <a className="textRoute" href="/admin/group-buy">返回既有團購後台</a>
           <button type="button" disabled={busy} onClick={() => void run()}>查詢申請</button>
           {message && <p role="status">{message}</p>}
+          {preview && <p><a className="textRoute" href="/admin/group-buy/payment-preview">付款核對驗收 →</a></p>}
           {rows?.length === 0 && <p>目前沒有新制團購申請。</p>}
           {rows?.map(row => {
             const counts = inventory.find(item => item.proposal_id === row.id);

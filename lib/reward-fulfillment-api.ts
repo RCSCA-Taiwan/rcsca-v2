@@ -2,6 +2,10 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import type {Database,Json} from './database.types';
 import {getSupabaseBrowserClient} from './supabase-browser';
 type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Functions:Database['public']['Functions']&{
+ member_report_group_buy_preview_payment_v2:{Args:{p_order:string;p_request:string;p_amount:number;p_transferred_at:string;p_suffix:string};Returns:string};
+ my_group_buy_preview_payment_reports_v2:{Args:Record<PropertyKey,never>;Returns:{order_id:string;report_id:string;reported_amount:number;outcome:string;note:string|null}[]};
+ admin_group_buy_preview_payment_queue_v2:{Args:Record<PropertyKey,never>;Returns:{report_id:string;order_id:string;title:string;reported_amount:number;expected_amount:number;transferred_at:string;account_suffix:string|null;outcome:string}[]};
+ admin_review_group_buy_preview_payment_v2:{Args:{p_report:string;p_outcome:string;p_reference:string|null;p_note:string|null};Returns:undefined};
  member_cancel_group_buy_preview_order_v2:{Args:{p_order:string};Returns:string};
  admin_group_buy_preview_inventory_v2:{Args:Record<PropertyKey,never>;Returns:{proposal_id:string;reserved:number;cancelled:number;expired:number;needs_expiry:number}[]};
  admin_expire_group_buy_preview_orders_v2:{Args:{p_proposal:string};Returns:number};
