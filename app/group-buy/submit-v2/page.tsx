@@ -5,7 +5,7 @@ import SiteHeader from '../../SiteHeader';
 import {getFulfillmentClient} from '../../../lib/reward-fulfillment-api';
 
 type Options = {enabled: boolean; individual: boolean; enterprises: {id: string; name: string}[]};
-type Application = {id: string; title: string; status: string};
+type Application = {id: string; title: string; status: string; application_review_note: string | null; scheduled_week: string | null};
 type Request = {
   p_request: string; p_enterprise: string | null;
   p_application: Record<string, string | {title: string; description: string}[]>;
@@ -22,7 +22,7 @@ export default function GroupBuyApplicationPage() {
   const [message, setMessage] = useState('');
 
   async function loadApplications() {
-    const {data, error} = await getFulfillmentClient().rpc('my_group_buy_applications_v2');
+    const {data, error} = await getFulfillmentClient().rpc('my_group_buy_application_reviews_v2');
     if (!error) setApplications(data ?? []);
   }
 
@@ -120,7 +120,10 @@ export default function GroupBuyApplicationPage() {
           )}
           {applications.length > 0 && <>
             <h2>我的申請</h2>
-            <ul>{applications.map(row => <li key={row.id}>{row.title} · {labels[row.status] ?? row.status}</li>)}</ul>
+            <ul>{applications.map(row => <li key={row.id}>{row.title} · {labels[row.status] ?? row.status}
+              {row.application_review_note && <p>審核說明 {row.application_review_note}</p>}
+              {row.scheduled_week && <p>排定週次 {row.scheduled_week}</p>}
+            </li>)}</ul>
           </>}
         </div>
       </section>

@@ -2,8 +2,11 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import type {Database,Json} from './database.types';
 import {getSupabaseBrowserClient} from './supabase-browser';
 type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Functions:Database['public']['Functions']&{
+ admin_group_buy_application_queue_v2:{Args:Record<PropertyKey,never>;Returns:Json};
+ admin_group_buy_application_action_v2:{Args:{p_proposal:string;p_action:string;p_note:string|null;p_gift:string|null;p_week:string|null};Returns:undefined};
  group_buy_application_options_v2:{Args:Record<PropertyKey,never>;Returns:{enabled:boolean;individual:boolean;enterprises:{id:string;name:string}[]}};
  submit_group_buy_application_v2:{Args:{p_request:string;p_enterprise:string|null;p_application:Json};Returns:string};
+ my_group_buy_application_reviews_v2:{Args:Record<PropertyKey,never>;Returns:{id:string;title:string;status:string;application_review_note:string|null;scheduled_week:string|null}[]};
  my_group_buy_applications_v2:{Args:Record<PropertyKey,never>;Returns:{id:string;title:string;status:string;created_at:string}[]};
  reward_cancellation_list:{Args:{p_manage:boolean};Returns:Json};
  reward_cancellation_action:{Args:{p_redemption:string;p_action:string;p_note:string};Returns:undefined};

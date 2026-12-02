@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(11);
+select plan(14);
 select ok(not has_table_privilege('authenticated','public.group_buy_v2_orders','INSERT'),'buyers cannot insert orders directly');
 select ok(not has_table_privilege('authenticated','public.group_buy_v2_fulfillment','SELECT'),'recipient data is private');
 select ok(not has_table_privilege('anon','public.group_buy_v2_payment_reports','SELECT'),'anonymous cannot read payment reports');
@@ -16,6 +16,12 @@ select ok(not has_table_privilege('authenticated','private.group_buy_application
  'users cannot enable proposal preview for themselves');
 set local role authenticated;
 select is(public.group_buy_application_options_v2()->>'enabled','false','proposal preview defaults to closed');
+reset role;
+select ok(not has_function_privilege('anon','public.admin_group_buy_application_action_v2(uuid,text,text,uuid,date)','EXECUTE'),
+ 'anonymous cannot review proposals');
+set local role authenticated;
+select throws_ok('select public.admin_group_buy_application_queue_v2()','P0001','admin_required','non-admin cannot read proposal queue');
+select is((select count(*) from public.my_group_buy_application_reviews_v2()),0::bigint,'unauthenticated identity sees no review outcome');
 reset role;
 select * from finish();
 rollback;

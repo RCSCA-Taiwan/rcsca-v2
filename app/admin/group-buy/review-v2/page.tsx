@@ -1,0 +1,120 @@
+'use client';
+
+import {useState} from 'react';
+import SiteHeader from '../../../SiteHeader';
+import {getFulfillmentClient} from '../../../../lib/reward-fulfillment-api';
+
+type Gift = {id: string; title: string; description: string; verified: boolean};
+type Proposal = {
+  id: string; title: string; enterprise_name: string | null; applicant_name: string | null; description: string; item_type: string; retail_price: number; group_price: number;
+  quantity_limit: number; retail_evidence: string; fulfillment_terms: string; return_terms: string; status: string;
+  proposer_category: string; gifts: Gift[]; application_review_note: string | null;
+  fee_base_snapshot: number | null; fee_per_order_snapshot: number | null; scheduled_week: string | null; weekly_slot: number | null;
+};
+type Action = 'approve' | 'reject' | 'verify_gift' | 'schedule';
+const labels: Record<string, string> = {submitted: '待審核', approved: '已核准', rejected: '未通過', scheduled: '已排程'};
+const errors: Record<string, string> = {
+  'Weekly capacity exhausted': '該週三檔已滿。',
+  'Reward contributions not verified': '請先完成兩件共享品驗收。',
+  'Invalid campaign week': '請選擇週一。',
+  group_buy_applicant_ineligible: '發起者資格已變更，無法進行此操作。',
+  group_buy_review_state_changed: '申請狀態已變更，請重新查詢。',
+};
+
+export default function GroupBuyReviewPage() {
+  const [rows, setRows] = useState<Proposal[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+
+  async function run(proposal?: Proposal, action?: Action, values?: {note?: string; gift?: string; week?: string}) {
+    if (busy) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const client = getFulfillmentClient();
+      if (proposal && action) {
+        const {error} = await client.rpc('admin_group_buy_application_action_v2', {
+          p_proposal: proposal.id, p_action: action,
+          p_note: values?.note ?? null, p_gift: values?.gift ?? null, p_week: values?.week ?? null,
+        });
+        if (error) {
+          setMessage(errors[error.message] ?? '操作未確認，請重新查詢申請。');
+        } else {
+          setMessage('已更新申請。');
+        }
+      }
+      const {data, error} = await client.rpc('admin_group_buy_application_queue_v2');
+      if (error) throw error;
+      setRows(Array.isArray(data) ? data as unknown as Proposal[] : []);
+    } catch {
+      setMessage('無法讀取最新申請，請確認管理員權限後重試。');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="institutionPage">
+      <SiteHeader />
+      <section className="portalSection">
+        <div className="portalWrap">
+          <h1>新制團購審核與排程</h1>
+          <a className="textRoute" href="/admin/group-buy">返回既有團購後台</a>
+          <button type="button" disabled={busy} onClick={() => void run()}>查詢申請</button>
+          {message && <p role="status">{message}</p>}
+          {rows?.length === 0 && <p>目前沒有新制團購申請。</p>}
+          {rows?.map(row => (
+            <article className="portalCard" key={row.id}>
+              <h2>{row.title}</h2>
+              <p>{labels[row.status]} · {row.proposer_category === 'individual_member' ? '個人會員' : '企業／店家'} · {row.item_type === 'bundle' ? '固定組合' : '單一商品'}</p>
+              {(row.enterprise_name || row.applicant_name) && <p>{[row.enterprise_name, row.applicant_name].filter(Boolean).join(' · ')}</p>}
+              <p>{row.description}</p>
+              <p>{row.quantity_limit} 份 · 團購價 NT$ {row.group_price} · 市售價 NT$ {row.retail_price}</p>
+              <dl>
+                <dt>市售價佐證</dt><dd>{row.retail_evidence}</dd>
+                <dt>交付說明</dt><dd>{row.fulfillment_terms}</dd>
+                <dt>退貨說明</dt><dd>{row.return_terms}</dd>
+              </dl>
+              {row.application_review_note && <p>審核說明 {row.application_review_note}</p>}
+              {row.fee_base_snapshot !== null && <p>核定費率 NT$ {row.fee_base_snapshot} · 每筆有效成交訂單 NT$ {row.fee_per_order_snapshot}</p>}
+              {row.scheduled_week && <p>{row.scheduled_week} 起 · 第 {row.weekly_slot} 檔</p>}
+              {row.gifts.length > 0 && <ul>{row.gifts.map(gift => (
+                <li key={gift.id}>
+                  {gift.title} · {gift.description} · {gift.verified ? '已驗收' : '待驗收'}
+                  {!gift.verified && ['submitted','approved'].includes(row.status) && (
+                    <button type="button" disabled={busy} onClick={() => {
+                      if (window.confirm('確認已收到並驗收此件實體共享品？')) void run(row, 'verify_gift', {gift: gift.id});
+                    }}>確認驗收</button>
+                  )}
+                </li>
+              ))}</ul>}
+              {row.status === 'submitted' && <>
+                <button type="button" disabled={busy} onClick={() => {
+                  if (window.confirm('確定核准此申請並鎖定費率？')) void run(row, 'approve');
+                }}>核准申請</button>
+                <form onSubmit={event => {
+                  event.preventDefault();
+                  const note = String(new FormData(event.currentTarget).get('note') ?? '').trim();
+                  if (note) void run(row, 'reject', {note});
+                }}>
+                  <label>退回理由 <input name="note" maxLength={1000} required /></label>
+                  <button type="submit" disabled={busy}>退回申請</button>
+                </form>
+              </>}
+              {row.status === 'approved' && (
+                <form onSubmit={event => {
+                  event.preventDefault();
+                  const week = String(new FormData(event.currentTarget).get('week') ?? '');
+                  if (week) void run(row, 'schedule', {week});
+                }}>
+                  <label>排程週一 <input name="week" type="date" required /></label>
+                  <button type="submit" disabled={busy}>排入週次</button>
+                </form>
+              )}
+            </article>
+          ))}
+        </div>
+      </section>
+    </main>
+  );
+}
