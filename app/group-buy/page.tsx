@@ -14,6 +14,7 @@ export default function GroupBuyPage(){
  <h2 style={{marginTop:0}}>會員專屬團購</h2><p>{member?'已確認有效 RCSCA 會員資格。可進行團購意向登記；尚未提供線上付款。':signed?'您已登入；只有有效正式會員可以參與團購。':'您可瀏覽公開團購資訊，登入並取得有效正式會員資格後才能參與。'}</p>
  <a className="textRoute" href="/account/identity">查看會員資格 →</a>
  <a className="textRoute" href="/group-buy/submit-v2">新制團購申請驗收 →</a>
+ <a className="textRoute" href="/group-buy/checkout-v2">下單驗收 →</a>
  </div>
  <h2>目前團購商品與服務</h2>
  {loading?<p>正在讀取商品…</p>:error?<p role="alert">商品資料讀取失敗，請稍後重試。</p>:offers.length===0?<p>目前尚無正式開團商品。團購須經協會審核及排程後才會顯示。</p>:<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(260px,1fr))',gap:16}}>{offers.map(o=><article key={o.id} style={{border:'1px solid #d6ded9',borderRadius:16,padding:20}}><h3>{o.title}</h3><p>{o.offering_type==='service'?'服務型團購':o.offering_type==='mixed'?'商品＋服務':'實體商品'}</p>{o.service_area&&<p>服務地區：{o.service_area}</p>}{o.service_validity&&<p>服務使用期限：{o.service_validity}</p>}{o.booking_terms&&<p>預約及改期：{o.booking_terms}</p>}<p>{o.description}</p><p><strong>團購價 NT$ {Number(o.unit_price).toLocaleString('zh-TW')}</strong></p><p>企業共享承諾：{o.committed_gift_quantity} {o.offering_type==='service'?'份服務':'件'}</p><p>已核實共享：{o.delivered_gift_quantity} {o.offering_type==='service'?'份服務':'件'}</p><p>{o.ends_at?'截止日期：'+new Date(o.ends_at).toLocaleDateString('zh-TW'):'活動期間依公告'}</p><button type="button" disabled={!member||!!ordering} onClick={()=>register(o)} style={{padding:'10px 16px'}}>{ordering===o.id?'登記中…':member?'登記團購意向':'限有效會員登記'}</button></article>)}</div>}

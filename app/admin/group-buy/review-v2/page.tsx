@@ -24,6 +24,7 @@ const errors: Record<string, string> = {
 
 export default function GroupBuyReviewPage() {
   const [rows, setRows] = useState<Proposal[] | null>(null);
+  const [preview, setPreview] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -46,9 +47,30 @@ export default function GroupBuyReviewPage() {
       }
       const {data, error} = await client.rpc('admin_group_buy_application_queue_v2');
       if (error) throw error;
+      const gates = await client.rpc('admin_group_buy_checkout_previews_v2');
+      setPreview(gates.error ? null : gates.data ?? []);
       setRows(Array.isArray(data) ? data as unknown as Proposal[] : []);
     } catch {
       setMessage('無法讀取最新申請，請確認管理員權限後重試。');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function togglePreview(row: Proposal) {
+    if (busy || !preview) return;
+    setBusy(true);
+    try {
+      const client = getFulfillmentClient();
+      const {error} = await client.rpc('admin_set_group_buy_checkout_preview_v2', {
+        p_proposal: row.id, p_enabled: !preview.includes(row.id),
+      });
+      if (error) throw error;
+      const gates = await client.rpc('admin_group_buy_checkout_previews_v2');
+      setPreview(gates.error ? null : gates.data ?? []);
+      setMessage('已更新下單驗收設定。');
+    } catch {
+      setMessage('無法確認驗收設定，請核對配送報價與權限。');
     } finally {
       setBusy(false);
     }
@@ -107,6 +129,11 @@ export default function GroupBuyReviewPage() {
                   <button type="submit" disabled={busy}>退回申請</button>
                 </form>
               </>}
+              {row.status === 'scheduled' && preview && (
+                <button type="button" disabled={busy} onClick={() => void togglePreview(row)}>
+                  {preview.includes(row.id) ? '關閉下單驗收' : '開啟下單驗收'}
+                </button>
+              )}
               {row.status === 'approved' && (
                 <form onSubmit={event => {
                   event.preventDefault();

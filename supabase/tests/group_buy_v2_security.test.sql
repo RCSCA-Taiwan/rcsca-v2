@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(17);
+select plan(21);
 select ok(not has_table_privilege('authenticated','public.group_buy_v2_orders','INSERT'),'buyers cannot insert orders directly');
 select ok(not has_table_privilege('authenticated','public.group_buy_v2_fulfillment','SELECT'),'recipient data is private');
 select ok(not has_table_privilege('anon','public.group_buy_v2_payment_reports','SELECT'),'anonymous cannot read payment reports');
@@ -30,5 +30,14 @@ select ok(not has_function_privilege('authenticated','private.validate_group_buy
 select throws_ok($q$select private.validate_group_buy_shipping_v2(
  '[{"method":"home","fee_per_box":"60","units_per_box":"51"}]'::jsonb,50)$q$,
  'P0001','invalid_group_buy_shipping','box capacity cannot exceed proposal quantity');
+select ok(not has_function_privilege('anon','public.member_group_buy_preview_checkout_v2(uuid,uuid,integer,numeric,jsonb)','EXECUTE'),
+ 'anonymous cannot reserve a preview order');
+select ok(not has_table_privilege('authenticated','private.group_buy_checkout_preview_users_v2','INSERT'),
+ 'buyers cannot enable their own checkout preview');
+set local role authenticated;
+select is((select count(*) from public.member_group_buy_checkout_previews_v2()),0::bigint,'member preview starts closed');
+select throws_ok($q$select public.admin_set_group_buy_checkout_preview_v2(null,true)$q$,
+ 'P0001','admin_required','operator permission is required to enable campaign preview');
+reset role;
 select * from finish();
 rollback;
