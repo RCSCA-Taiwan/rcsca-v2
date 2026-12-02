@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(27);
+select plan(31);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('fa100000-0000-4000-8000-000000000001','group-buy-preview-seller@example.invalid','{}'),
@@ -63,9 +63,16 @@ select is((public.member_group_buy_preview_details_v2(current_setting('test.e2e_
  2,'buyer sees approved per-box capacity');
 select is((select count(*) from storage.objects where bucket_id='group-buy-application-photos'
  and name='fa100000-0000-4000-8000-000000000001/fa300000-0000-4000-8000-000000000010.jpg'),1::bigint,'allowed buyer can read the approved product photo');
-select set_config('test.e2e_order',public.member_group_buy_preview_checkout_v2(
+select throws_ok($q$select public.member_confirm_group_buy_preview_checkout_v2(current_setting('test.e2e_proposal')::uuid,
+ 'fa300000-0000-4000-8000-000000000002',1,60,
+ '{"method":"home","name":"Fixture","phone":"0900000000","address":"Synthetic road"}'::jsonb,repeat('0',64))$q$,
+ 'P0001','group_buy_preview_terms_changed','stale terms cannot reserve inventory');
+select set_config('test.e2e_order',public.member_confirm_group_buy_preview_checkout_v2(
  current_setting('test.e2e_proposal')::uuid,'fa300000-0000-4000-8000-000000000002',1,60,
- '{"method":"home","name":"Fixture","phone":"0900000000","address":"Synthetic road"}'::jsonb)::text,true);
+ '{"method":"home","name":"Fixture","phone":"0900000000","address":"Synthetic road"}'::jsonb,
+ public.member_group_buy_preview_details_v2(current_setting('test.e2e_proposal')::uuid)->>'terms_version')::text,true);
+select is(public.member_group_buy_preview_order_terms_v2(current_setting('test.e2e_order')::uuid)->'terms'->>'return_terms',
+ 'Fixture','buyer can read accepted return terms');
 select is((select remaining from public.member_group_buy_checkout_previews_v2() where proposal_id=current_setting('test.e2e_proposal')::uuid),
  49::bigint,'preview checkout reserves one unit');
 select set_config('test.e2e_report',public.member_report_group_buy_preview_payment_v2(
@@ -120,6 +127,17 @@ reset role;
 
 select is((select status from public.group_buy_v2_orders where id=current_setting('test.e2e_order')::uuid),
  'reserved','preview did not mutate formal payment or fulfillment state');
+update public.group_buy_proposals_v2 set return_terms='Changed later'
+ where id=current_setting('test.e2e_proposal')::uuid;
+set local role authenticated;
+select is(public.member_group_buy_preview_order_terms_v2(current_setting('test.e2e_order')::uuid),
+ null::jsonb,'administrator account has no buyer receipt through the member API');
+reset role;
+select pg_temp.switch_actor('fa100000-0000-4000-8000-000000000002');
+set local role authenticated;
+select is(public.member_group_buy_preview_order_terms_v2(current_setting('test.e2e_order')::uuid)->'terms'->>'return_terms',
+ 'Fixture','saved terms remain unchanged after proposal edits');
+reset role;
 select is((select status from public.group_buy_proposals_v2 where id=current_setting('test.e2e_proposal')::uuid),
  'scheduled','preview did not open the campaign');
 select * from finish();

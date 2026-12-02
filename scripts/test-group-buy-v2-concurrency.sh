@@ -58,9 +58,10 @@ psql -X -v ON_ERROR_STOP=1 >"$tmp/preview-a" 2>&1 <<'SQL' &
 begin;
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"fb100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
-select public.member_group_buy_preview_checkout_v2('fb200000-0000-4000-8000-000000000001',
+select public.member_confirm_group_buy_preview_checkout_v2('fb200000-0000-4000-8000-000000000001',
  'fb300000-0000-4000-8000-000000000002',1,60,
- '{"method":"home","name":"Synthetic A","phone":"0900000000","address":"Synthetic A"}'::jsonb);
+ '{"method":"home","name":"Synthetic A","phone":"0900000000","address":"Synthetic A"}'::jsonb,
+ public.member_group_buy_preview_details_v2('fb200000-0000-4000-8000-000000000001')->>'terms_version');
 reset role;
 \! touch "$RCSCA_PREVIEW_READY"
 do $$
@@ -93,9 +94,10 @@ begin;
 set local lock_timeout='15s';
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"fb100000-0000-4000-8000-000000000002","role":"authenticated"}',true);
-select public.member_group_buy_preview_checkout_v2('fb200000-0000-4000-8000-000000000001',
+select public.member_confirm_group_buy_preview_checkout_v2('fb200000-0000-4000-8000-000000000001',
  'fb300000-0000-4000-8000-000000000003',1,60,
- '{"method":"home","name":"Synthetic B","phone":"0900000000","address":"Synthetic B"}'::jsonb);
+ '{"method":"home","name":"Synthetic B","phone":"0900000000","address":"Synthetic B"}'::jsonb,
+ public.member_group_buy_preview_details_v2('fb200000-0000-4000-8000-000000000001')->>'terms_version');
 commit;
 SQL
 ra=0

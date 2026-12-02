@@ -7,14 +7,16 @@ import SiteHeader from '../../SiteHeader';
 import {getFulfillmentClient} from '../../../lib/reward-fulfillment-api';
 
 type Offer = {proposal_id: string; title: string; unit_price: number; remaining: number; methods: string[]};
+type AcceptedTerms = {terms: {title: string; description: string | null; group_price: number; fulfillment_terms: string; return_terms: string;
+  shipping: {method: string; fee_per_box: number; units_per_box: number; free_from_units: number | null}[]}; accepted_at: string};
 type Details = {
   title: string; description: string | null; item_type: string; retail_price: number; group_price: number;
   quantity_limit: number; per_buyer_limit: number | null; fulfillment_terms: string; return_terms: string;
   shipping: {method: string; fee_per_box: number; units_per_box: number; free_from_units: number | null}[];
-  photo_paths: string[];
+  photo_paths: string[]; terms_version: string;
 };
 type Order = {order_id: string; title: string; quantity: number; shipping_fee: number; status: string; expires_at: string};
-type Request = {p_proposal: string; p_request: string; p_quantity: number; p_fee: number; p_delivery: Record<string, string>};
+type Request = {p_proposal: string; p_request: string; p_quantity: number; p_fee: number; p_delivery: Record<string, string>; p_terms_version: string};
 const time = new Intl.DateTimeFormat('zh-TW', {dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Taipei'});
 const labels: Record<string, string> = {home: '宅配', convenience_store: '超商取貨'};
 
@@ -24,6 +26,8 @@ export default function GroupBuyCheckoutPreview() {
   const [selected, setSelected] = useState('');
   const [details, setDetails] = useState<Details | null>(null);
   const [detailMessage, setDetailMessage] = useState('');
+  const [detailRevision, setDetailRevision] = useState(0);
+  const [termsReceipt, setTermsReceipt] = useState<{orderId: string; result: AcceptedTerms | null} | null>(null);
   const [photos, setPhotos] = useState<string[]>([]);
   const [method, setMethod] = useState('');
   const [quantity, setQuantity] = useState(1);
@@ -76,7 +80,7 @@ export default function GroupBuyCheckoutPreview() {
     }
     void loadDetails();
     return () => {active = false;};
-  }, [selected]);
+  }, [selected, detailRevision]);
 
   async function quote() {
     if (!offer || !details || !method || !Number.isInteger(quantity) || quantity < 1) return;
@@ -97,16 +101,23 @@ export default function GroupBuyCheckoutPreview() {
   }
 
   async function checkout(fields?: FormData) {
-    if (busy || (!pending && (!fields || !offer || fee === null || !method))) return;
-    const delivery = Object.fromEntries(Array.from(fields?.entries() ?? []).map(([key, value]) => [key, String(value)]));
+    if (busy || (!pending && (!fields || !offer || !details || fee === null || !method || fields.get('accept') !== 'on'))) return;
+    const delivery = Object.fromEntries(Array.from(fields?.entries() ?? []).filter(([key]) => key !== 'accept').map(([key, value]) => [key, String(value)]));
     const request = pending ?? {p_proposal: selected, p_request: crypto.randomUUID(), p_quantity: quantity,
-      p_fee: fee ?? 0, p_delivery: {...delivery, method}};
+      p_fee: fee ?? 0, p_delivery: {...delivery, method}, p_terms_version: details?.terms_version ?? ''};
     setPending(request);
     setBusy(true);
     setMessage('');
     try {
-      const {data, error} = await getFulfillmentClient().rpc('member_group_buy_preview_checkout_v2', request);
-      if (error) {
+      const {data, error} = await getFulfillmentClient().rpc('member_confirm_group_buy_preview_checkout_v2', request);
+      if (error?.message === 'group_buy_preview_terms_changed' || error?.message === 'group_buy_shipping_fee_changed') {
+        setPending(null);
+        setDetails(null);
+        setPhotos([]);
+        setFee(null);
+        setDetailRevision(value => value + 1);
+        setMessage('商品條件或運費已變更，請重新查看條件並確認。');
+      } else if (error) {
         if (error.code === 'P0001' || error.code === '23514' || error.code === '23502') setPending(null);
         setMessage(error.message === 'Buyer limit exceeded' ? '已超過此檔限購份數。' :
           error.message === 'Insufficient stock' ? '剩餘份數不足。' : '無法確認保留，請查看紀錄或重試。');
@@ -141,6 +152,22 @@ export default function GroupBuyCheckoutPreview() {
       await refresh();
     } catch {
       setMessage('無法確認取消結果，請重新查詢驗收訂單。');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function loadTerms(orderId: string) {
+    if (busy) return;
+    setBusy(true);
+    setMessage('');
+    setTermsReceipt(null);
+    try {
+      const {data, error} = await getFulfillmentClient().rpc('member_group_buy_preview_order_terms_v2', {p_order: orderId});
+      if (error) throw error;
+      setTermsReceipt({orderId, result: data});
+    } catch {
+      setMessage('無法讀取原訂單條件，請再試一次。');
     } finally {
       setBusy(false);
     }
@@ -191,6 +218,7 @@ export default function GroupBuyCheckoutPreview() {
         {offer && fee !== null && <form onSubmit={event => {event.preventDefault(); void checkout(new FormData(event.currentTarget));}}>
           <p>運費 NT$ {fee} · 合計 NT$ {(offer.unit_price * quantity + fee).toLocaleString('zh-TW', {maximumFractionDigits: 2})}</p>
           <fieldset disabled={busy || Boolean(pending)}>
+            <label><input type="checkbox" name="accept" required /> 我已確認商品、配送費及交付與退貨條件</label>
             <label>收件人 <input name="name" maxLength={100} required /></label>
             <label>電話 <input name="phone" type="tel" minLength={5} maxLength={32} required /></label>
             {method === 'home' ? <label>地址 <input name="address" maxLength={300} required /></label> : <>
@@ -206,6 +234,16 @@ export default function GroupBuyCheckoutPreview() {
           <h2>我的驗收訂單</h2>
           <ul>{orders.map(order => (
             <li key={order.order_id}>{order.title} · {order.quantity} 份 · 運費 NT$ {order.shipping_fee} · {order.status === 'reserved' ? `保留至 ${time.format(new Date(order.expires_at))}` : order.status === 'expired' ? '已到期' : order.status === 'cancelled' ? '已取消' : order.status}
+              <button type="button" disabled={busy} onClick={() => void loadTerms(order.order_id)}>查看原訂單條件</button>
+              {termsReceipt?.orderId === order.order_id && (termsReceipt.result ? (
+                <div>
+                  <p>{termsReceipt.result.terms.title} · 每份 NT$ {termsReceipt.result.terms.group_price}</p>
+                  {termsReceipt.result.terms.description && <p>{termsReceipt.result.terms.description}</p>}
+                  <p>交付 {termsReceipt.result.terms.fulfillment_terms}</p>
+                  <p>退貨 {termsReceipt.result.terms.return_terms}</p>
+                  <p>確認於 {time.format(new Date(termsReceipt.result.accepted_at))}</p>
+                </div>
+              ) : <p>這筆驗收單沒有保存條件紀錄。</p>)}
               {order.status === 'reserved' && <button type="button" disabled={busy || Boolean(pending)} onClick={() => void cancel(order)}>取消保留</button>}
             </li>
           ))}</ul>
