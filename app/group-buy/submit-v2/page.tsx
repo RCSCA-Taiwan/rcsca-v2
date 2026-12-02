@@ -1,6 +1,8 @@
 'use client';
 
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
+import {prepareCommunityImage} from '../../../lib/community-images';
+import GroupBuyApplicationPhotos from '../GroupBuyApplicationPhotos';
 import SiteHeader from '../../SiteHeader';
 import {getFulfillmentClient} from '../../../lib/reward-fulfillment-api';
 
@@ -20,6 +22,7 @@ export default function GroupBuyApplicationPage() {
   const [identity, setIdentity] = useState('');
   const [methods, setMethods] = useState<string[]>([]);
   const [pending, setPending] = useState<Request | null>(null);
+  const photos = useRef<{files: File[]; paths: string[]}>({files: [], paths: []});
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -61,11 +64,31 @@ export default function GroupBuyApplicationPage() {
     setPending(request);
     setBusy(true);
     setMessage('');
+    let submitted = false;
     try {
-      const {data, error} = await getFulfillmentClient().rpc('submit_group_buy_application_v2', request);
+      const client = getFulfillmentClient();
+      const uploads = photos.current;
+      if (uploads.files.length > uploads.paths.length) {
+        const {data, error} = await client.auth.getUser();
+        if (error || !data.user) throw error ?? Error('login_required');
+        for (const file of uploads.files.slice(uploads.paths.length)) {
+          const image = await prepareCommunityImage(file);
+          try {
+            const path = `${data.user.id}/${crypto.randomUUID()}.jpg`;
+            const uploaded = await client.storage.from('group-buy-application-photos').upload(path, image.blob, {contentType: 'image/jpeg'});
+            if (uploaded.error) throw uploaded.error;
+            uploads.paths.push(path);
+          } finally {
+            URL.revokeObjectURL(image.url);
+          }
+        }
+      }
+      submitted = true;
+      const {data, error} = await client.rpc('submit_group_buy_application_with_photos_v2', {...request, p_photos: uploads.paths});
       if (error) {
         if (error.code === 'P0001' && !pending) setPending(null);
         const rules: Record<string, string> = {
+          invalid_group_buy_photos: '無法附加商品照片，請重新選擇後送審。',
           invalid_group_buy_shipping: '請確認配送方式、每箱份數與免運門檻。',
           invalid_group_buy_buyer_limit: '限購份數須介於 1 份及該檔總量之間。',
         };
@@ -75,11 +98,13 @@ export default function GroupBuyApplicationPage() {
         setPending(null);
         setIdentity('');
         setMethods([]);
+        photos.current = {files: [], paths: []};
         setMessage(`已送交審核。申請編號 ${data}`);
         await loadApplications();
       }
     } catch {
-      setMessage('連線中斷，可重試原申請。');
+      if (!submitted) setPending(null);
+      setMessage(submitted ? '連線中斷，可重試原申請。' : '照片上傳未完成，請檢查檔案或重新送審。');
     } finally {
       setBusy(false);
     }
@@ -108,6 +133,20 @@ export default function GroupBuyApplicationPage() {
                   <label>商品或組合名稱 <input name="title" required maxLength={180} /></label>
                   <label>類型 <select name="item_type"><option value="product">單一商品</option><option value="bundle">固定組合</option></select></label>
                   <label>商品說明 <textarea name="description" required maxLength={2000} /></label>
+                  <label>商品照片（選填，最多 5 張）
+                    <input type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={event => {
+                      const input = event.currentTarget;
+                      const files = Array.from(input.files ?? []);
+                      if (files.length > 5) {
+                        input.value = '';
+                        photos.current = {files: [], paths: []};
+                        setMessage('最多可附 5 張商品照片。');
+                        return;
+                      }
+                      photos.current = {files, paths: []};
+                      setMessage('');
+                    }} />
+                  </label>
                   <label>市售價 <input name="retail_price" type="number" min="0.01" step="0.01" required /></label>
                   <label>團購價 <input name="group_price" type="number" min="0.01" step="0.01" required /></label>
                   <label>市售價佐證 <textarea name="retail_evidence" required maxLength={800} /></label>
@@ -149,6 +188,7 @@ export default function GroupBuyApplicationPage() {
             <ul>{applications.map(row => <li key={row.id}>{row.title} · {labels[row.status] ?? row.status}
               {row.application_review_note && <p>審核說明 {row.application_review_note}</p>}
               {row.scheduled_week && <p>排定週次 {row.scheduled_week}</p>}
+              <GroupBuyApplicationPhotos proposalId={row.id} />
             </li>)}</ul>
           </>}
         </div>

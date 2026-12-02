@@ -1,6 +1,7 @@
 'use client';
 
 import {useState} from 'react';
+import GroupBuyApplicationPhotos from '../../../group-buy/GroupBuyApplicationPhotos';
 import SiteHeader from '../../../SiteHeader';
 import {getFulfillmentClient} from '../../../../lib/reward-fulfillment-api';
 
@@ -119,6 +120,7 @@ export default function GroupBuyReviewPage() {
               <p>{labels[row.status]} · {row.proposer_category === 'individual_member' ? '個人會員' : '企業／店家'} · {row.item_type === 'bundle' ? '固定組合' : '單一商品'}</p>
               {(row.enterprise_name || row.applicant_name) && <p>{[row.enterprise_name, row.applicant_name].filter(Boolean).join(' · ')}</p>}
               <p>{row.description}</p>
+              <GroupBuyApplicationPhotos proposalId={row.id} />
               <p>{row.quantity_limit} 份 · 團購價 NT$ {row.group_price} · 市售價 NT$ {row.retail_price}</p>
               <dl>
                 <dt>市售價佐證</dt><dd>{row.retail_evidence}</dd>

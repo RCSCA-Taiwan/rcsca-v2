@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(25);
+select plan(29);
 select ok(not has_table_privilege('authenticated','public.group_buy_v2_orders','INSERT'),'buyers cannot insert orders directly');
 select ok(not has_table_privilege('authenticated','public.group_buy_v2_fulfillment','SELECT'),'recipient data is private');
 select ok(not has_table_privilege('anon','public.group_buy_v2_payment_reports','SELECT'),'anonymous cannot read payment reports');
@@ -49,5 +49,12 @@ select throws_ok('select public.member_cancel_group_buy_preview_order_v2(null)',
 select throws_ok('select public.admin_expire_group_buy_preview_orders_v2(null)','P0001',
  'admin_required','operators only can expire preview orders');
 reset role;
+select ok(not has_function_privilege('anon','public.submit_group_buy_application_with_photos_v2(uuid,uuid,jsonb,text[])','EXECUTE'),
+ 'anonymous cannot submit a proposal with photos');
+select ok(not has_function_privilege('authenticated','public.submit_group_buy_application_v2(uuid,uuid,jsonb)','EXECUTE'),
+ 'the attachment transaction controls authenticated submission');
+select ok(not has_table_privilege('authenticated','private.group_buy_application_photos_v2','SELECT'),
+ 'attachment paths have no direct read grant');
+select is((select public from storage.buckets where id='group-buy-application-photos'),false,'proposal photos use private storage');
 select * from finish();
 rollback;
