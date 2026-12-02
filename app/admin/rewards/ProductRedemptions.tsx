@@ -48,7 +48,9 @@ export default function ProductRedemptions() {
       } else {
         setMessage(action === 'dispatch' ? '出貨已登錄。' : '兌換已取消，共享點已退回。');
       }
-      if (!error) await refresh();
+      await refresh();
+    } catch {
+      setMessage('連線中斷，請重新整理並核對兌換狀態。');
     } finally {
       setBusy(false);
     }
