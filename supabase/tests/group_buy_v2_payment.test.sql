@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(20);
+select plan(35);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -70,5 +70,42 @@ select throws_ok($q$select private.group_buy_review_formal_payment_v2(current_se
  'P0001','group_buy_payment_requires_exception_review','late review routes to an exception without marking paid');
 select ok(not has_function_privilege('authenticated','private.group_buy_review_formal_payment_v2(uuid,uuid,text,numeric,text,text)','EXECUTE'),
  'formal payment review remains internal');
+insert into auth.users(id,email,raw_user_meta_data)
+values ('f1000000-0000-4000-8000-000000000004','group-buy-payment-seller@example.invalid','{}');
+insert into public.enterprises(id,tax_id,legal_name,display_name,status)
+values ('f1200000-0000-4000-8000-000000000004','98324579','Shipping fixture','Shipping fixture','approved');
+insert into public.enterprise_users(enterprise_id,user_id,role)
+values ('f1200000-0000-4000-8000-000000000004','f1000000-0000-4000-8000-000000000004','editor');
+update public.group_buy_proposals_v2
+set proposer_user_id='f1000000-0000-4000-8000-000000000004',enterprise_id='f1200000-0000-4000-8000-000000000004',proposer_category='enterprise_shop',
+ required_reward_item_quantity=0,fee_base_snapshot=2000,fee_per_order_snapshot=20
+where id='f2000000-0000-4000-8000-000000000002';
+insert into public.group_buy_v2_fulfillment(order_id,recipient_name,recipient_phone,method,address)
+values ('f5100000-0000-4000-8000-000000000001','Fixture buyer','0900000001','home','Fixture house 1'),
+ ('f5100000-0000-4000-8000-000000000002','Fixture buyer','0900000001','home','Fixture house 2'),
+ ('f5100000-0000-4000-8000-000000000003','Fixture buyer','0900000001','home','Fixture house 3');
+select throws_ok($q$select * from private.group_buy_formal_dispatch_queue_v2('f2000000-0000-4000-8000-000000000002')$q$,'P0001','group_buy_formal_order_unavailable','payment reviewer cannot access a seller queue');
+select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000004","role":"authenticated"}',true);
+select is((select array_agg(order_id) from private.group_buy_formal_dispatch_queue_v2('f2000000-0000-4000-8000-000000000002')),array['f5100000-0000-4000-8000-000000000001'::uuid],'only the paid formal order enters the seller queue');
+select throws_ok($q$select private.group_buy_dispatch_formal_order_v2('f5100000-0000-4000-8000-000000000002','f4300000-0000-4000-8000-000000000001','Fixture carrier','000123')$q$,'P0001','group_buy_formal_order_unavailable','unverified payment cannot dispatch');
+select throws_ok($q$select private.group_buy_dispatch_formal_order_v2('f5100000-0000-4000-8000-000000000003','f4300000-0000-4000-8000-000000000001','Fixture carrier','000123')$q$,'P0001','group_buy_formal_order_unavailable','preview order cannot dispatch formally');
+insert into public.group_buy_v2_disputes(order_id,opened_by,reason)
+values ('f5100000-0000-4000-8000-000000000001','f1000000-0000-4000-8000-000000000002','Fixture dispute');
+select is((select count(*) from private.group_buy_formal_dispatch_queue_v2('f2000000-0000-4000-8000-000000000002')),0::bigint,'open dispute removes order from the queue');
+select throws_ok($q$select private.group_buy_dispatch_formal_order_v2('f5100000-0000-4000-8000-000000000001','f4300000-0000-4000-8000-000000000001','Fixture carrier','000123')$q$,'P0001','group_buy_dispatch_requires_review','open dispute blocks dispatch');
+update public.group_buy_v2_disputes set status='resolved',resolved_by='f1000000-0000-4000-8000-000000000004',resolved_at=now(),resolution='Fixture resolved'
+where order_id='f5100000-0000-4000-8000-000000000001';
+select is(private.group_buy_dispatch_formal_order_v2('f5100000-0000-4000-8000-000000000001','f4300000-0000-4000-8000-000000000001','Fixture carrier','000123'),'shipped','seller dispatches a verified order');
+select is((select tracking_number from public.group_buy_v2_fulfillment where order_id='f5100000-0000-4000-8000-000000000001'),
+ '000123','tracking retains leading zeros');
+select is(private.group_buy_dispatch_formal_order_v2('f5100000-0000-4000-8000-000000000001','f4300000-0000-4000-8000-000000000001','Fixture carrier','000123'),'shipped','same dispatch request is replayable');
+select throws_ok($q$select private.group_buy_dispatch_formal_order_v2('f5100000-0000-4000-8000-000000000001','f4300000-0000-4000-8000-000000000001','Fixture carrier','DIFFERENT')$q$,'P0001','group_buy_dispatch_request_mismatch','dispatch retry cannot alter tracking');
+select is((select count(*) from private.group_buy_formal_dispatch_queue_v2('f2000000-0000-4000-8000-000000000002')),0::bigint,'shipped order leaves seller queue');
+select throws_ok($q$select private.group_buy_confirm_formal_delivery_v2('f5100000-0000-4000-8000-000000000001','f4300000-0000-4000-8000-000000000004')$q$,'P0001','group_buy_formal_order_unavailable','seller cannot confirm buyer receipt');
+select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+select is(private.group_buy_confirm_formal_delivery_v2('f5100000-0000-4000-8000-000000000001','f4300000-0000-4000-8000-000000000004'),'delivered','buyer confirms receipt');
+select is(private.group_buy_confirm_formal_delivery_v2('f5100000-0000-4000-8000-000000000001','f4300000-0000-4000-8000-000000000004'),'delivered','receipt confirmation is replayable');
+select ok(not has_function_privilege('authenticated','private.group_buy_formal_dispatch_queue_v2(uuid)','EXECUTE'),
+ 'formal recipient data is unavailable through client roles');
 select * from finish();
 rollback;

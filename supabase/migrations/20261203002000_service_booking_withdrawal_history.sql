@@ -114,7 +114,7 @@ as $$
   join private.enterprise_service_issuances_v2 i on i.id=h.issuance_id
   where i.user_id=auth.uid()
   order by 5 desc,3 desc,2
-$;
+$$;
 revoke all on function public.member_withdraw_service_booking_v2(uuid,uuid),
   public.member_service_booking_details_v2() from public,anon,authenticated,service_role;
 grant execute on function public.member_withdraw_service_booking_v2(uuid,uuid),
