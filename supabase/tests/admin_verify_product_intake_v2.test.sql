@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(72);
+select plan(76);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('af100000-0000-4000-8000-000000000001','stock-admin@example.invalid','{}'),
@@ -240,6 +240,15 @@ select is((select count(*) from public.admin_enterprise_product_delivery_v2(curr
 select public.admin_update_enterprise_product_order_v2(current_setting('test.product_delivery')::uuid,'cancel');
 select is((select count(*) from public.admin_enterprise_product_delivery_v2(current_setting('test.product_delivery')::uuid)),
  0::bigint,'cancelled order no longer returns recipient');
+reset role;
+select ok(not has_function_privilege('anon','public.member_enterprise_product_catalog_v2()','EXECUTE'),'anonymous cannot access member catalog');
+set local role authenticated;
+select throws_ok('select public.member_enterprise_product_catalog_v2()','P0001','active_member_required','admin role alone does not grant member catalog access');
+reset role;
+select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+set local role authenticated;
+select is((public.member_enterprise_product_catalog_v2()->>'delivery_fee_ntd')::int,70,'active member can see current fee');
+select is(jsonb_array_length(public.member_enterprise_product_catalog_v2()->'items'),1,'active member sees verified catalog item');
 reset role;
 select * from finish();
 rollback;
