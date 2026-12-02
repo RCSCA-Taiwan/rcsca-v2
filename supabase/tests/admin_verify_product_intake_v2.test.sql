@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(34);
+select plan(43);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('af100000-0000-4000-8000-000000000001','stock-admin@example.invalid','{}'),
@@ -129,5 +129,29 @@ select throws_ok($q$select private.dispatch_enterprise_product_v2(current_settin
 select throws_ok($q$select private.cancel_enterprise_product_with_points_v2(
  'af100000-0000-4000-8000-000000000002',current_setting('test.product_dispatch')::uuid
 )$q$,'P0001','product_already_dispatched','shipped reservation cannot refund or return stock through cancellation');
+select ok(not has_function_privilege('anon','public.admin_update_product_redemption_v2(uuid,text,text)','EXECUTE'),'anon cannot update product redemptions');
+select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+set local role authenticated;
+select throws_ok('select public.admin_product_redemptions_v2()','P0001','admin_required','member cannot list product redemptions');
+select throws_ok($q$select public.admin_update_product_redemption_v2(current_setting('test.product_dispatch')::uuid,'cancel')$q$,
+ 'P0001','admin_required','member cannot cancel product redemptions');
+select throws_ok($q$select public.admin_update_product_redemption_v2(current_setting('test.product_dispatch')::uuid,'dispatch','TRACK-2')$q$,
+ 'P0001','admin_required','member cannot dispatch product redemptions');
+reset role;
+select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select set_config('test.product_admin_cancel',pg_temp.reserve_product('af700000-0000-4000-8000-000000000003',1)::text,true);
+set local role authenticated;
+select lives_ok($q$select public.admin_update_product_redemption_v2(current_setting('test.product_dispatch')::uuid,'dispatch','TRACK-2')$q$,
+ 'admin can repeat dispatch');
+select lives_ok($q$select public.admin_update_product_redemption_v2(current_setting('test.product_admin_cancel')::uuid,'cancel')$q$,
+ 'admin can cancel');
+select lives_ok($q$select public.admin_update_product_redemption_v2(current_setting('test.product_admin_cancel')::uuid,'cancel')$q$,
+ 'admin can repeat cancellation');
+select is((select status from public.admin_product_redemptions_v2() where reservation_id=current_setting('test.product_admin_cancel')::uuid),
+ 'cancelled','admin sees cancelled state');
+reset role;
+select is((select count(*) from public.audit_logs where action='physical_stock_cancelled_v2'
+ and subject_id=current_setting('test.product_admin_cancel') and actor_user_id='af100000-0000-4000-8000-000000000001'),
+ 1::bigint,'admin cancellation is audited once');
 select * from finish();
 rollback;
