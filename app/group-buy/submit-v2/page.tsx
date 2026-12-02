@@ -23,6 +23,8 @@ export default function GroupBuyApplicationPage() {
   const [methods, setMethods] = useState<string[]>([]);
   const [pending, setPending] = useState<Request | null>(null);
   const photos = useRef<{files: File[]; paths: string[]}>({files: [], paths: []});
+  const giftPhotos = useRef<Record<number, File>>({});
+  const giftPaths = useRef(new WeakMap<File, string>());
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -57,7 +59,7 @@ export default function GroupBuyApplicationPage() {
         shipping: methods.map(method => ({method, fee_per_box: read(method + '_fee'),
           units_per_box: read(method + '_units'), free_from_units: read(method + '_free')})),
         retail_evidence: read('retail_evidence'), fulfillment_terms: read('fulfillment_terms'), return_terms: read('return_terms'),
-        gifts: identity === 'individual' ? [1, 2].map(n => ({title: read(`gift_title_${n}`), description: read(`gift_description_${n}`)})) : [],
+        gifts: identity === 'individual' ? [1, 2].map(n => ({title: read(`gift_title_${n}`), description: read(`gift_description_${n}`), reference_value: read(`gift_value_${n}`), delivery_terms: read(`gift_delivery_${n}`)})) : [],
       },
     });
     if (!request) return;
@@ -68,26 +70,36 @@ export default function GroupBuyApplicationPage() {
     try {
       const client = getFulfillmentClient();
       const uploads = photos.current;
-      if (uploads.files.length > uploads.paths.length) {
+      const items = request.p_application.gifts;
+      const giftFiles = Array.isArray(items) ? items.map((_, index) => giftPhotos.current[index + 1]) : [];
+      if (giftFiles.some(file => !file)) throw Error('gift_photo_required');
+      if (uploads.files.length > uploads.paths.length || giftFiles.some(file => !giftPaths.current.has(file))) {
         const {data, error} = await client.auth.getUser();
         if (error || !data.user) throw error ?? Error('login_required');
-        for (const file of uploads.files.slice(uploads.paths.length)) {
+        const userId = data.user.id;
+        async function upload(file: File) {
           const image = await prepareCommunityImage(file);
           try {
-            const path = `${data.user.id}/${crypto.randomUUID()}.jpg`;
+            const path = `${userId}/${crypto.randomUUID()}.jpg`;
             const uploaded = await client.storage.from('group-buy-application-photos').upload(path, image.blob, {contentType: 'image/jpeg'});
             if (uploaded.error) throw uploaded.error;
-            uploads.paths.push(path);
+            return path;
           } finally {
             URL.revokeObjectURL(image.url);
           }
         }
+        for (const file of uploads.files.slice(uploads.paths.length)) uploads.paths.push(await upload(file));
+        for (const file of giftFiles) if (!giftPaths.current.has(file)) giftPaths.current.set(file, await upload(file));
       }
+      const application = {...request.p_application, gifts: Array.isArray(items)
+        ? items.map((item, index) => ({...item, photo_path: giftPaths.current.get(giftFiles[index]) ?? ''})) : []};
       submitted = true;
-      const {data, error} = await client.rpc('submit_group_buy_application_with_photos_v2', {...request, p_photos: uploads.paths});
+      const {data, error} = await client.rpc('submit_group_buy_application_with_photos_v2', {...request, p_application: application, p_photos: uploads.paths});
       if (error) {
         if (error.code === 'P0001' && !pending) setPending(null);
         const rules: Record<string, string> = {
+          invalid_group_buy_gift_photos: '無法附加共享品照片，請為兩件共享品各選不同的照片。',
+          invalid_group_buy_gifts: '請補齊兩件共享品的照片、參考價值及交付方式。',
           invalid_group_buy_photos: '無法附加商品照片，請重新選擇後送審。',
           invalid_group_buy_shipping: '請確認配送方式、每箱份數與免運門檻。',
           invalid_group_buy_buyer_limit: '限購份數須介於 1 份及該檔總量之間。',
@@ -99,6 +111,7 @@ export default function GroupBuyApplicationPage() {
         setIdentity('');
         setMethods([]);
         photos.current = {files: [], paths: []};
+        giftPhotos.current = {};
         setMessage(`已送交審核。申請編號 ${data}`);
         await loadApplications();
       }
@@ -125,7 +138,7 @@ export default function GroupBuyApplicationPage() {
           {options?.enabled && (options.individual || options.enterprises.length > 0) && (
             <form onSubmit={event => {event.preventDefault(); void submit(new FormData(event.currentTarget));}}>
               <fieldset disabled={busy || Boolean(pending)}>
-                <label>發起身分 <select required value={identity} onChange={event => setIdentity(event.currentTarget.value)}>
+                <label>發起身分 <select required value={identity} onChange={event => {setIdentity(event.currentTarget.value); giftPhotos.current = {};}}>
                   <option value="">選擇身分</option>
                   {options.individual && <option value="individual">個人會員</option>}
                   {options.enterprises.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
@@ -176,6 +189,14 @@ export default function GroupBuyApplicationPage() {
                     {[1, 2].map(n => <div key={n}>
                       <label>第 {n} 件共享品名稱 <input name={`gift_title_${n}`} required maxLength={180} /></label>
                       <label>第 {n} 件共享品說明 <textarea name={`gift_description_${n}`} required maxLength={1000} /></label>
+                      <label>參考價值 <input name={`gift_value_${n}`} type="number" min="0" max="9999999999.99" step="0.01" required /></label>
+                      <label>交付方式 <textarea name={`gift_delivery_${n}`} required maxLength={500} /></label>
+                      <label>實體照片 <input type="file" accept="image/jpeg,image/png,image/webp" required
+                        onChange={event => {
+                          const file = event.currentTarget.files?.[0];
+                          if (file) giftPhotos.current[n] = file;
+                          else delete giftPhotos.current[n];
+                        }} /></label>
                     </div>)}
                   </> : <p>每檔基本費 NT$2,000，加每筆有效成交訂單 NT$20，結算時扣抵。</p>}
                 </>}

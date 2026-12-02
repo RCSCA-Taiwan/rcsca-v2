@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(48);
+select plan(50);
 select ok(not has_table_privilege('authenticated','public.group_buy_v2_orders','INSERT'),'buyers cannot insert orders directly');
 select ok(not has_table_privilege('authenticated','public.group_buy_v2_fulfillment','SELECT'),'recipient data is private');
 select ok(not has_table_privilege('anon','public.group_buy_v2_payment_reports','SELECT'),'anonymous cannot read payment reports');
@@ -93,6 +93,12 @@ select ok(not has_table_privilege('authenticated','private.group_buy_reward_inve
  'reward inventory drafts are private');
 set local role authenticated;
 select throws_ok('select public.admin_group_buy_reward_inventory_v2(null)','P0001','admin_required','reward inventory requires an administrator');
+reset role;
+select ok(not has_function_privilege('anon','public.group_buy_gift_submission_details_v2(uuid)','EXECUTE'),
+ 'anonymous cannot read private gift details');
+set local role authenticated;
+select throws_ok('select public.group_buy_gift_submission_details_v2(null)','P0001','group_buy_application_unavailable',
+ 'gift details require the proposal owner or an administrator');
 reset role;
 select * from finish();
 rollback;

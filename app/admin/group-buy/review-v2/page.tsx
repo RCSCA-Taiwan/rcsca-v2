@@ -2,6 +2,7 @@
 
 import {useState} from 'react';
 import GroupBuyApplicationPhotos from '../../../group-buy/GroupBuyApplicationPhotos';
+import GroupBuyGiftDetails from './GroupBuyGiftDetails';
 import GroupBuyRewardInventory from './GroupBuyRewardInventory';
 import GroupBuySettlementPreview from './GroupBuySettlementPreview';
 import SiteHeader from '../../../SiteHeader';
@@ -138,6 +139,7 @@ export default function GroupBuyReviewPage() {
               {row.application_review_note && <p>審核說明 {row.application_review_note}</p>}
               {row.fee_base_snapshot !== null && <p>核定費率 NT$ {row.fee_base_snapshot} · 每筆有效成交訂單 NT$ {row.fee_per_order_snapshot}</p>}
               {row.scheduled_week && <p>{row.scheduled_week} 起 · 第 {row.weekly_slot} 檔</p>}
+              {row.gifts.length > 0 && <GroupBuyGiftDetails proposalId={row.id} />}
               {row.gifts.length > 0 && <ul>{row.gifts.map(gift => (
                 <li key={gift.id}>
                   {gift.title} · {gift.description} · {gift.verified ? '已驗收' : '待驗收'}
