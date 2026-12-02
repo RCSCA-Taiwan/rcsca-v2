@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(28);
+select plan(30);
 
 insert into auth.users(id) values ('aa100000-0000-4000-8000-000000000001');
 insert into public.enterprises(id,tax_id,legal_name)
@@ -122,5 +122,10 @@ select is((select count(*) from public.point_transactions
  where id=current_setting('test.service_issuance')::uuid)),1::bigint,'exactly one refund at original expiry');
 select is((select status::text from public.enterprise_service_vouchers where id='aa600000-0000-4000-8000-000000000001'),
  'cancelled','cancelled voucher cannot return to inventory');
+select ok(not has_function_privilege('authenticated','private.redeem_enterprise_service_serial_v2(text)','EXECUTE'),
+ 'internal serial redemption is unavailable to authenticated clients');
+select throws_ok($q$select private.redeem_enterprise_service_serial_v2(
+ (select serial_number from public.enterprise_service_vouchers where id='aa600000-0000-4000-8000-000000000001'))$q$,
+ 'P0001','service_voucher_unavailable','cancelled voucher and unauthorized staff receive the same rejection');
 select * from finish();
 rollback;
