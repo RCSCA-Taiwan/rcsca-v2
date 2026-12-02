@@ -2,6 +2,10 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import type {Database,Json} from './database.types';
 import {getSupabaseBrowserClient} from './supabase-browser';
 type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Functions:Database['public']['Functions']&{
+ my_group_buy_preview_dispatch_queue_v2:{Args:Record<PropertyKey,never>;Returns:{order_id:string;title:string;quantity:number;method:string;recipient_name:string|null;recipient_phone:string|null;address:string|null;store_chain:string|null;store_code:string|null;store_name:string|null;carrier:string|null;test_tracking:string|null;received:boolean}[]};
+ seller_dispatch_group_buy_preview_v2:{Args:{p_order:string;p_carrier:string;p_tracking:string};Returns:undefined};
+ member_receive_group_buy_preview_v2:{Args:{p_order:string};Returns:undefined};
+ my_group_buy_preview_shipments_v2:{Args:Record<PropertyKey,never>;Returns:{order_id:string;carrier:string;test_tracking:string;dispatched_at:string;received_at:string|null}[]};
  member_report_group_buy_preview_payment_v2:{Args:{p_order:string;p_request:string;p_amount:number;p_transferred_at:string;p_suffix:string};Returns:string};
  my_group_buy_preview_payment_reports_v2:{Args:Record<PropertyKey,never>;Returns:{order_id:string;report_id:string;reported_amount:number;outcome:string;note:string|null}[]};
  admin_group_buy_preview_payment_queue_v2:{Args:Record<PropertyKey,never>;Returns:{report_id:string;order_id:string;title:string;reported_amount:number;expected_amount:number;transferred_at:string;account_suffix:string|null;outcome:string}[]};

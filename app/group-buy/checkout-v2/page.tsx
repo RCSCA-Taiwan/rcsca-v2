@@ -2,6 +2,7 @@
 
 import {useEffect, useState} from 'react';
 import GroupBuyPaymentPreview from './GroupBuyPaymentPreview';
+import GroupBuyShipmentPreview from './GroupBuyShipmentPreview';
 import SiteHeader from '../../SiteHeader';
 import {getFulfillmentClient} from '../../../lib/reward-fulfillment-api';
 
@@ -90,6 +91,10 @@ export default function GroupBuyCheckoutPreview() {
       const {data, error} = await getFulfillmentClient().rpc('member_cancel_group_buy_preview_order_v2', {
         p_order: order.order_id,
       });
+      if (error?.message === 'group_buy_preview_already_dispatched') {
+        setMessage('這筆驗收單已登錄出貨，請查看測試物流。');
+        return;
+      }
       if (error) throw error;
       setMessage(data === 'expired' ? '訂單已到期，份數已釋出。' : '訂單已取消，份數已釋出。');
       setFee(null);
@@ -148,7 +153,7 @@ export default function GroupBuyCheckoutPreview() {
             </li>
           ))}</ul>
         </>}
-        {orders.length > 0 && <GroupBuyPaymentPreview orders={orders} />}
+        {orders.length > 0 && <><GroupBuyPaymentPreview orders={orders} /><GroupBuyShipmentPreview /></>}
       </div></section>
     </main>
   );

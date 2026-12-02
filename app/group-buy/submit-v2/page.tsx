@@ -117,6 +117,7 @@ export default function GroupBuyApplicationPage() {
         <div className="portalWrap">
           <h1>共享團購申請驗收</h1>
           <a className="textRoute" href="/group-buy">返回共享團購</a>
+          {options?.enabled && <p><a className="textRoute" href="/group-buy/dispatch-preview">發起者出貨驗收 →</a></p>}
           {!options && !message && <p>查詢申請資格中。</p>}
           {options && !options.enabled && <p>目前未開放送件。</p>}
           {options?.enabled && !options.individual && options.enterprises.length === 0 && <p>目前沒有可用的申請身分。</p>}
