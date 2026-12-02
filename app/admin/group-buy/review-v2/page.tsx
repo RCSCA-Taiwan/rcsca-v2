@@ -7,7 +7,8 @@ import {getFulfillmentClient} from '../../../../lib/reward-fulfillment-api';
 type Gift = {id: string; title: string; description: string; verified: boolean};
 type Proposal = {
   id: string; title: string; enterprise_name: string | null; applicant_name: string | null; description: string; item_type: string; retail_price: number; group_price: number;
-  quantity_limit: number; retail_evidence: string; fulfillment_terms: string; return_terms: string; status: string;
+  quantity_limit: number; per_buyer_limit: number | null;
+  shipping_config: {methods?: {method: string; fee_per_box: string; units_per_box: string; free_from_units: string}[]}; retail_evidence: string; fulfillment_terms: string; return_terms: string; status: string;
   proposer_category: string; gifts: Gift[]; application_review_note: string | null;
   fee_base_snapshot: number | null; fee_per_order_snapshot: number | null; scheduled_week: string | null; weekly_slot: number | null;
 };
@@ -72,6 +73,11 @@ export default function GroupBuyReviewPage() {
               <p>{row.quantity_limit} 份 · 團購價 NT$ {row.group_price} · 市售價 NT$ {row.retail_price}</p>
               <dl>
                 <dt>市售價佐證</dt><dd>{row.retail_evidence}</dd>
+                <dt>限購份數</dt><dd>{row.per_buyer_limit === null ? '未設定' : `每位買家 ${row.per_buyer_limit} 份`}</dd>
+                <dt>配送設定</dt><dd>{row.shipping_config.methods?.length ? <ul>{row.shipping_config.methods.map(method => (
+                  <li key={method.method}>{method.method === 'home' ? '宅配' : '超商取貨'} · 每箱 NT$ {method.fee_per_box} · 每箱 {method.units_per_box} 份
+                    {method.free_from_units && ` · 單筆滿 ${method.free_from_units} 份免運`}</li>
+                ))}</ul> : '未設定'}</dd>
                 <dt>交付說明</dt><dd>{row.fulfillment_terms}</dd>
                 <dt>退貨說明</dt><dd>{row.return_terms}</dd>
               </dl>

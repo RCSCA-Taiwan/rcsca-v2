@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(14);
+select plan(17);
 select ok(not has_table_privilege('authenticated','public.group_buy_v2_orders','INSERT'),'buyers cannot insert orders directly');
 select ok(not has_table_privilege('authenticated','public.group_buy_v2_fulfillment','SELECT'),'recipient data is private');
 select ok(not has_table_privilege('anon','public.group_buy_v2_payment_reports','SELECT'),'anonymous cannot read payment reports');
@@ -23,5 +23,12 @@ set local role authenticated;
 select throws_ok('select public.admin_group_buy_application_queue_v2()','P0001','admin_required','non-admin cannot read proposal queue');
 select is((select count(*) from public.my_group_buy_application_reviews_v2()),0::bigint,'unauthenticated identity sees no review outcome');
 reset role;
+select ok(not has_function_privilege('authenticated','public.group_buy_v2_shipping_quote(uuid,text,integer)','EXECUTE'),
+ 'quantity-aware shipping quote remains internal');
+select ok(not has_function_privilege('authenticated','private.validate_group_buy_shipping_v2(jsonb,integer)','EXECUTE'),
+ 'shipping validation is server-side');
+select throws_ok($q$select private.validate_group_buy_shipping_v2(
+ '[{"method":"home","fee_per_box":"60","units_per_box":"51"}]'::jsonb,50)$q$,
+ 'P0001','invalid_group_buy_shipping','box capacity cannot exceed proposal quantity');
 select * from finish();
 rollback;

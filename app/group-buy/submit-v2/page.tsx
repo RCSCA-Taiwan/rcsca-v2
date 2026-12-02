@@ -8,8 +8,9 @@ type Options = {enabled: boolean; individual: boolean; enterprises: {id: string;
 type Application = {id: string; title: string; status: string; application_review_note: string | null; scheduled_week: string | null};
 type Request = {
   p_request: string; p_enterprise: string | null;
-  p_application: Record<string, string | {title: string; description: string}[]>;
+  p_application: Record<string, string | Record<string, string>[]>;
 };
+const deliveryMethods = [{key: 'home', label: '宅配'}, {key: 'convenience_store', label: '超商取貨'}];
 const labels: Record<string, string> = {submitted: '待審核', approved: '已核准', rejected: '未通過',
   scheduled: '已排程', open: '開團中', closed: '已結束', cancelled: '已取消'};
 
@@ -17,6 +18,7 @@ export default function GroupBuyApplicationPage() {
   const [options, setOptions] = useState<Options | null>(null);
   const [applications, setApplications] = useState<Application[]>([]);
   const [identity, setIdentity] = useState('');
+  const [methods, setMethods] = useState<string[]>([]);
   const [pending, setPending] = useState<Request | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -48,7 +50,9 @@ export default function GroupBuyApplicationPage() {
       p_enterprise: identity === 'individual' ? null : identity,
       p_application: {
         title: read('title'), description: read('description'), item_type: read('item_type'),
-        retail_price: read('retail_price'), group_price: read('group_price'), quantity_limit: read('quantity_limit'),
+        retail_price: read('retail_price'), group_price: read('group_price'), quantity_limit: read('quantity_limit'), per_buyer_limit: read('per_buyer_limit'),
+        shipping: methods.map(method => ({method, fee_per_box: read(method + '_fee'),
+          units_per_box: read(method + '_units'), free_from_units: read(method + '_free')})),
         retail_evidence: read('retail_evidence'), fulfillment_terms: read('fulfillment_terms'), return_terms: read('return_terms'),
         gifts: identity === 'individual' ? [1, 2].map(n => ({title: read(`gift_title_${n}`), description: read(`gift_description_${n}`)})) : [],
       },
@@ -61,11 +65,16 @@ export default function GroupBuyApplicationPage() {
       const {data, error} = await getFulfillmentClient().rpc('submit_group_buy_application_v2', request);
       if (error) {
         if (error.code === 'P0001' && !pending) setPending(null);
-        setMessage(error.message === 'group_price_must_be_lower'
-          ? '團購價必須低於市售價。' : '無法確認送審，請核對填寫內容或重試原申請。');
+        const rules: Record<string, string> = {
+          invalid_group_buy_shipping: '請確認配送方式、每箱份數與免運門檻。',
+          invalid_group_buy_buyer_limit: '限購份數須介於 1 份及該檔總量之間。',
+        };
+        setMessage(rules[error.message] ?? (error.message === 'group_price_must_be_lower'
+          ? '團購價必須低於市售價。' : '無法確認送審，請核對填寫內容或重試原申請。'));
       } else if (data) {
         setPending(null);
         setIdentity('');
+        setMethods([]);
         setMessage(`已送交審核。申請編號 ${data}`);
         await loadApplications();
       }
@@ -103,6 +112,23 @@ export default function GroupBuyApplicationPage() {
                   <label>團購價 <input name="group_price" type="number" min="0.01" step="0.01" required /></label>
                   <label>市售價佐證 <textarea name="retail_evidence" required maxLength={800} /></label>
                   <label>供應份數 <select name="quantity_limit"><option value="50">50 份</option><option value="100">100 份</option></select></label>
+                  <label>每位買家限購份數 <input name="per_buyer_limit" type="number" min={1} max={100} step={1} required /></label>
+                  <fieldset>
+                    <legend>配送方式與運費</legend>
+                    {deliveryMethods.map(({key, label}) => (
+                      <div key={key}>
+                        <label><input type="checkbox" checked={methods.includes(key)} onChange={event => {
+                          const enabled = event.currentTarget.checked;
+                          setMethods(current => enabled ? [...current, key] : current.filter(method => method !== key));
+                        }} /> {label}</label>
+                        {methods.includes(key) && <>
+                          <label>每箱運費 <input name={key + '_fee'} type="number" min={0} max={99999999.99} step="0.01" required /></label>
+                          <label>每箱最多份數 <input name={key + '_units'} type="number" min={1} max={100} step={1} required /></label>
+                          <label>單筆免運份數（選填） <input name={key + '_free'} type="number" min={1} max={100} step={1} /></label>
+                        </>}
+                      </div>
+                    ))}
+                  </fieldset>
                   <label>交付說明 <textarea name="fulfillment_terms" required maxLength={1000} /></label>
                   <label>退貨說明 <textarea name="return_terms" required maxLength={1000} /></label>
                   {identity === 'individual' ? <>
@@ -115,7 +141,7 @@ export default function GroupBuyApplicationPage() {
                 </>}
               </fieldset>
               {pending ? <button type="button" disabled={busy} onClick={() => void submit()}>重試原申請</button>
-                : <button type="submit" disabled={busy || !identity}>送交審核</button>}
+                : <button type="submit" disabled={busy || !identity || methods.length === 0}>送交審核</button>}
             </form>
           )}
           {applications.length > 0 && <>
