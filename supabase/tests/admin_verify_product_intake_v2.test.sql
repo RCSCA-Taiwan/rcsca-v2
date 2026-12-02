@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(67);
+select plan(72);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('af100000-0000-4000-8000-000000000001','stock-admin@example.invalid','{}'),
@@ -225,5 +225,21 @@ select throws_ok($q$select pg_temp.delivery_checkout(60,'其他地址')$q$,'P000
 select is((select fee_ntd from private.enterprise_product_delivery_v2 where order_id=current_setting('test.product_delivery')::uuid),
  60,'delivery snapshot preserves fee');
 select ok(not has_table_privilege('authenticated','private.enterprise_product_delivery_v2','SELECT'),'member cannot read delivery table directly');
+select ok(not has_function_privilege('anon','public.admin_enterprise_product_delivery_v2(uuid)','EXECUTE'),
+ 'anon cannot read order delivery');
+set local role authenticated;
+select throws_ok($q$select public.admin_enterprise_product_delivery_v2(current_setting('test.product_delivery')::uuid)$q$,
+ 'P0001','admin_required','member cannot use admin delivery lookup');
+reset role;
+select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+set local role authenticated;
+select is((select address from public.admin_enterprise_product_delivery_v2(current_setting('test.product_delivery')::uuid)),
+ '台北市測試路 1 號','admin can look up designated order recipient');
+select is((select count(*) from public.admin_enterprise_product_delivery_v2(current_setting('test.product_order_ship')::uuid)),
+ 0::bigint,'order without delivery data returns no row');
+select public.admin_update_enterprise_product_order_v2(current_setting('test.product_delivery')::uuid,'cancel');
+select is((select count(*) from public.admin_enterprise_product_delivery_v2(current_setting('test.product_delivery')::uuid)),
+ 0::bigint,'cancelled order no longer returns recipient');
+reset role;
 select * from finish();
 rollback;
