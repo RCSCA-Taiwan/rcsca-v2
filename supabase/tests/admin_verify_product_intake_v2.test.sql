@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(61);
+select plan(67);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('af100000-0000-4000-8000-000000000001','stock-admin@example.invalid','{}'),
@@ -206,5 +206,24 @@ select throws_ok($q$select public.admin_update_enterprise_product_order_v2(curre
 reset role;
 select is((select count(*) from public.audit_logs where action='product_order_cancelled_v2'
  and subject_id=current_setting('test.product_order')),1::bigint,'grouped cancellation is audited once');
+select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+create function pg_temp.delivery_checkout(p_fee integer,p_address text default '台北市測試路 1 號')
+returns uuid language sql as $
+ select private.checkout_enterprise_product_delivery_v2(
+  'af800000-0000-4000-8000-000000000003',
+  jsonb_build_array(jsonb_build_object('reward_id',reward_id,'quantity',1,'point_cost',75)),
+  '測試收件人','0912345678',p_address,p_fee)
+ from public.enterprise_reward_stock_catalog_v2 where receipt_id='af400000-0000-4000-8000-000000000001'
+$;
+select throws_ok('select pg_temp.delivery_checkout(60)','P0001','product_delivery_unavailable','unconfigured delivery cannot checkout');
+insert into private.enterprise_product_delivery_policy_v2(fee_ntd) values (60);
+select throws_ok('select pg_temp.delivery_checkout(50)','P0001','product_delivery_fee_changed','delivery fee must match trusted quote');
+select set_config('test.product_delivery',pg_temp.delivery_checkout(60)::text,true);
+update private.enterprise_product_delivery_policy_v2 set fee_ntd=70;
+select is(pg_temp.delivery_checkout(60),current_setting('test.product_delivery')::uuid,'delivery retry preserves original quote');
+select throws_ok($q$select pg_temp.delivery_checkout(60,'其他地址')$q$,'P0001','product_order_request_mismatch','retry cannot change recipient details');
+select is((select fee_ntd from private.enterprise_product_delivery_v2 where order_id=current_setting('test.product_delivery')::uuid),
+ 60,'delivery snapshot preserves fee');
+select ok(not has_table_privilege('authenticated','private.enterprise_product_delivery_v2','SELECT'),'member cannot read delivery table directly');
 select * from finish();
 rollback;
