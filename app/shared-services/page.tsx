@@ -2,6 +2,7 @@
 
 import {useEffect, useState} from 'react';
 import MemberServiceBookings from './MemberServiceBookings';
+import ServiceVoucherCode from './ServiceVoucherCode';
 import SiteHeader from '../SiteHeader';
 import {getFulfillmentClient} from '../../lib/reward-fulfillment-api';
 
@@ -122,7 +123,7 @@ export default function SharedServicesPage() {
                 {voucher.included_services && <p>包含項目：{voucher.included_services}</p>}
                 {voucher.booking_conditions && <p>預約條件：{voucher.booking_conditions}</p>}
                 {voucher.valid_from && <p>可使用起日 {voucher.valid_from}</p>}
-                {voucher.serial_number && <p>核銷券號 <code>{voucher.serial_number}</code></p>}
+                {voucher.serial_number && <ServiceVoucherCode key={voucher.serial_number} serial={voucher.serial_number} />}
               </li>
             ))}
           </ul>

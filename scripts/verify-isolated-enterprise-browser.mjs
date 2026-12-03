@@ -188,6 +188,11 @@ try {
   await expect(voucherCard.locator('code')).toBeVisible({timeout:30000});
   const serial=(await voucherCard.locator('code').innerText()).trim();
   expect(serial).toMatch(/^[a-f0-9-]{36}$/);
+  await packingPage.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:'http://127.0.0.1:3301'});
+  const copyVoucher=()=>voucherCard.getByRole('button',{name:'複製券號',exact:true});
+  await copyVoucher().click();
+  await expect(voucherCard.getByRole('status')).toHaveText('已複製券號。');
+  expect(await packingPage.evaluate(()=>navigator.clipboard.readText())).toBe(serial);
 
   const receiptPage=await browser.newPage({viewport:{width:390,height:844}});
   diagnosticPages.push(receiptPage);
@@ -221,6 +226,7 @@ try {
   await packingPage.getByRole('button',{name:'重新查詢',exact:true}).click();
   await expect(voucherCard).toContainText('已核銷');
   await expect(voucherCard.locator('code')).toHaveCount(0);
+  await expect(copyVoucher()).toHaveCount(0);
   await receiptPage.close();
   console.log('PASS: mobile service redemption rejects invalid serial, displays stable receipt, logs once and hides redeemed member code');
   await packingPage.close();
