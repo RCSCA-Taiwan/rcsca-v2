@@ -252,6 +252,7 @@ select is(public.admin_record_group_buy_shipping_reconciliation_v2('f2000000-000
 reset role;
 select ok(not has_function_privilege('anon','public.admin_group_buy_shipping_orders_v2(uuid,integer)','EXECUTE'),
  'anonymous clients cannot read order-level shipping');
+select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
 set local role authenticated;
 select throws_ok($q$select public.admin_group_buy_shipping_orders_v2('f2000000-0000-4000-8000-000000000042',0)$q$,
  'P0001','group_buy_settlement_staff_required','admin without settlement grant cannot read shipping breakdown');
@@ -259,7 +260,7 @@ select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-00000000
 select results_eq(
  $q$select received,refunded,balance from public.admin_group_buy_shipping_orders_v2('f2000000-0000-4000-8000-000000000042',0)
  order by order_id$q$,
- $values (20::numeric,10::numeric,10::numeric),(100::numeric,0::numeric,100::numeric)$,
+ $expected$values (20::numeric,10::numeric,10::numeric),(100::numeric,0::numeric,100::numeric)$expected$,
  'shipping breakdown sums verified formal rows and omits the preview order');
 select is((select count(*) from public.admin_group_buy_shipping_orders_v2('f2000000-0000-4000-8000-000000000042',1000)),
  0::bigint,'past final page returns no rows');

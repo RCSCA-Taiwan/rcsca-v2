@@ -360,6 +360,13 @@ try {
     throw new Error('Read-only browser review unexpectedly created a settlement');
 
   await expect(settlementDetails.getByText('目前沒有運費核對紀錄。',{exact:true})).toBeVisible();
+  const shippingBreakdown=settlementDetails.getByRole('region',{name:'逐筆運費明細',exact:true});
+  await shippingBreakdown.getByRole('button',{name:'查詢逐筆運費',exact:true}).click();
+  const shippingOrder=shippingBreakdown.getByRole('listitem');
+  await expect(shippingOrder).toHaveCount(1);
+  await expect(shippingOrder).toContainText(settlementOrder);
+  await expect(shippingOrder).toContainText(/實收.*120.*已核實退款.*0.*餘額.*120/);
+  await expect(shippingBreakdown.getByText(/fixture-bank-/)).toHaveCount(0);
   const shippingForm=settlementDetails.getByRole('form',{name:'登錄運費核對',exact:true});
   await shippingForm.getByLabel('核實運費實收',{exact:true}).fill('119');
   await shippingForm.getByLabel('核實運費退款',{exact:true}).fill('0');
