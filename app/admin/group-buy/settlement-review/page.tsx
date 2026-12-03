@@ -9,6 +9,9 @@ const subscribeToHydration = () => () => {};
 const clientSnapshot = () => true;
 const serverSnapshot = () => false;
 const currency = new Intl.NumberFormat('zh-TW', {style: 'currency', currency: 'TWD', maximumFractionDigits: 2});
+const taipeiTime = new Intl.DateTimeFormat('zh-TW', {
+  dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Taipei',
+});
 type Campaign = {id: string; title: string; status: string; scheduled_week: string | null; weekly_slot: number | null};
 type Review = {
   status: string;
@@ -16,6 +19,7 @@ type Review = {
   gross_product_receipts: number; refunded_product_amount: number;
   gross_shipping_receipts: number; refunded_shipping_amount: number; shipping_balance: number;
   base_fee: number; per_order_fee: number; service_fee: number; estimated_product_net: number | null;
+  shipping_reconciliation: {recorded_at: string; gross: number; refunded: number; matches_current_review: boolean} | null;
   held_orders: {order_id: string; reason: string}[];
 };
 const statuses: Record<string, string> = {
@@ -71,6 +75,7 @@ export default function GroupBuyFormalSettlementPage() {
   }
 
   const review = selection?.review;
+  const shipping = review?.shipping_reconciliation;
   return <main className="institutionPage">
     <SiteHeader />
     <section className="portalSection">
@@ -98,6 +103,16 @@ export default function GroupBuyFormalSettlementPage() {
             <dt>服務費</dt><dd>{currency.format(review.service_fee)}（基本費 {currency.format(review.base_fee)}，每筆 {currency.format(review.per_order_fee)}）</dd>
             <dt>商品淨額試算</dt><dd>{review.estimated_product_net === null ? '未產生' : currency.format(review.estimated_product_net)}</dd>
           </dl>
+          <h3>運費核對紀錄</h3>
+          {shipping ? <>
+            <p>{shipping.matches_current_review ? '與目前查核金額相符' : '須重新核對'}</p>
+            <dl>
+              <dt>核對當時的運費實收</dt><dd>{currency.format(shipping.gross)}</dd>
+              <dt>核對當時的運費退款</dt><dd>{currency.format(shipping.refunded)}</dd>
+              <dt>登錄時間（台灣時間）</dt>
+              <dd><time dateTime={shipping.recorded_at}>{taipeiTime.format(new Date(shipping.recorded_at))}</time></dd>
+            </dl>
+          </> : <p>目前沒有運費核對紀錄。</p>}
           {review.held_orders.length > 0 && <>
             <h3>待處理訂單</h3>
             <ul>{review.held_orders.map(order => <li key={order.order_id}>

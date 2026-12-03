@@ -359,6 +359,16 @@ try {
   if(sql(`select count(*) from public.group_buy_v2_settlements where proposal_id='${settlementCampaign}';`)!=='0')
     throw new Error('Read-only browser review unexpectedly created a settlement');
 
+  await expect(settlementDetails.getByText('目前沒有運費核對紀錄。',{exact:true})).toBeVisible();
+  sql(`select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
+    select private.group_buy_record_shipping_reconciliation_v2('${settlementCampaign}','${randomUUID()}',120,0,
+      'Private shipping evidence fixture');`);
+  await settlementCampaignButton.click();
+  await expect(settlementDetails.getByText('與目前查核金額相符',{exact:true})).toBeVisible();
+  await expect.poll(()=>settlementDetails.getByText('核對當時的運費實收',{exact:true}).evaluate(label=>label.nextElementSibling?.textContent)).toMatch(/120/);
+  await expect(settlementDetails.getByText('Private shipping evidence fixture',{exact:true})).toHaveCount(0);
+  expect(sql(`select count(*) from private.group_buy_v2_shipping_reconciliations where proposal_id='${settlementCampaign}'`)).toBe('1');
+
   sql(`delete from public.group_buy_v2_staff_permissions where user_id='${historyAdmin.id}' and permission='approve_settlement';`);
   await loadSettlementCampaigns.click();
   await expect(historyAdminPage.getByText('無法讀取檔次，請確認管理員帳號具有團購結算權限後重試。',{exact:true})).toBeVisible();

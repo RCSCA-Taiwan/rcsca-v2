@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(94);
+select plan(98);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -223,5 +223,20 @@ select is((select count(*) from public.group_buy_v2_settlements where proposal_i
  'shipping reconciliation creates no payout or settlement');
 select ok(not has_function_privilege('authenticated','private.group_buy_record_shipping_reconciliation_v2(uuid,uuid,numeric,numeric,text)','EXECUTE'),
  'shipping reconciliation remains internal');
+set local role authenticated;
+select is((public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')
+ ->'shipping_reconciliation'->>'matches_current_review')::boolean,true,'latest reconciliation matches verified totals');
+select is((public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')
+ ->'shipping_reconciliation'->>'refunded')::numeric,10::numeric,'recorded shipping refund is visible separately');
+select ok(not (public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')
+ ->'shipping_reconciliation' ?| array['evidence','recorded_by','request_id']),'receipt omits private evidence and identities');
+reset role;
+insert into private.group_buy_v2_shipping_reconciliations(proposal_id,request_id,gross_shipping_amount,refunded_shipping_amount,evidence,recorded_by)
+values ('f2000000-0000-4000-8000-000000000042','f4700000-0000-4000-8000-000000000002',120,11,
+ 'Fixture historic totals differ','f1000000-0000-4000-8000-000000000003');
+set local role authenticated;
+select is((public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')
+ ->'shipping_reconciliation'->>'matches_current_review')::boolean,false,'latest divergent record is marked for review');
+reset role;
 select * from finish();
 rollback;
