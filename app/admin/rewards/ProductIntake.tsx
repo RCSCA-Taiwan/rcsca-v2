@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { getFulfillmentClient } from '../../../lib/reward-fulfillment-api';
 
 type Workspace = {
@@ -23,6 +23,8 @@ const errors: Record<string, string> = {
 };
 
 export default function ProductIntake() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => { setReady(true); }, []);
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [planId, setPlanId] = useState('');
   const [receiptPage, setReceiptPage] = useState<ReceiptPage | null>(null);
@@ -127,15 +129,15 @@ export default function ProductIntake() {
     }, '連結結果尚未確認，請重試或重新讀取清單。');
   }
 
-  return <section className="panel">
-    <h2>企業商品實體驗收入庫</h2>
+  return <section className="panel" aria-labelledby="enterprise-product-intake" style={{overflowWrap: 'anywhere'}}>
+    <h2 id="enterprise-product-intake">企業商品實體驗收入庫</h2>
     <p>只登錄實際合格的數量，並記下批次、效期及檢查結果。入庫後保留在內部庫存。</p>
-    <button type="button" disabled={busy} onClick={() => void run(async () => {
+    <button type="button" disabled={!ready || busy} onClick={() => void run(async () => {
       await load();
       setNotice('');
     }, '無法讀取商品承諾與驗收批次，請重試。')}>讀取商品承諾及批次</button>
     {workspace?.plans.length === 0 && <p>目前沒有可驗收的商品承諾。</p>}
-    {!!workspace?.plans.length && <label>商品承諾<select value={planId} disabled={busy} onChange={event => selectPlan(event.target.value)}>
+    {!!workspace?.plans.length && <label><span id="product-intake-plan-label">商品承諾</span><select aria-labelledby="product-intake-plan-label" value={planId} disabled={busy} onChange={event => selectPlan(event.target.value)}>
       <option value="">全部批次／請選擇驗收承諾</option>
       {workspace.plans.map(item => <option key={item.id} value={item.id}>{item.enterprise_name}｜{item.title}</option>)}
     </select></label>}
