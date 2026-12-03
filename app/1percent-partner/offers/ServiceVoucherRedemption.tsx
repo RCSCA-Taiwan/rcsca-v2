@@ -54,8 +54,8 @@ export default function ServiceVoucherRedemption() {
 
   if (!allowed) return null;
   return (
-    <section className="portalCard">
-      <h2>服務券核銷驗收</h2>
+    <section className="portalCard" aria-labelledby="partner-service-redemption-heading">
+      <h2 id="partner-service-redemption-heading">服務券核銷驗收</h2>
       <form onSubmit={event => void submit(event)}>
         <label>券號 <input autoComplete="off" spellCheck={false} required maxLength={36}
           value={serial} disabled={busy} onChange={event => setSerial(event.currentTarget.value)} /></label>

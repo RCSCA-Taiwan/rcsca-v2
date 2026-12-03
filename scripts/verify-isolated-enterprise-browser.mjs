@@ -192,7 +192,7 @@ try {
   const receiptPage=await browser.newPage({viewport:{width:390,height:844}});
   diagnosticPages.push(receiptPage);
   await login(receiptPage,receiptStaff,'/1percent-partner/offers');
-  const receiptPanel=receiptPage.locator('section').filter({has:receiptPage.getByRole('heading',{name:'服務券核銷驗收',exact:true})});
+  const receiptPanel=receiptPage.getByRole('region',{name:'服務券核銷驗收',exact:true});
   const receiptInput=receiptPanel.getByLabel('券號',{exact:true});
   const redeemButton=receiptPanel.getByRole('button',{name:'確認核銷',exact:true});
   await receiptInput.fill(randomUUID());
