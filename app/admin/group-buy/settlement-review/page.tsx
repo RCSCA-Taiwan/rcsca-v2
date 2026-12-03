@@ -1,6 +1,7 @@
 'use client';
 
 import {useState, useSyncExternalStore} from 'react';
+import ShippingReconciliationForm from './ShippingReconciliationForm';
 import SiteHeader from '../../../SiteHeader';
 import {getFulfillmentClient} from '../../../../lib/reward-fulfillment-api';
 
@@ -59,16 +60,16 @@ export default function GroupBuyFormalSettlementPage() {
     }
   }
 
-  async function loadReview(campaign: Campaign) {
+  async function loadReview(campaign: Campaign, recorded = false) {
     setBusy(true);
-    setMessage('');
+    setMessage(recorded ? '運費核對已登錄。' : '');
     setSelection(null);
     try {
       const {data, error} = await getFulfillmentClient().rpc('admin_group_buy_formal_settlement_review_v2', {p_proposal: campaign.id});
       if (error || !data) throw error ?? new Error('Settlement review unavailable');
       setSelection({campaign, review: data as unknown as Review});
     } catch {
-      setMessage('無法讀取結算查核。請重新查詢檔次，並確認結算權限及核定費率。');
+      setMessage(recorded ? '運費核對已登錄。請重新讀取查核結果。' : '無法讀取結算查核。請重新查詢檔次，並確認結算權限及核定費率。');
     } finally {
       setBusy(false);
     }
@@ -113,6 +114,9 @@ export default function GroupBuyFormalSettlementPage() {
               <dd><time dateTime={shipping.recorded_at}>{taipeiTime.format(new Date(shipping.recorded_at))}</time></dd>
             </dl>
           </> : <p>目前沒有運費核對紀錄。</p>}
+          {(review.status === 'estimated' || review.status === 'negative') && !shipping?.matches_current_review &&
+            <ShippingReconciliationForm key={selection.campaign.id} proposalId={selection.campaign.id}
+              disabled={busy} onRecorded={() => loadReview(selection.campaign, true)} />}
           {review.held_orders.length > 0 && <>
             <h3>待處理訂單</h3>
             <ul>{review.held_orders.map(order => <li key={order.order_id}>

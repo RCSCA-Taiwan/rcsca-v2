@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(98);
+select plan(101);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -237,6 +237,18 @@ values ('f2000000-0000-4000-8000-000000000042','f4700000-0000-4000-8000-00000000
 set local role authenticated;
 select is((public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')
  ->'shipping_reconciliation'->>'matches_current_review')::boolean,false,'latest divergent record is marked for review');
+reset role;
+select ok(not has_function_privilege('anon','public.admin_record_group_buy_shipping_reconciliation_v2(uuid,uuid,numeric,numeric,text)','EXECUTE'),
+ 'anon cannot record shipping reconciliation');
+select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+set local role authenticated;
+select throws_ok($q$select public.admin_record_group_buy_shipping_reconciliation_v2('f2000000-0000-4000-8000-000000000042',
+ 'f4700000-0000-4000-8000-000000000001',120,10,'Fixture bank ledger checked')$q$,
+ 'P0001','group_buy_settlement_staff_required','admin without settlement permission cannot post');
+select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
+select is(public.admin_record_group_buy_shipping_reconciliation_v2('f2000000-0000-4000-8000-000000000042',
+ 'f4700000-0000-4000-8000-000000000001',120,10,'Fixture bank ledger checked'),
+ current_setting('test.shipping_reconciliation')::uuid,'authorized endpoint replays the existing record');
 reset role;
 select * from finish();
 rollback;
