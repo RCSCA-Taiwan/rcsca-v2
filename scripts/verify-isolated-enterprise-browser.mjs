@@ -87,17 +87,18 @@ try {
   const historyAdminPage=await (await browser.newContext({viewport:{width:390,height:844}})).newPage();diagnosticPages.push(historyAdminPage);
   await login(historyAdminPage,historyAdmin,'/admin/queue');
   // Exercise the actual mobile checkout and fulfillment routes against disposable stock.
+  const packingMember=await user('packing-member');
   const packingYear=Number(new Intl.DateTimeFormat('en',{timeZone:'Asia/Taipei',year:'numeric'}).format(new Date()));
   const packingItems=['A','B'].map(label=>({title:'Packing fixture '+label,batch:'PACK-'+label,
     enterprise:randomUUID(),plan:randomUUID(),receipt:randomUUID()}));
   sql(`insert into public.memberships(user_id,membership_type,status)
-      values('${historyMember.id}','annual','active');
+      values('${packingMember.id}','annual','active');
     insert into private.membership_register(user_id,membership_year,membership_type,full_name,member_since,confirmed_by)
-      values('${historyMember.id}',${packingYear},'annual','Packing member','${packingYear}-01-01','${historyAdmin.id}');
+      values('${packingMember.id}',${packingYear},'annual','Packing member','${packingYear}-01-01','${historyAdmin.id}');
     insert into public.point_transactions(user_id,tx_type,points,source_type)
-      values('${historyMember.id}','earn',300,'test');
+      values('${packingMember.id}','earn',300,'test');
     insert into private.enterprise_product_delivery_policy_v2(fee_ntd,checkout_preview_enabled) values(0,true);
-    insert into private.enterprise_product_checkout_preview_v2(user_id) values('${historyMember.id}');
+    insert into private.enterprise_product_checkout_preview_v2(user_id) values('${packingMember.id}');
     select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);`
     +packingItems.map((item,index)=>`
       insert into public.enterprises(id,tax_id,legal_name)
@@ -109,7 +110,7 @@ try {
       select public.admin_link_product_batch_v2('${item.receipt}');`).join('\n'));
   const packingPage=await browser.newPage({viewport:{width:390,height:844}});
   diagnosticPages.push(packingPage);
-  await login(packingPage,historyMember,'/shared-products');
+  await login(packingPage,packingMember,'/shared-products');
 
   async function submitPackingOrder() {
     await packingPage.getByLabel('Packing fixture A數量',{exact:true}).fill('2');
@@ -128,7 +129,7 @@ try {
   const packingDispatch=await submitPackingOrder();
   await packingPage.reload();
   const packingCancel=await submitPackingOrder();
-  const packingBalance=()=>JSON.parse(sql(`select private.member_points_wallet('${historyMember.id}')`)).balance;
+  const packingBalance=()=>JSON.parse(sql(`select private.member_points_wallet('${packingMember.id}')`)).balance;
   expect(packingBalance()).toBe(120);
   await historyAdminPage.goto('http://127.0.0.1:3301/admin/rewards');
   const packingQueue=historyAdminPage.getByRole('region',{name:'企業商品兌換',exact:true});
