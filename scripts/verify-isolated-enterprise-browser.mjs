@@ -163,6 +163,66 @@ try {
   await expect(packingHistory.getByRole('listitem').filter({hasText:packingDispatch})).toContainText('物流單號 00012345');
   await expect(packingHistory.getByRole('listitem').filter({hasText:packingCancel})).toContainText('已取消');
   await expect(packingHistory.getByText('台北市測試路 1 號',{exact:true})).toHaveCount(0);
+  // A separate staff account uses the real service receipt and member voucher pages.
+  const receiptStaff=await user('service-receipt-staff');
+  const serviceEnterprise=packingItems[0].enterprise;
+  const servicePlan=randomUUID(),serviceReceipt=randomUUID(),serviceReward=randomUUID(),serviceVoucher=randomUUID();
+  sql(`update public.enterprises set status='approved' where id='${serviceEnterprise}';
+    insert into public.enterprise_users(enterprise_id,user_id,role) values('${serviceEnterprise}','${receiptStaff.id}','editor');
+    insert into private.enterprise_service_redemption_preview_v2(enterprise_id) values('${serviceEnterprise}');
+    insert into public.enterprise_share_plans(id,enterprise_id,period_year,resource_type,title,approved_points,committed_quantity,status,valid_from,valid_until)
+      values('${servicePlan}','${serviceEnterprise}',${packingYear},'service','Browser service receipt fixture',50,1,'accepted',
+       (now() at time zone 'Asia/Taipei')::date-1,(now() at time zone 'Asia/Taipei')::date+2);
+    insert into public.enterprise_share_receipts(id,plan_id,quantity,kind,verified_at,verified_by)
+      values('${serviceReceipt}','${servicePlan}',1,'confirmed_service_capacity',now(),'${historyAdmin.id}');
+    insert into public.reward_catalog(id,enterprise_id,category,title,point_cost,fulfillment_type)
+      values('${serviceReward}','${serviceEnterprise}','daily','Browser service receipt fixture',50,'service');
+    select public.enterprise_confirmed_service_intake_v2('${serviceReceipt}','${serviceReward}',
+      '${serviceVoucher}','${historyAdmin.id}','appointment','Synthetic appointment rules','One test appointment');
+    select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
+    select public.admin_set_service_redemption_staff_v2('${serviceEnterprise}','${receiptStaff.id}',true);
+    select private.issue_enterprise_service_voucher_v2('${packingMember.id}','${randomUUID()}','${serviceReward}',50);`);
+
+  await packingPage.goto('http://127.0.0.1:3301/shared-services');
+  const voucherCard=packingPage.getByRole('listitem').filter({has:packingPage.getByRole('heading',{name:'Browser service receipt fixture',level:3,exact:true})});
+  await expect(voucherCard.locator('code')).toBeVisible({timeout:30000});
+  const serial=(await voucherCard.locator('code').innerText()).trim();
+  expect(serial).toMatch(/^[a-f0-9-]{36}$/);
+
+  const receiptPage=await browser.newPage({viewport:{width:390,height:844}});
+  diagnosticPages.push(receiptPage);
+  await login(receiptPage,receiptStaff,'/1percent-partner/offers');
+  const receiptPanel=receiptPage.locator('section').filter({has:receiptPage.getByRole('heading',{name:'服務券核銷驗收',exact:true})});
+  const receiptInput=receiptPanel.getByLabel('券號',{exact:true});
+  const redeemButton=receiptPanel.getByRole('button',{name:'確認核銷',exact:true});
+  await receiptInput.fill(randomUUID());
+  await redeemButton.click();
+  await expect(receiptPanel.getByRole('status')).toContainText('無法確認核銷');
+  await expect(receiptPanel.locator('time')).toHaveCount(0);
+
+  await receiptInput.fill(serial);
+  await redeemButton.click();
+  await expect(receiptPanel.getByRole('status')).toHaveText('核銷已確認。');
+  const redeemedTime=receiptPanel.locator('time');
+  await expect(redeemedTime).toBeVisible();
+  const firstTime=await redeemedTime.getAttribute('datetime');
+  const firstReceipt=await receiptPanel.locator('dl').innerText();
+  expect(firstTime).toBeTruthy();
+  expect(firstReceipt).not.toContain(serial);
+  expect(await receiptPanel.evaluate(section=>section.scrollWidth<=section.clientWidth+1)).toBe(true);
+  await expect(receiptInput).toHaveValue('');
+  await receiptInput.fill(serial);
+  await redeemButton.click();
+  await expect(redeemedTime).toHaveAttribute('datetime',firstTime);
+  await expect.poll(()=>receiptPanel.locator('dl').innerText()).toBe(firstReceipt);
+  expect(sql(`select count(*) from public.audit_logs l join public.enterprise_service_assignments_v2 a
+    on l.subject_id=a.id::text where a.voucher_id='${serviceVoucher}' and l.action='enterprise_service_redeemed_v2'`)).toBe('1');
+
+  await packingPage.getByRole('button',{name:'重新查詢',exact:true}).click();
+  await expect(voucherCard).toContainText('已核銷');
+  await expect(voucherCard.locator('code')).toHaveCount(0);
+  await receiptPage.close();
+  console.log('PASS: mobile service redemption rejects invalid serial, displays stable receipt, logs once and hides redeemed member code');
   await packingPage.close();
   console.log('PASS: mobile shared product checkout, packing, dispatch, cancellation, refund, stock restoration and member history');
 
