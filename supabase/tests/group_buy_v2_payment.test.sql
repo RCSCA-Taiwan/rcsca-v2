@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(62);
+select plan(76);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -153,5 +153,38 @@ select throws_ok($q$select private.group_buy_open_formal_dispute_v2('f5100000-00
 select ok(not has_function_privilege('authenticated','private.group_buy_open_formal_dispute_v2(uuid,uuid,text)','EXECUTE')
  and not has_function_privilege('service_role','private.group_buy_review_formal_refund_v2(uuid,text,numeric,text,text)','EXECUTE'),
  'formal dispute and refund helpers remain internal');
+
+select throws_ok($q$select private.group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')$q$,'P0001','group_buy_settlement_staff_required','buyer cannot access formal settlement data');
+select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
+insert into public.group_buy_proposals_v2(id,proposer_user_id,enterprise_id,proposer_category,required_reward_item_quantity,
+ title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status,fee_base_snapshot,fee_per_order_snapshot)
+select 'f2000000-0000-4000-8000-000000000042',proposer_user_id,enterprise_id,proposer_category,required_reward_item_quantity,
+ 'Settlement review fixture',retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,2,'open',2000,20
+from public.group_buy_proposals_v2 where id='f2000000-0000-4000-8000-000000000002';
+update public.group_buy_v2_orders set proposal_id='f2000000-0000-4000-8000-000000000042' where id in ('f5100000-0000-4000-8000-000000000001','f5100000-0000-4000-8000-000000000003');
+update public.group_buy_v2_orders set status='paid',paid_at=now(),verified_by='f1000000-0000-4000-8000-000000000003',payment_reference='fixture-preview-exclusion'
+where id='f5100000-0000-4000-8000-000000000003';
+select is((private.group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')->>'status'),'campaign_open','open campaign cannot produce a product payout estimate');
+select ok((private.group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')->>'estimated_product_net') is null,'open campaign suppresses payout estimate');
+update public.group_buy_proposals_v2 set status='closed' where id='f2000000-0000-4000-8000-000000000042';
+select is((private.group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')->>'status'),'negative','fees exceeding product proceeds require review');
+select is(((private.group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')->>'estimated_product_net'))::numeric,-2000::numeric,'negative product balance is shown without changing the ledger');
+select is(((private.group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')->>'shipping_balance'))::numeric,10::numeric,'shipping receipts and refunds remain separate');
+select is((private.group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')->>'verified_order_count'),'1','paid preview orders are excluded');
+select is((private.group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')->>'eligible_order_count'),'1','partially refunded and cleared order counts once');
+insert into public.group_buy_v2_orders(id,proposal_id,buyer_id,request_id,quantity,unit_price,shipping_fee,
+ expires_at,status,paid_at,verified_by,payment_reference,shipped_at,delivered_at,dispute_window_closed_at)
+values ('f5100000-0000-4000-8000-000000000040','f2000000-0000-4000-8000-000000000042','f1000000-0000-4000-8000-000000000002','f4400000-0000-4000-8000-000000000020',
+ 30,80,100,now()+interval '1 hour','delivered',now()-interval '4 days','f1000000-0000-4000-8000-000000000003',
+ 'fixture-settlement-bank-2',now()-interval '3 days',now()-interval '1 day',now());
+select is((private.group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')->>'status'),'held','a legacy timestamp without clearance evidence blocks settlement');
+select is(private.group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')->'held_orders'->0->>'reason','delivery_clearance_missing','staff can identify the blocking order condition');
+update public.group_buy_v2_orders set dispute_window_closed_at=null where id='f5100000-0000-4000-8000-000000000040';
+select private.group_buy_record_delivery_clearance_v2('f5100000-0000-4000-8000-000000000040','f4400000-0000-4000-8000-000000000021','Fixture evidence and dispute window verified');
+select is((private.group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')->>'status'),'estimated','closed campaign with cleared formal orders has a product estimate');
+select is(((private.group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')->>'estimated_product_net'))::numeric,380::numeric,'fees count orders and shipping never enters product proceeds');
+select is((select count(*) from public.group_buy_v2_settlements where proposal_id='f2000000-0000-4000-8000-000000000042'),0::bigint,'read-only review creates no settlement');
+select ok(not has_function_privilege('authenticated','private.group_buy_formal_settlement_review_v2(uuid)','EXECUTE'),
+ 'formal settlement review is unavailable to clients');
 select * from finish();
 rollback;
