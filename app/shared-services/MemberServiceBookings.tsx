@@ -6,7 +6,7 @@ import {getFulfillmentClient} from '../../lib/reward-fulfillment-api';
 
 type Booking = {issuance_id: string; request_id: string; requested_at: string; status: string; is_current: boolean; slot_id: string | null};
 type Stay = {issuance_id: string; request_id: string | null; checkout_on: string | null};
-type Voucher = {issuance_id: string; title: string; serial_number: string | null; status: string};
+type Voucher = {issuance_id: string; title: string; booking_enabled: boolean; status: string};
 const labels: Record<string, string> = {pending: '待企業回覆', confirmed: '已確認', declined: '已婉拒', withdrawn: '已撤回', rescheduled: '已改期'};
 const time = new Intl.DateTimeFormat('zh-TW', {dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Taipei'});
 
@@ -30,6 +30,8 @@ export default function MemberServiceBookings({vouchers}: {vouchers: Voucher[]})
       setBookings(schedule.data ?? []);
       setStays(lodging.data ?? []);
     } catch {
+      setBookings(null);
+      setStays([]);
       setMessage('無法讀取預約紀錄，請重新查詢。');
     }
   }
@@ -107,7 +109,7 @@ export default function MemberServiceBookings({vouchers}: {vouchers: Voucher[]})
           const checkout = lodging.find(stay => stay.request_id === item.request_id)?.checkout_on;
           return checkout ? `入住 ${day.format(new Date(item.requested_at))} · 退房 ${checkout}` : time.format(new Date(item.requested_at));
         };
-        const available = Boolean(voucher.serial_number);
+        const available = voucher.booking_enabled;
         if (!booking && !available) return null;
         return (
           <article key={voucher.issuance_id}>

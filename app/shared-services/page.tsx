@@ -8,7 +8,7 @@ import {getFulfillmentClient} from '../../lib/reward-fulfillment-api';
 type Service = {reward_id: string; title: string; points: number; available_quantity: number; checkout_enabled: boolean; booking_conditions: string | null;
   included_services: string | null; valid_from: string | null; valid_until: string | null; terms_version: string};
 type Voucher = {issuance_id: string; title: string; points: number; status: string; valid_until: string | null;
-  serial_number: string | null; booking_conditions: string | null; included_services: string | null};
+  valid_from: string | null; booking_enabled: boolean; serial_number: string | null; booking_conditions: string | null; included_services: string | null};
 type Request = {p_request: string; p_reward: string; p_points: number; p_terms_version: string};
 
 const labels: Record<string, string> = {issued: '可使用', redeemed: '已核銷', cancelled: '已取消', expired: '已到期'};
@@ -43,7 +43,7 @@ export default function SharedServicesPage() {
 
   async function loadVouchers() {
     try {
-      const {data, error} = await getFulfillmentClient().rpc('member_enterprise_service_vouchers_v2');
+      const {data, error} = await getFulfillmentClient().rpc('member_enterprise_service_voucher_details_v2');
       setVouchers(error ? null : data ?? []);
       setVoucherMessage(error ? '請登入查詢服務券，或稍後重試。' : '');
     } catch {
@@ -121,6 +121,7 @@ export default function SharedServicesPage() {
                 <p>{labels[voucher.status] ?? voucher.status} · {voucher.points} 點{voucher.valid_until && ` · 有效至 ${voucher.valid_until}`}</p>
                 {voucher.included_services && <p>包含項目：{voucher.included_services}</p>}
                 {voucher.booking_conditions && <p>預約條件：{voucher.booking_conditions}</p>}
+                {voucher.valid_from && <p>可使用起日 {voucher.valid_from}</p>}
                 {voucher.serial_number && <p>核銷券號 <code>{voucher.serial_number}</code></p>}
               </li>
             ))}

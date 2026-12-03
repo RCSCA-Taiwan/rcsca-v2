@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(62);
+select plan(66);
 
 insert into auth.users(id) values ('aa100000-0000-4000-8000-000000000001');
 insert into public.enterprises(id,tax_id,legal_name)
@@ -211,6 +211,16 @@ set local role authenticated;
 select throws_ok($q$select public.member_issue_enterprise_service_offer_v2(
  'aa700000-0000-4000-8000-000000000001','aa500000-0000-4000-8000-000000000001',50,null)$q$,
  'P0001','service_terms_required','a terms version is required');
+reset role;
+select ok(not has_function_privilege('anon','public.member_enterprise_service_voucher_details_v2()','EXECUTE'),
+ 'anonymous callers cannot read voucher dates');
+set local role authenticated;
+select is((select booking_enabled from public.member_enterprise_service_voucher_details_v2()
+ where issuance_id=current_setting('test.service_issuance')::uuid),false,'cancelled voucher cannot make bookings');
+select is((select serial_number from public.member_enterprise_service_voucher_details_v2()
+ where issuance_id=current_setting('test.service_issuance')::uuid),null::text,'details preserve serial masking');
+select set_config('request.jwt.claims','{"sub":"aa100000-0000-4000-8000-000000000099","role":"authenticated"}',true);
+select is((select count(*) from public.member_enterprise_service_voucher_details_v2()),0::bigint,'other account cannot see voucher details');
 reset role;
 select * from finish();
 rollback;
