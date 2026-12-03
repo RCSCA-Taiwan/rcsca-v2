@@ -271,6 +271,12 @@ try {
   await expect(voidMemberCard).toContainText('已取消');
   await expect(voidMemberCard.locator('code')).toHaveCount(0);
   await expect(voidMemberCard.getByRole('button',{name:'複製券號',exact:true})).toHaveCount(0);
+  await historyAdminPage.reload();
+  await issuancePanel.getByRole('button',{name:'查詢發券紀錄',exact:true}).click();
+  await expect(voidAdminCard.locator('dl')).toContainText('50 點');
+  await expect(voidAdminCard.locator('dl')).toContainText('共享點原效期');
+  await expect(voidAdminCard.locator('dl')).toContainText('作廢時間');
+  expect(packingBalance()).toBe(balanceBeforeVoid);
   console.log('PASS: mobile admin voucher cancellation restores original-expiry points and updates the member voucher');
   await packingPage.close();
   console.log('PASS: mobile shared product checkout, packing, dispatch, cancellation, refund, stock restoration and member history');

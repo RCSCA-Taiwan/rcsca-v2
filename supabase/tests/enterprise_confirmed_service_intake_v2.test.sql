@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(88);
+select plan(92);
 
 insert into auth.users(id) values ('aa100000-0000-4000-8000-000000000001');
 insert into public.enterprises(id,tax_id,legal_name)
@@ -325,6 +325,21 @@ select set_config('request.jwt.claims','{"sub":"aa100000-0000-4000-8000-00000000
 set local role authenticated;
 select throws_ok($q$select public.admin_cancel_service_issuance_receipt_v2(current_setting('test.service_issuance')::uuid)$q$,
  'P0001','admin_required','non-admin cannot read an existing cancellation receipt');
+reset role;
+select ok(not has_function_privilege('anon','public.admin_enterprise_service_issuance_details_v2()','EXECUTE'),
+ 'anonymous users cannot read persisted refund details');
+set local role authenticated;
+select throws_ok('select public.admin_enterprise_service_issuance_details_v2()','P0001','admin_required','non-admin cannot list refund details');
+reset role;
+select set_config('request.jwt.claims','{"sub":"aa100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+set local role authenticated;
+select results_eq(
+ $q$select refunded_points,points_expires_at,cancelled_at from public.admin_enterprise_service_issuance_details_v2()
+    where issuance_id=current_setting('test.service_issuance')::uuid$q$,
+ $q$values (50,current_setting('test.original_refund_expiry')::timestamptz,
+     current_setting('test.original_cancel_time')::timestamptz)$q$,'admin readback preserves the original refund receipt');
+select is((select refunded_points from public.admin_enterprise_service_issuance_details_v2()
+ where issuance_id=current_setting('test.receipt_issuance')::uuid),null::integer,'redeemed voucher has no refund amount');
 reset role;
 select * from finish();
 rollback;
