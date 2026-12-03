@@ -59,6 +59,7 @@ type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Fun
  admin_reward_fulfillment_catalog:{Args:Record<PropertyKey,never>;Returns:Json};
  admin_upsert_reward_with_fulfillment:{Args:{p_catalog:Json;p_settings:Json};Returns:string};
  partner_service_redemption_preview_v2:{Args:Record<PropertyKey,never>;Returns:boolean};
+ partner_redeem_service_receipt_v2:{Args:{p_serial:string};Returns:{assignment_id:string;redeemed_at:string}[]};
  partner_redeem_service_preview_v2:{Args:{p_serial:string};Returns:string};
  partner_service_share_workspace_v2:{Args:Record<PropertyKey,never>;Returns:Json};
  service_share_photo_paths_v2:{Args:{p_plan:string};Returns:string[]};

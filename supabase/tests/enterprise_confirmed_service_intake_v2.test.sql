@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(74);
+select plan(76);
 
 insert into auth.users(id) values ('aa100000-0000-4000-8000-000000000001');
 insert into public.enterprises(id,tax_id,legal_name)
@@ -253,6 +253,12 @@ select is((select serial_number from public.member_enterprise_service_voucher_de
  where issuance_id=current_setting('test.service_issuance')::uuid),null::text,'details preserve serial masking');
 select set_config('request.jwt.claims','{"sub":"aa100000-0000-4000-8000-000000000099","role":"authenticated"}',true);
 select is((select count(*) from public.member_enterprise_service_voucher_details_v2()),0::bigint,'other account cannot see voucher details');
+reset role;
+select ok(not has_function_privilege('anon','public.partner_redeem_service_receipt_v2(text)','EXECUTE'),
+ 'anonymous users cannot obtain redemption receipts');
+set local role authenticated;
+select throws_ok($q$select public.partner_redeem_service_receipt_v2('aa600000-0000-4000-8000-000000000001')$q$,
+ 'P0001','service_voucher_unavailable','unassigned staff cannot obtain a receipt');
 reset role;
 select * from finish();
 rollback;
