@@ -229,6 +229,49 @@ try {
   await expect(copyVoucher()).toHaveCount(0);
   await receiptPage.close();
   console.log('PASS: mobile service redemption rejects invalid serial, displays stable receipt, logs once and hides redeemed member code');
+  const voidPlan=randomUUID(),voidReceipt=randomUUID(),voidReward=randomUUID(),voidVoucher=randomUUID();
+  const voidTitle='Browser service cancellation fixture';
+  const balanceBeforeVoid=packingBalance();
+  const voidIssuance=sql(`insert into public.enterprise_share_plans(id,enterprise_id,period_year,resource_type,title,approved_points,committed_quantity,status,valid_from,valid_until)
+    values('${voidPlan}','${serviceEnterprise}',${packingYear},'service','${voidTitle}',50,1,'accepted',
+      (now() at time zone 'Asia/Taipei')::date-1,(now() at time zone 'Asia/Taipei')::date+2);
+    insert into public.enterprise_share_receipts(id,plan_id,quantity,kind,verified_at,verified_by)
+      values('${voidReceipt}','${voidPlan}',1,'confirmed_service_capacity',now(),'${historyAdmin.id}');
+    insert into public.reward_catalog(id,enterprise_id,category,title,point_cost,fulfillment_type)
+      values('${voidReward}','${serviceEnterprise}','daily','${voidTitle}',50,'service');
+    select public.enterprise_confirmed_service_intake_v2('${voidReceipt}','${voidReward}',
+      '${voidVoucher}','${historyAdmin.id}','appointment','Synthetic appointment rules','One test appointment');
+    select private.issue_enterprise_service_voucher_v2('${packingMember.id}','${randomUUID()}','${voidReward}',50);`).split('\n').at(-1);
+  expect(voidIssuance).toMatch(/^[a-f0-9-]{36}$/);
+  expect(packingBalance()).toBe(balanceBeforeVoid-50);
+  await packingPage.getByRole('button',{name:'重新查詢',exact:true}).click();
+  const voidMemberCard=packingPage.getByRole('listitem').filter({has:packingPage.getByRole('heading',{name:voidTitle,level:3,exact:true})});
+  await expect(voidMemberCard.locator('code')).toBeVisible();
+
+  await historyAdminPage.goto('http://127.0.0.1:3301/admin/rewards');
+  const issuancePanel=historyAdminPage.getByRole('region',{name:'服務券發券紀錄',exact:true});
+  await issuancePanel.getByRole('button',{name:'查詢發券紀錄',exact:true}).click();
+  const voidAdminCard=issuancePanel.locator('article').filter({hasText:voidIssuance});
+  const redeemedAdminCard=issuancePanel.locator('article').filter({has:historyAdminPage.getByRole('heading',{name:'Browser service receipt fixture',exact:true})});
+  await expect(redeemedAdminCard).toContainText('已核銷');
+  await expect(redeemedAdminCard.getByRole('button',{name:'取消服務券',exact:true})).toHaveCount(0);
+  historyAdminPage.once('dialog',dialog=>dialog.accept());
+  await voidAdminCard.getByRole('button',{name:'取消服務券',exact:true}).click();
+  await expect(voidAdminCard).toContainText('已取消');
+  await expect(voidAdminCard.locator('dl')).toContainText('50 點');
+  await expect(voidAdminCard.locator('dl')).toContainText('共享點原效期');
+  await expect(voidAdminCard.locator('dl')).toContainText('作廢時間');
+  expect(await issuancePanel.evaluate(section=>section.scrollWidth<=section.clientWidth+1)).toBe(true);
+  expect(packingBalance()).toBe(balanceBeforeVoid);
+  expect(sql(`select count(*) from public.point_transactions t join private.enterprise_service_issuances_v2 i
+    on i.id=t.source_id where i.id='${voidIssuance}' and t.source_type='enterprise_service_refund_v2'
+    and t.points=50 and t.expires_at=i.points_expires_at`)).toBe('1');
+
+  await packingPage.getByRole('button',{name:'重新查詢',exact:true}).click();
+  await expect(voidMemberCard).toContainText('已取消');
+  await expect(voidMemberCard.locator('code')).toHaveCount(0);
+  await expect(voidMemberCard.getByRole('button',{name:'複製券號',exact:true})).toHaveCount(0);
+  console.log('PASS: mobile admin voucher cancellation restores original-expiry points and updates the member voucher');
   await packingPage.close();
   console.log('PASS: mobile shared product checkout, packing, dispatch, cancellation, refund, stock restoration and member history');
 

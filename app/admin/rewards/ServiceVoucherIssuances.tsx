@@ -1,6 +1,6 @@
 'use client';
 
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {getFulfillmentClient} from '../../../lib/reward-fulfillment-api';
 
 type Issuance = {issuance_id: string; title: string; points: number; status: string; valid_until: string | null};
@@ -14,6 +14,8 @@ const taipeiTime = new Intl.DateTimeFormat('zh-TW', {
 const labels: Record<string, string> = {issued: '已發券', redeemed: '已核銷', cancelled: '已取消', expired: '已到期'};
 
 export default function ServiceVoucherIssuances() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => { setReady(true); }, []);
   const [rows, setRows] = useState<Issuance[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [receipt, setReceipt] = useState<CancellationReceipt | null>(null);
@@ -58,9 +60,9 @@ export default function ServiceVoucherIssuances() {
   }
 
   return (
-    <section className="portalCard">
-      <h2>服務券發券紀錄</h2>
-      <button type="button" disabled={busy} onClick={() => void refresh()}>查詢發券紀錄</button>
+    <section className="portalCard" aria-labelledby="service-voucher-issuances" style={{overflowWrap: 'anywhere'}}>
+      <h2 id="service-voucher-issuances">服務券發券紀錄</h2>
+      <button type="button" disabled={!ready || busy} onClick={() => void refresh()}>查詢發券紀錄</button>
       {message && <p role="status">{message}</p>}
       {rows?.length === 0 && <p>目前沒有發券紀錄。</p>}
       {rows?.map(row => (
