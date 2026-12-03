@@ -86,6 +86,55 @@ try {
   const historyName=`Synthetic history ${randomUUID()}`;
   const historyAdminPage=await (await browser.newContext({viewport:{width:390,height:844}})).newPage();diagnosticPages.push(historyAdminPage);
   await login(historyAdminPage,historyAdmin,'/admin/queue');
+  // Verify the formal settlement read-only flow via the real browser and local API.
+  const settlementCampaign=randomUUID(),settlementOrder=randomUUID(),clearanceRequest=randomUUID();
+  const settlementTitle=`Browser settlement ${settlementCampaign}`;
+  sql(`insert into public.group_buy_proposals_v2(
+    id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,
+    scheduled_week,weekly_slot,status,proposer_category,required_reward_item_quantity,fee_base_snapshot,fee_per_order_snapshot
+  ) values ('${settlementCampaign}','${historyMember.id}','${settlementTitle}',100,80,50,'Fixture delivery','Fixture return',
+    '2099-03-02',1,'closed','individual_member',2,1000,0);
+  insert into public.group_buy_v2_orders(
+    id,proposal_id,buyer_id,request_id,quantity,unit_price,shipping_fee,expires_at,status,
+    paid_at,verified_by,payment_reference,shipped_at,delivered_at
+  ) values ('${settlementOrder}','${settlementCampaign}','${historyMember.id}','${randomUUID()}',20,80,120,
+    now()+interval '1 hour','delivered',now()-interval '4 days','${historyAdmin.id}',
+    'fixture-bank-${settlementOrder}',now()-interval '3 days',now()-interval '1 day');`);
+  await historyAdminPage.goto('http://127.0.0.1:3301/admin/group-buy/review-v2');
+  await historyAdminPage.getByRole('link',{name:/正式團購結算查核/}).click();
+  const loadSettlementCampaigns=historyAdminPage.getByRole('button',{name:'查詢檔次',exact:true});
+  const settlementCampaignButton=historyAdminPage.getByRole('button',{name:settlementTitle,exact:true});
+  const settlementDetails=historyAdminPage.getByRole('region',{name:'結算明細',exact:true});
+  await loadSettlementCampaigns.click();
+  await expect(historyAdminPage.getByText('無法讀取檔次，請確認管理員帳號具有團購結算權限後重試。',{exact:true})).toBeVisible();
+  await expect(settlementCampaignButton).toHaveCount(0);
+
+  sql(`insert into public.group_buy_v2_staff_permissions(user_id,permission) values ('${historyAdmin.id}','approve_settlement');`);
+  await loadSettlementCampaigns.click();
+  await settlementCampaignButton.click();
+  await expect(settlementDetails.getByRole('status')).toHaveText('有訂單待處理');
+  await expect(settlementDetails.getByText('未產生',{exact:true})).toBeVisible();
+  await expect(settlementDetails.getByRole('listitem')).toContainText('尚未完成交付或爭議期查證');
+  await expect(settlementDetails.getByRole('listitem')).toContainText(settlementOrder);
+
+  sql(`select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
+    select private.group_buy_record_delivery_clearance_v2('${settlementOrder}','${clearanceRequest}','Fixture evidence and applicable window confirmed');`);
+  await settlementCampaignButton.click();
+  await expect(settlementDetails.getByRole('status')).toHaveText('已完成試算');
+  await expect.poll(()=>settlementDetails.getByText('商品淨額試算',{exact:true}).evaluate(label=>label.nextElementSibling?.textContent)).toMatch(/600/);
+  await expect.poll(()=>settlementDetails.getByText('運費餘額',{exact:true}).evaluate(label=>label.nextElementSibling?.textContent)).toMatch(/120/);
+  await expect(settlementDetails.getByText(/fixture-bank-/)).toHaveCount(0);
+  if(await historyAdminPage.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw new Error('Settlement review overflows mobile');
+  if(sql(`select count(*) from public.group_buy_v2_settlements where proposal_id='${settlementCampaign}';`)!=='0')
+    throw new Error('Read-only browser review unexpectedly created a settlement');
+
+  sql(`delete from public.group_buy_v2_staff_permissions where user_id='${historyAdmin.id}' and permission='approve_settlement';`);
+  await loadSettlementCampaigns.click();
+  await expect(historyAdminPage.getByText('無法讀取檔次，請確認管理員帳號具有團購結算權限後重試。',{exact:true})).toBeVisible();
+  await expect(settlementDetails).toHaveCount(0);
+  console.log('PASS: mobile formal settlement review denies missing roles, shows delivery holds and separate shipping after clearance, and clears the view on access revocation');
+
+  await historyAdminPage.goto('http://127.0.0.1:3301/admin/queue');
   await expect(historyAdminPage.locator('#mail-routing')).toContainText('管理通知尚未設定獨立寄信憑證。');
   await expect(historyAdminPage.getByRole('button',{name:'檢查寄信連線（不寄信）',exact:true})).toBeDisabled();
   await expect(historyAdminPage.locator('.liveAccountLoading')).toHaveCount(0);
