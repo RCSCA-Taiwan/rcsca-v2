@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(84);
+select plan(88);
 
 insert into auth.users(id) values ('aa100000-0000-4000-8000-000000000001');
 insert into public.enterprises(id,tax_id,legal_name)
@@ -144,8 +144,8 @@ delete from private.enterprise_service_redemption_preview_v2 where enterprise_id
 select throws_ok($q$select private.cancel_enterprise_service_issuance_v2(current_setting('test.service_issuance')::uuid)$q$,
  'P0001','admin_required','non-admin cannot cancel service');
 insert into public.admin_roles(user_id,role_key) values ('aa100000-0000-4000-8000-000000000001','admin');
-select lives_ok($q$select private.cancel_enterprise_service_issuance_v2(current_setting('test.service_issuance')::uuid)$q$,
- 'admin can cancel unused service voucher');
+select is((select refunded_points from public.admin_cancel_service_issuance_receipt_v2(
+ current_setting('test.service_issuance')::uuid)),50,'admin cancellation returns the credited points');
 select lives_ok($q$select private.cancel_enterprise_service_issuance_v2(current_setting('test.service_issuance')::uuid)$q$,
  'cancellation can be retried');
 select is((select count(*) from public.point_transactions
@@ -304,6 +304,27 @@ select is((select status from public.member_enterprise_service_voucher_details_v
  where issuance_id=current_setting('test.receipt_issuance')::uuid),'redeemed','member sees redeemed status');
 select is((select serial_number from public.member_enterprise_service_voucher_details_v2()
  where issuance_id=current_setting('test.receipt_issuance')::uuid),null::text,'used serial is hidden from member view');
+reset role;
+select set_config('test.original_refund_expiry',points_expires_at::text,true),
+ set_config('test.original_cancel_time',cancelled_at::text,true)
+from private.enterprise_service_issuances_v2 where id=current_setting('test.service_issuance')::uuid;
+select ok(not has_function_privilege('anon','public.admin_cancel_service_issuance_receipt_v2(uuid)','EXECUTE'),
+ 'anonymous callers cannot obtain cancellation receipts');
+set local role authenticated;
+select results_eq(
+ $q$select issuance_id,refunded_points,points_expires_at,cancelled_at
+     from public.admin_cancel_service_issuance_receipt_v2(current_setting('test.service_issuance')::uuid)$q$,
+ $q$values (current_setting('test.service_issuance')::uuid,50,
+    current_setting('test.original_refund_expiry')::timestamptz,
+    current_setting('test.original_cancel_time')::timestamptz)$q$,
+ 'retry returns the same original-expiry refund and cancellation timestamp');
+select throws_ok($q$select public.admin_cancel_service_issuance_receipt_v2(current_setting('test.receipt_issuance')::uuid)$q$,
+ 'P0001','service_voucher_not_cancellable','redeemed vouchers cannot generate cancellation receipts');
+reset role;
+select set_config('request.jwt.claims','{"sub":"aa100000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+set local role authenticated;
+select throws_ok($q$select public.admin_cancel_service_issuance_receipt_v2(current_setting('test.service_issuance')::uuid)$q$,
+ 'P0001','admin_required','non-admin cannot read an existing cancellation receipt');
 reset role;
 select * from finish();
 rollback;

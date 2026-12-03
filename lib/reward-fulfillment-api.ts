@@ -98,6 +98,7 @@ type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Fun
  admin_service_redemption_staff_v2:{Args:{p_tax_id:string};Returns:{enterprise_id:string;enterprise_name:string;user_id:string|null;member_name:string|null;role:string|null;eligible:boolean;authorized:boolean}[]};
  admin_set_service_redemption_staff_v2:{Args:{p_enterprise:string;p_user:string;p_authorized:boolean};Returns:undefined};
  admin_enterprise_service_issuances_v2:{Args:Record<PropertyKey,never>;Returns:{issuance_id:string;title:string;points:number;status:string;valid_until:string|null}[]};
+ admin_cancel_service_issuance_receipt_v2:{Args:{p_issuance:string};Returns:{issuance_id:string;refunded_points:number;points_expires_at:string;cancelled_at:string}[]};
  admin_cancel_enterprise_service_issuance_v2:{Args:{p_issuance:string};Returns:undefined};
  admin_enterprise_product_orders_v2:{Args:Record<PropertyKey,never>;Returns:{reservation_id:string;title:string;quantity:number;points:number;status:string;tracking_reference:string|null}[]};
  admin_update_enterprise_product_order_v2:{Args:{p_order:string;p_action:string;p_tracking:string|null};Returns:undefined};
