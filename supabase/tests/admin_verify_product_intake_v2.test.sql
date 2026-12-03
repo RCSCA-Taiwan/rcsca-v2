@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(91);
+select plan(97);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('af100000-0000-4000-8000-000000000001','stock-admin@example.invalid','{}'),
@@ -311,6 +311,19 @@ reset role;
 select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000002","role":"authenticated"}',true);
 set local role authenticated;
 select throws_ok('select public.admin_product_intake_workspace_v2()','P0001','admin_required','member cannot read inspection note');
+reset role;
+select ok(not has_function_privilege('anon','public.admin_product_intake_receipt_page_v2(uuid,integer)','EXECUTE'),'anon cannot query receipt history');
+set local role authenticated;
+select throws_ok('select public.admin_product_intake_receipt_page_v2(null,0)','P0001','admin_required','member cannot query paged history');
+reset role;
+select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+set local role authenticated;
+select is(jsonb_array_length(public.admin_product_intake_receipt_page_v2('af300000-0000-4000-8000-000000000002',0)->'receipts'),
+ 0,'other plan does not return receipts from the fixture plan');
+select ok(jsonb_array_length(public.admin_product_intake_receipt_page_v2('af300000-0000-4000-8000-000000000001',0)->'receipts')>0,
+ 'selected plan returns its receipts');
+select is(jsonb_array_length(public.admin_product_intake_receipt_page_v2(null,1000)->'receipts'),0,'offset after final page returns an empty result');
+select throws_ok('select public.admin_product_intake_receipt_page_v2(null,-1)','P0001','invalid_product_intake_page','negative offset rejected');
 reset role;
 select * from finish();
 rollback;
