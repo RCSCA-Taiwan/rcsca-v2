@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(89);
+select plan(91);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('af100000-0000-4000-8000-000000000001','stock-admin@example.invalid','{}'),
@@ -296,6 +296,21 @@ select is((select count(*) from public.admin_enterprise_product_packing_list_v2(
 select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000002","role":"authenticated"}',true);
 select throws_ok($q$select public.admin_enterprise_product_packing_list_v2(current_setting('test.preview_order')::uuid)$q$,
  'P0001','admin_required','order owner cannot read internal packing details');
+reset role;
+select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select set_config('test.intake_expected',jsonb_build_array(e.legal_name,r.reference_note,s.available_quantity)::text,true)
+from public.enterprise_share_receipts r join public.enterprise_share_plans p on p.id=r.plan_id
+join public.enterprises e on e.id=p.enterprise_id join public.enterprise_reward_stock_v2 s on s.receipt_id=r.id
+where r.id='af400000-0000-4000-8000-000000000001';
+set local role authenticated;
+select is((select jsonb_build_array(item->>'enterprise_name',item->>'reference_note',(item->>'available_quantity')::integer)
+ from jsonb_array_elements(public.admin_product_intake_workspace_v2()->'receipts') item
+ where item->>'id'='af400000-0000-4000-8000-000000000001'),
+ current_setting('test.intake_expected')::jsonb,'workspace shows enterprise, original inspection note and unallocated units');
+reset role;
+select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+set local role authenticated;
+select throws_ok('select public.admin_product_intake_workspace_v2()','P0001','admin_required','member cannot read inspection note');
 reset role;
 select * from finish();
 rollback;

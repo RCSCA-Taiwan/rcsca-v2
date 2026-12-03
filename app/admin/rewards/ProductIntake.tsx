@@ -6,7 +6,7 @@ import { getFulfillmentClient } from '../../../lib/reward-fulfillment-api';
 type Workspace = {
   plans: { id: string; title: string; enterprise_name: string; committed_quantity: number;
     approved_points: number; received_quantity: number }[];
-  receipts: { id: string; title: string; quantity: number; physical_batch_label: string | null;
+  receipts: { id: string; title: string; enterprise_name: string; quantity: number; available_quantity: number; reference_note: string | null; physical_batch_label: string | null;
     physical_expires_on: string | null; verified_at: string; catalog_draft_id: string | null; expired: boolean }[];
 };
 
@@ -120,10 +120,14 @@ export default function ProductIntake() {
     {!!workspace?.receipts.length && <>
       <h3>最近驗收批次</h3>
       <ul>{workspace.receipts.map(receipt => <li key={receipt.id}>
-        {receipt.title}｜{receipt.physical_batch_label ?? '批次未標記'}｜{receipt.quantity} 份
+        {receipt.enterprise_name}｜{receipt.title}｜{receipt.physical_batch_label ?? '批次未標記'}｜驗收 {receipt.quantity} 份｜未分配 {receipt.available_quantity} 份
         {receipt.physical_expires_on && `｜效期 ${receipt.physical_expires_on}`}
         {'｜'}{new Date(receipt.verified_at).toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei' })}
         {receipt.expired && <span>｜已過期</span>}
+        {receipt.reference_note && <details>
+          <summary>查看驗收紀錄</summary>
+          <p style={{whiteSpace: 'pre-wrap', overflowWrap: 'anywhere'}}>{receipt.reference_note}</p>
+        </details>}
         {receipt.catalog_draft_id ? <span>｜已連結目錄草稿</span> : !receipt.expired &&
           <button type="button" disabled={busy} onClick={() => linkBatch(receipt.id)}>連結至目錄草稿</button>}
 
