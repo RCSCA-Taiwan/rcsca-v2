@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(84);
+select plan(94);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -206,5 +206,22 @@ select is(((public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-40
 select ok(not ((public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')) ?| array['shipping_address','recipient_phone','payment_reference']),
  'review exposes no address, phone or bank reference');
 reset role;
+
+select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+select throws_ok($q$select private.group_buy_record_shipping_reconciliation_v2('f2000000-0000-4000-8000-000000000042','f4700000-0000-4000-8000-000000000001',120,10,'Fixture bank ledger checked')$q$,'P0001','group_buy_settlement_staff_required','ordinary admin cannot record shipping evidence');
+select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
+select throws_ok($q$select private.group_buy_record_shipping_reconciliation_v2('f2000000-0000-4000-8000-000000000002','f4700000-0000-4000-8000-000000000001',120,10,'Fixture bank ledger checked')$q$,'P0001','group_buy_shipping_reconciliation_held','open campaign cannot record shipping reconciliation');
+select throws_ok($q$select private.group_buy_record_shipping_reconciliation_v2('f2000000-0000-4000-8000-000000000042','f4700000-0000-4000-8000-000000000001',120,9,'Fixture bank ledger checked')$q$,'P0001','group_buy_shipping_reconciliation_amount_mismatch','shipping refund must match verified ledger');
+select throws_ok($q$select private.group_buy_record_shipping_reconciliation_v2('f2000000-0000-4000-8000-000000000042','f4700000-0000-4000-8000-000000000001',121,10,'Fixture bank ledger checked')$q$,'P0001','group_buy_shipping_reconciliation_amount_mismatch','shipping receipts must match verified ledger');
+select throws_ok($q$select private.group_buy_record_shipping_reconciliation_v2('f2000000-0000-4000-8000-000000000042','f4700000-0000-4000-8000-000000000001',120.001,10,'Fixture bank ledger checked')$q$,'P0001','group_buy_shipping_evidence_required','precision is limited to cents');
+select set_config('test.shipping_reconciliation',private.group_buy_record_shipping_reconciliation_v2('f2000000-0000-4000-8000-000000000042','f4700000-0000-4000-8000-000000000001',120,10,'Fixture bank ledger checked')::text,true);
+select is(private.group_buy_record_shipping_reconciliation_v2('f2000000-0000-4000-8000-000000000042','f4700000-0000-4000-8000-000000000001',120,10,'Fixture bank ledger checked'),current_setting('test.shipping_reconciliation')::uuid,'matching request safely reuses record');
+select throws_ok($q$select private.group_buy_record_shipping_reconciliation_v2('f2000000-0000-4000-8000-000000000042','f4700000-0000-4000-8000-000000000001',120,10,'Changed accounting note')$q$,'P0001','group_buy_shipping_reconciliation_request_mismatch','replay cannot alter accounting evidence');
+select is((select gross_shipping_amount-refunded_shipping_amount from private.group_buy_v2_shipping_reconciliations
+ where id=current_setting('test.shipping_reconciliation')::uuid),110::numeric,'shipping reconciliation records independent balance');
+select is((select count(*) from public.group_buy_v2_settlements where proposal_id='f2000000-0000-4000-8000-000000000042'),0::bigint,
+ 'shipping reconciliation creates no payout or settlement');
+select ok(not has_function_privilege('authenticated','private.group_buy_record_shipping_reconciliation_v2(uuid,uuid,numeric,numeric,text)','EXECUTE'),
+ 'shipping reconciliation remains internal');
 select * from finish();
 rollback;
