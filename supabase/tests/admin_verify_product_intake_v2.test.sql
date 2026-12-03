@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(84);
+select plan(89);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('af100000-0000-4000-8000-000000000001','stock-admin@example.invalid','{}'),
@@ -282,6 +282,20 @@ reset role;
 select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 set local role authenticated;
 select is((select count(*) from public.member_enterprise_product_orders_v2()),0::bigint,'other account cannot read member orders');
+reset role;
+select ok(not has_function_privilege('anon','public.admin_enterprise_product_packing_list_v2(uuid)','EXECUTE'),'anon cannot read packing details');
+set local role authenticated;
+select results_eq(
+ $q$select source,batch,quantity,expires_on from public.admin_enterprise_product_packing_list_v2(current_setting('test.preview_order')::uuid)$q$,
+ $$values ('enterprise'::text,'BATCH-001'::text,1,'2099-12-31'::date)$$,
+ 'packing uses the actual reserved batch');
+select is((select count(*) from public.admin_enterprise_product_packing_list_v2(current_setting('test.product_order_ship')::uuid)),
+ 0::bigint,'shipped orders have no pending packing list');
+select is((select count(*) from public.admin_enterprise_product_packing_list_v2(current_setting('test.product_delivery')::uuid)),
+ 0::bigint,'cancelled orders have no pending packing list');
+select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+select throws_ok($q$select public.admin_enterprise_product_packing_list_v2(current_setting('test.preview_order')::uuid)$q$,
+ 'P0001','admin_required','order owner cannot read internal packing details');
 reset role;
 select * from finish();
 rollback;

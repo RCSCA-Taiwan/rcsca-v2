@@ -76,7 +76,7 @@ export default function ProductRedemptions() {
           <p>{row.quantity} 件 · {row.points} 點 · {statusLabels[row.status] ?? row.status}</p>
           <p>兌換編號 {row.reservation_id}</p>
           {row.tracking_reference && <p>物流單號 {row.tracking_reference}</p>}
-          {row.grouped && row.status !== 'cancelled' && <ProductDeliveryDetails orderId={row.reservation_id} />}
+          {row.grouped && row.status !== 'cancelled' && <ProductDeliveryDetails key={row.status} orderId={row.reservation_id} pending={row.status === 'reserved'} />}
           {row.status === 'reserved' && (
             <form onSubmit={event => {
               event.preventDefault();
