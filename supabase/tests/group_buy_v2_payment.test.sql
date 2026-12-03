@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(106);
+select plan(110);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -203,6 +203,7 @@ select is((select status from public.admin_group_buy_formal_settlement_campaigns
 select throws_ok($q$select * from public.admin_group_buy_formal_settlement_campaigns_v2(-1)$q$,
  'P0001','group_buy_settlement_invalid_page','settlement list rejects an invalid offset');
 select is(((public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042'))->>'estimated_product_net')::numeric,380::numeric,'admin endpoint returns the formal product estimate');
+select is(public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')->>'draft_readiness','shipping_unrecorded','estimate still needs independent shipping reconciliation');
 select ok(not ((public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')) ?| array['shipping_address','recipient_phone','payment_reference']),
  'review exposes no address, phone or bank reference');
 reset role;
@@ -228,6 +229,8 @@ select is((public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-400
  ->'shipping_reconciliation'->>'matches_current_review')::boolean,true,'latest reconciliation matches verified totals');
 select is((public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')
  ->'shipping_reconciliation'->>'refunded')::numeric,10::numeric,'recorded shipping refund is visible separately');
+select is(public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')->>'draft_readiness','ready','estimate with matching shipping can prepare draft');
+select is(public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000002')->>'draft_readiness','campaign_open','open campaign is not ready');
 select ok(not (public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')
  ->'shipping_reconciliation' ?| array['evidence','recorded_by','request_id']),'receipt omits private evidence and identities');
 reset role;
@@ -237,6 +240,7 @@ values ('f2000000-0000-4000-8000-000000000042','f4700000-0000-4000-8000-00000000
 set local role authenticated;
 select is((public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')
  ->'shipping_reconciliation'->>'matches_current_review')::boolean,false,'latest divergent record is marked for review');
+select is(public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')->>'draft_readiness','shipping_stale','stale shipping blocks draft preparation');
 reset role;
 select ok(not has_function_privilege('anon','public.admin_record_group_buy_shipping_reconciliation_v2(uuid,uuid,numeric,numeric,text)','EXECUTE'),
  'anon cannot record shipping reconciliation');

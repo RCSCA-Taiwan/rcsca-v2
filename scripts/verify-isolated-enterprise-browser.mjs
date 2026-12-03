@@ -367,6 +367,7 @@ try {
   await expect(shippingOrder).toContainText(settlementOrder);
   await expect(shippingOrder).toContainText(/實收.*120.*已核實退款.*0.*餘額.*120/);
   await expect(shippingBreakdown.getByText(/fixture-bank-/)).toHaveCount(0);
+  await expect(settlementDetails.getByText('結算草稿準備度：待登錄運費核對',{exact:true})).toBeVisible();
   const shippingForm=settlementDetails.getByRole('form',{name:'登錄運費核對',exact:true});
   await shippingForm.getByLabel('核實運費實收',{exact:true}).fill('119');
   await shippingForm.getByLabel('核實運費退款',{exact:true}).fill('0');
@@ -375,6 +376,7 @@ try {
   await expect(shippingForm.getByRole('status')).toHaveText('輸入金額與核實帳本不符，請核對後再送出。');
   await shippingForm.getByLabel('核實運費實收',{exact:true}).fill('120');
   await shippingForm.getByRole('button',{name:'確認運費核對',exact:true}).click();
+  await expect(settlementDetails.getByText('結算草稿準備度：商品與運費查核條件已符合',{exact:true})).toBeVisible();
   await expect(settlementDetails.getByText('與目前查核金額相符',{exact:true})).toBeVisible();
   await expect.poll(()=>settlementDetails.getByText('核對當時的運費實收',{exact:true}).evaluate(label=>label.nextElementSibling?.textContent)).toMatch(/120/);
   await expect(settlementDetails.getByText('Private shipping evidence fixture',{exact:true})).toHaveCount(0);

@@ -17,6 +17,7 @@ const taipeiTime = new Intl.DateTimeFormat('zh-TW', {
 type Campaign = {id: string; title: string; status: string; scheduled_week: string | null; weekly_slot: number | null};
 type Review = {
   status: string;
+  draft_readiness: string;
   verified_order_count: number; eligible_order_count: number;
   gross_product_receipts: number; refunded_product_amount: number;
   gross_shipping_receipts: number; refunded_shipping_amount: number; shipping_balance: number;
@@ -27,6 +28,13 @@ type Review = {
 const statuses: Record<string, string> = {
   campaign_open: '檔次尚未結束', held: '有訂單待處理', empty: '目前沒有核實付款的正式單',
   negative: '商品淨額為負，須人工核對', estimated: '已完成試算', already_settled: '已有核准或已撥款的結算紀錄',
+};
+const readinessLabels: Record<string, string> = {
+  campaign_open: '檔次尚未結束', held: '請先處理待查核訂單', empty: '沒有已核實付款的正式單',
+  negative: '商品淨額為負，需人工處理', already_settled: '已有核准或撥款紀錄',
+  existing_draft: '已有結算草稿，請先查核原草稿',
+  shipping_unrecorded: '待登錄運費核對', shipping_stale: '運費金額已變更，請重新核對',
+  ready: '商品與運費查核條件已符合',
 };
 const reasons: Record<string, string> = {
   open_dispute: '爭議尚未結案', pending_refund: '退款尚未核對', unresolved_reservation: '保留尚未結束',
@@ -97,6 +105,7 @@ export default function GroupBuyFormalSettlementPage() {
         {selection && review && <section aria-label="結算明細">
           <h2>{selection.campaign.title}</h2>
           <p role="status">{statuses[review.status] ?? '狀態待確認'}</p>
+          <p>結算草稿準備度：{readinessLabels[review.draft_readiness] ?? '仍待查核'}</p>
           <dl>
             <dt>已核帳／有效成交</dt><dd>{review.verified_order_count}／{review.eligible_order_count} 筆</dd>
             <dt>商品實收／商品退款</dt><dd>{currency.format(review.gross_product_receipts)}／{currency.format(review.refunded_product_amount)}</dd>
