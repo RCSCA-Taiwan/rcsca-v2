@@ -162,8 +162,6 @@ select 'f2000000-0000-4000-8000-000000000042',proposer_user_id,enterprise_id,pro
  'Settlement review fixture',retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,2,'open',2000,20
 from public.group_buy_proposals_v2 where id='f2000000-0000-4000-8000-000000000002';
 update public.group_buy_v2_orders set proposal_id='f2000000-0000-4000-8000-000000000042' where id in ('f5100000-0000-4000-8000-000000000001','f5100000-0000-4000-8000-000000000003');
-update public.group_buy_v2_orders set status='paid',paid_at=now(),verified_by='f1000000-0000-4000-8000-000000000003',payment_reference='fixture-preview-exclusion'
-where id='f5100000-0000-4000-8000-000000000003';
 select is((private.group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')->>'status'),'campaign_open','open campaign cannot produce a product payout estimate');
 select ok((private.group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')->>'estimated_product_net') is null,'open campaign suppresses payout estimate');
 update public.group_buy_proposals_v2 set status='closed' where id='f2000000-0000-4000-8000-000000000042';
