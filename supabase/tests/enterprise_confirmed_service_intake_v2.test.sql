@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(76);
+select plan(84);
 
 insert into auth.users(id) values ('aa100000-0000-4000-8000-000000000001');
 insert into public.enterprises(id,tax_id,legal_name)
@@ -259,6 +259,51 @@ select ok(not has_function_privilege('anon','public.partner_redeem_service_recei
 set local role authenticated;
 select throws_ok($q$select public.partner_redeem_service_receipt_v2('aa600000-0000-4000-8000-000000000001')$q$,
  'P0001','service_voucher_unavailable','unassigned staff cannot obtain a receipt');
+reset role;
+-- Issue another verified voucher so cancellation and redemption exercise separate transactions.
+insert into auth.users(id) values ('aa100000-0000-4000-8000-000000000002');
+insert into public.enterprise_users(enterprise_id,user_id,role)
+values ('aa200000-0000-4000-8000-000000000001','aa100000-0000-4000-8000-000000000002','editor');
+update public.enterprises set status='approved' where id='aa200000-0000-4000-8000-000000000001';
+insert into public.enterprise_share_receipts(id,plan_id,quantity,kind,verified_at,verified_by)
+values ('aa400000-0000-4000-8000-000000000003','aa300000-0000-4000-8000-000000000001',1,
+  'confirmed_service_capacity',now(),'aa100000-0000-4000-8000-000000000001');
+select pg_temp.intake('aa600000-0000-4000-8000-000000000003',
+  'aa400000-0000-4000-8000-000000000003');
+select set_config('test.receipt_issuance',private.issue_enterprise_service_voucher_v2(
+ 'aa100000-0000-4000-8000-000000000001','aa700000-0000-4000-8000-000000000021',
+ 'aa500000-0000-4000-8000-000000000001',50)::text,true);
+select set_config('test.receipt_serial',serial_number,true)
+ from public.enterprise_service_vouchers where id='aa600000-0000-4000-8000-000000000003';
+select set_config('request.jwt.claims','{"sub":"aa100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select public.admin_set_service_redemption_staff_v2(
+ 'aa200000-0000-4000-8000-000000000001','aa100000-0000-4000-8000-000000000002',true);
+select set_config('request.jwt.claims','{"sub":"aa100000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+set local role authenticated;
+select throws_ok($q$select public.partner_redeem_service_receipt_v2('aa600000-0000-4000-8000-000000000003')$q$,
+ 'P0001','service_voucher_unavailable','voucher ID alone is not a redemption credential');
+select set_config('test.first_receipt',to_jsonb(receipt)::text,true)
+ from public.partner_redeem_service_receipt_v2(current_setting('test.receipt_serial')) receipt;
+select ok(current_setting('test.first_receipt')::jsonb->>'redeemed_at' is not null,'authorized staff receives timestamp');
+select is((select to_jsonb(receipt) from public.partner_redeem_service_receipt_v2(
+ current_setting('test.receipt_serial')) receipt),current_setting('test.first_receipt')::jsonb,'same serial returns identical receipt');
+reset role;
+select is((select count(*) from public.audit_logs where action='enterprise_service_redeemed_v2'
+ and subject_id=current_setting('test.first_receipt')::jsonb->>'assignment_id'),1::bigint,'retry writes no second audit event');
+select is((select status::text from public.enterprise_service_vouchers where id='aa600000-0000-4000-8000-000000000003'),
+ 'redeemed','receipt corresponds to redeemed voucher');
+delete from public.enterprise_users where enterprise_id='aa200000-0000-4000-8000-000000000001'
+ and user_id='aa100000-0000-4000-8000-000000000002';
+set local role authenticated;
+select throws_ok($q$select public.partner_redeem_service_receipt_v2(current_setting('test.receipt_serial'))$q$,
+ 'P0001','service_voucher_unavailable','departed staff cannot replay the receipt');
+reset role;
+select set_config('request.jwt.claims','{"sub":"aa100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+set local role authenticated;
+select is((select status from public.member_enterprise_service_voucher_details_v2()
+ where issuance_id=current_setting('test.receipt_issuance')::uuid),'redeemed','member sees redeemed status');
+select is((select serial_number from public.member_enterprise_service_voucher_details_v2()
+ where issuance_id=current_setting('test.receipt_issuance')::uuid),null::text,'used serial is hidden from member view');
 reset role;
 select * from finish();
 rollback;
