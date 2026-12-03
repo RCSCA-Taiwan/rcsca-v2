@@ -66,8 +66,8 @@ export default function ProductRedemptions() {
   }
 
   return (
-    <section className="portalCard">
-      <h2>企業商品兌換</h2>
+    <section className="portalCard" aria-labelledby="enterprise-product-redemptions" style={{overflowWrap: 'anywhere'}}>
+      <h2 id="enterprise-product-redemptions">企業商品兌換</h2>
       <p role="status">{message}</p>
       {loaded && rows.length === 0 && <p>目前沒有商品兌換紀錄。</p>}
       {rows.map(row => (

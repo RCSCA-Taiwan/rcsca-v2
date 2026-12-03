@@ -86,6 +86,85 @@ try {
   const historyName=`Synthetic history ${randomUUID()}`;
   const historyAdminPage=await (await browser.newContext({viewport:{width:390,height:844}})).newPage();diagnosticPages.push(historyAdminPage);
   await login(historyAdminPage,historyAdmin,'/admin/queue');
+  // Exercise the actual mobile checkout and fulfillment routes against disposable stock.
+  const packingYear=Number(new Intl.DateTimeFormat('en',{timeZone:'Asia/Taipei',year:'numeric'}).format(new Date()));
+  const packingItems=['A','B'].map(label=>({title:'Packing fixture '+label,batch:'PACK-'+label,
+    enterprise:randomUUID(),plan:randomUUID(),receipt:randomUUID()}));
+  sql(`insert into public.memberships(user_id,membership_type,status)
+      values('${historyMember.id}','annual','active');
+    insert into private.membership_register(user_id,membership_year,membership_type,full_name,member_since,confirmed_by)
+      values('${historyMember.id}',${packingYear},'annual','Packing member','${packingYear}-01-01','${historyAdmin.id}');
+    insert into public.point_transactions(user_id,tx_type,points,source_type)
+      values('${historyMember.id}','earn',300,'test');
+    insert into private.enterprise_product_delivery_policy_v2(fee_ntd,checkout_preview_enabled) values(0,true);
+    insert into private.enterprise_product_checkout_preview_v2(user_id) values('${historyMember.id}');
+    select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);`
+    +packingItems.map((item,index)=>`
+      insert into public.enterprises(id,tax_id,legal_name)
+        values('${item.enterprise}','${['98324573','98324574'][index]}','${item.title}');
+      insert into public.enterprise_share_plans(id,enterprise_id,period_year,resource_type,title,approved_points,committed_quantity,status)
+        values('${item.plan}','${item.enterprise}',${packingYear},'product','${item.title}',30,4,'accepted');
+      select public.admin_verify_product_intake_v2('${item.plan}','${item.receipt}',4,'${item.batch}',
+        '2099-12-31','Synthetic physical inventory checked');
+      select public.admin_link_product_batch_v2('${item.receipt}');`).join('\n'));
+  const packingPage=await browser.newPage({viewport:{width:390,height:844}});
+  diagnosticPages.push(packingPage);
+  await login(packingPage,historyMember,'/shared-products');
+
+  async function submitPackingOrder() {
+    await packingPage.getByLabel('Packing fixture A數量',{exact:true}).fill('2');
+    await packingPage.getByLabel('Packing fixture B數量',{exact:true}).fill('1');
+    await packingPage.getByLabel('收件人',{exact:true}).fill('測試收件人');
+    await packingPage.getByLabel('電話',{exact:true}).fill('0912345678');
+    await packingPage.getByLabel('地址',{exact:true}).fill('台北市測試路 1 號');
+    await packingPage.getByRole('button',{name:'確認兌換',exact:true}).click();
+    const confirmation=packingPage.getByRole('status').filter({hasText:'兌換已送出。訂單編號'});
+    await expect(confirmation).toBeVisible();
+    const id=(await confirmation.textContent())?.match(/[a-f0-9-]{36}$/)?.[0];
+    if(!id)throw new Error('Missing grouped order ID after checkout');
+    return id;
+  }
+
+  const packingDispatch=await submitPackingOrder();
+  await packingPage.reload();
+  const packingCancel=await submitPackingOrder();
+  const packingBalance=()=>JSON.parse(sql(`select private.member_points_wallet('${historyMember.id}')`)).balance;
+  expect(packingBalance()).toBe(120);
+  await historyAdminPage.goto('http://127.0.0.1:3301/admin/rewards');
+  const packingQueue=historyAdminPage.getByRole('region',{name:'企業商品兌換',exact:true});
+  const dispatchCard=packingQueue.locator('article').filter({hasText:packingDispatch});
+  const cancelCardForPacking=packingQueue.locator('article').filter({hasText:packingCancel});
+  await dispatchCard.getByRole('button',{name:'查看配送資料',exact:true}).click();
+  await expect(dispatchCard.getByRole('heading',{name:'揀貨明細'})).toBeVisible();
+  for(const [index,item] of packingItems.entries()) {
+    const line=dispatchCard.getByRole('listitem').filter({hasText:item.batch});
+    await expect(line).toContainText(item.title+' · '+(index===0?2:1)+' 件');
+    await expect(line).toContainText('2099-12-31');
+  }
+  await expect(dispatchCard).toContainText('台北市測試路 1 號');
+  expect(await packingQueue.evaluate(section=>section.scrollWidth<=section.clientWidth+1)).toBe(true);
+  await dispatchCard.getByLabel('物流單號',{exact:true}).fill('00012345');
+  await dispatchCard.getByRole('button',{name:'登錄出貨',exact:true}).click();
+  await expect(dispatchCard).toContainText('物流單號 00012345');
+  await expect(dispatchCard.getByRole('heading',{name:'揀貨明細'})).toHaveCount(0);
+  await expect(dispatchCard.getByRole('button',{name:'取消兌換',exact:true})).toHaveCount(0);
+
+  historyAdminPage.once('dialog',dialog=>dialog.accept());
+  await cancelCardForPacking.getByRole('button',{name:'取消兌換',exact:true}).click();
+  await expect(cancelCardForPacking).toContainText('已取消');
+  await expect(cancelCardForPacking.getByRole('button',{name:'查看配送資料',exact:true})).toHaveCount(0);
+  expect(packingBalance()).toBe(210);
+  expect(sql(`select available_quantity from public.enterprise_reward_stock_v2
+    where receipt_id in ('${packingItems[0].receipt}','${packingItems[1].receipt}') order by available_quantity`)).toBe('2\n3');
+
+  await packingPage.getByRole('button',{name:'查詢兌換紀錄',exact:true}).click();
+  const packingHistory=packingPage.locator('section').filter({has:packingPage.getByRole('heading',{name:'我的商品兌換',exact:true})});
+  await expect(packingHistory.getByRole('listitem').filter({hasText:packingDispatch})).toContainText('物流單號 00012345');
+  await expect(packingHistory.getByRole('listitem').filter({hasText:packingCancel})).toContainText('已取消');
+  await expect(packingHistory.getByText('台北市測試路 1 號',{exact:true})).toHaveCount(0);
+  await packingPage.close();
+  console.log('PASS: mobile shared product checkout, packing, dispatch, cancellation, refund, stock restoration and member history');
+
   // Verify the formal settlement read-only flow via the real browser and local API.
   const settlementCampaign=randomUUID(),settlementOrder=randomUUID(),clearanceRequest=randomUUID();
   const settlementTitle=`Browser settlement ${settlementCampaign}`;
