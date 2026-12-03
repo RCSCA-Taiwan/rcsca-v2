@@ -675,7 +675,10 @@ try {
   await expect(membershipPage.getByText('已核准',{exact:true})).toBeVisible();
   await membershipPage.getByRole('link',{name:'查看年度會員名冊 →',exact:true}).click();
   await expect(membershipPage.getByRole("heading",{name:applicantName,exact:true})).toBeVisible();
-  await expect(membershipPage.getByText("一般會員",{exact:true})).toBeVisible();
+  const approvedRosterCard=membershipPage.locator('.membershipRoster article').filter({
+    has:membershipPage.getByRole('heading',{name:applicantName,exact:true}),
+  });
+  await expect(approvedRosterCard.getByText('一般會員',{exact:true})).toBeVisible();
   if((await membershipPage.locator(".membershipRoster").innerText()).includes(applicant.email)) throw new Error("Membership directory exposed contact information");
   if(sql(`select count(*) from public.team_members where user_id='${applicant.id}' and team_id='${membershipTeam}' and left_at is null;`)!=="1") throw new Error("Typed enterprise source did not join its resolved team");
   console.log("PASS: typed enterprise source auto-fills a read-only team, survives submission and approval, and joins the verified team");

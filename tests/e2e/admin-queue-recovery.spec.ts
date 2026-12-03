@@ -15,8 +15,9 @@ test('partial admin queue keeps successful rows, identifies the failed queue and
   await page.locator('input[type="email"]').fill(process.env.RCSCA_E2E_EMAIL!);
   await page.locator('input[type="password"]').fill(process.env.RCSCA_E2E_PASSWORD!);
   await page.getByRole('button',{name:'登入',exact:true}).click();
+  await expect(page).toHaveURL(/\/admin\/queue$/, {timeout:30000});
   const warning=page.locator('.workflowNotice[role="alert"]');
-  await expect(warning).toContainText('Network 媒合');
+  await expect(warning).toContainText('Network 媒合',{timeout:30000});
   await expect(page.locator('.adminQueueRow')).toContainText('Synthetic queue recovery');
   await expect(page.locator('.adminQueue .emptyData')).toHaveCount(0);
   expect(reads).toBe(1);
