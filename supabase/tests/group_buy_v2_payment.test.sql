@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(101);
+select plan(106);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -249,6 +249,22 @@ select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-00000000
 select is(public.admin_record_group_buy_shipping_reconciliation_v2('f2000000-0000-4000-8000-000000000042',
  'f4700000-0000-4000-8000-000000000001',120,10,'Fixture bank ledger checked'),
  current_setting('test.shipping_reconciliation')::uuid,'authorized endpoint replays the existing record');
+reset role;
+select ok(not has_function_privilege('anon','public.admin_group_buy_shipping_orders_v2(uuid,integer)','EXECUTE'),
+ 'anonymous clients cannot read order-level shipping');
+set local role authenticated;
+select throws_ok($q$select public.admin_group_buy_shipping_orders_v2('f2000000-0000-4000-8000-000000000042',0)$q$,
+ 'P0001','group_buy_settlement_staff_required','admin without settlement grant cannot read shipping breakdown');
+select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
+select results_eq(
+ $q$select received,refunded,balance from public.admin_group_buy_shipping_orders_v2('f2000000-0000-4000-8000-000000000042',0)
+ order by order_id$q$,
+ $values (20::numeric,10::numeric,10::numeric),(100::numeric,0::numeric,100::numeric)$,
+ 'shipping breakdown sums verified formal rows and omits the preview order');
+select is((select count(*) from public.admin_group_buy_shipping_orders_v2('f2000000-0000-4000-8000-000000000042',1000)),
+ 0::bigint,'past final page returns no rows');
+select throws_ok($q$select public.admin_group_buy_shipping_orders_v2('f2000000-0000-4000-8000-000000000042',-1)$q$,
+ 'P0001','group_buy_settlement_invalid_page','negative offset is rejected');
 reset role;
 select * from finish();
 rollback;

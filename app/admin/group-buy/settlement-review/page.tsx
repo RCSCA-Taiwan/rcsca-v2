@@ -1,6 +1,7 @@
 'use client';
 
 import {useState, useSyncExternalStore} from 'react';
+import ShippingOrderBreakdown from './ShippingOrderBreakdown';
 import ShippingReconciliationForm from './ShippingReconciliationForm';
 import SiteHeader from '../../../SiteHeader';
 import {getFulfillmentClient} from '../../../../lib/reward-fulfillment-api';
@@ -104,6 +105,7 @@ export default function GroupBuyFormalSettlementPage() {
             <dt>服務費</dt><dd>{currency.format(review.service_fee)}（基本費 {currency.format(review.base_fee)}，每筆 {currency.format(review.per_order_fee)}）</dd>
             <dt>商品淨額試算</dt><dd>{review.estimated_product_net === null ? '未產生' : currency.format(review.estimated_product_net)}</dd>
           </dl>
+          <ShippingOrderBreakdown key={selection.campaign.id} proposalId={selection.campaign.id} disabled={busy} />
           <h3>運費核對紀錄</h3>
           {shipping ? <>
             <p>{shipping.matches_current_review ? '與目前查核金額相符' : '須重新核對'}</p>
