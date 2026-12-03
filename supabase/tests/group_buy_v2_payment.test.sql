@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(76);
+select plan(84);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -184,5 +184,27 @@ select is(((private.group_buy_formal_settlement_review_v2('f2000000-0000-4000-80
 select is((select count(*) from public.group_buy_v2_settlements where proposal_id='f2000000-0000-4000-8000-000000000042'),0::bigint,'read-only review creates no settlement');
 select ok(not has_function_privilege('authenticated','private.group_buy_formal_settlement_review_v2(uuid)','EXECUTE'),
  'formal settlement review is unavailable to clients');
+
+select ok(not has_function_privilege('anon','public.admin_group_buy_formal_settlement_review_v2(uuid)','EXECUTE')
+ and not has_function_privilege('anon','public.admin_group_buy_formal_settlement_campaigns_v2(integer)','EXECUTE'),
+ 'anonymous clients cannot use the settlement endpoints');
+set local role authenticated;
+select throws_ok($q$select public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')$q$,'P0001','group_buy_settlement_staff_required','settlement staff without admin role cannot query the admin endpoint');
+reset role;
+insert into public.admin_roles(user_id,role_key) values ('f1000000-0000-4000-8000-000000000003','admin'),('f1000000-0000-4000-8000-000000000002','admin');
+select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+set local role authenticated;
+select throws_ok($q$select public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')$q$,'P0001','group_buy_settlement_staff_required','admin without settlement grant cannot read the estimate');
+select throws_ok($q$select * from public.admin_group_buy_formal_settlement_campaigns_v2(0)$q$,
+ 'P0001','group_buy_settlement_staff_required','admin without settlement grant cannot list campaigns');
+select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
+select is((select status from public.admin_group_buy_formal_settlement_campaigns_v2(0) where id='f2000000-0000-4000-8000-000000000042'),
+ 'closed','admin with settlement grant can find the closed campaign');
+select throws_ok($q$select * from public.admin_group_buy_formal_settlement_campaigns_v2(-1)$q$,
+ 'P0001','group_buy_settlement_invalid_page','settlement list rejects an invalid offset');
+select is(((public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042'))->>'estimated_product_net')::numeric,380::numeric,'admin endpoint returns the formal product estimate');
+select ok(not ((public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')) ?| array['shipping_address','recipient_phone','payment_reference']),
+ 'review exposes no address, phone or bank reference');
+reset role;
 select * from finish();
 rollback;

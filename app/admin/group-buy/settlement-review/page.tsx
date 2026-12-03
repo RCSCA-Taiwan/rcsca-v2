@@ -1,0 +1,107 @@
+'use client';
+
+import {useState} from 'react';
+import SiteHeader from '../../../SiteHeader';
+import {getFulfillmentClient} from '../../../../lib/reward-fulfillment-api';
+
+const pageSize = 25;
+const currency = new Intl.NumberFormat('zh-TW', {style: 'currency', currency: 'TWD', maximumFractionDigits: 2});
+type Campaign = {id: string; title: string; status: string; scheduled_week: string | null; weekly_slot: number | null};
+type Review = {
+  status: string;
+  verified_order_count: number; eligible_order_count: number;
+  gross_product_receipts: number; refunded_product_amount: number;
+  gross_shipping_receipts: number; refunded_shipping_amount: number; shipping_balance: number;
+  base_fee: number; per_order_fee: number; service_fee: number; estimated_product_net: number | null;
+  held_orders: {order_id: string; reason: string}[];
+};
+const statuses: Record<string, string> = {
+  campaign_open: '檔次尚未結束', held: '有訂單待處理', empty: '目前沒有核實付款的正式單',
+  negative: '商品淨額為負，須人工核對', estimated: '已完成試算', already_settled: '已有核准或已撥款的結算紀錄',
+};
+const reasons: Record<string, string> = {
+  open_dispute: '爭議尚未結案', pending_refund: '退款尚未核對', unresolved_reservation: '保留尚未結束',
+  payment_unverified: '付款尚未核實', refund_exceeds_receipts: '退款金額超過實收',
+  delivery_clearance_missing: '尚未完成交付或爭議期查證',
+};
+
+export default function GroupBuyFormalSettlementPage() {
+  const [campaigns, setCampaigns] = useState<Campaign[] | null>(null);
+  const [offset, setOffset] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [selection, setSelection] = useState<{campaign: Campaign; review: Review} | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+
+  async function loadCampaigns(nextOffset: number) {
+    setBusy(true);
+    setMessage('');
+    setSelection(null);
+    setCampaigns(null);
+    try {
+      const {data, error} = await getFulfillmentClient().rpc('admin_group_buy_formal_settlement_campaigns_v2', {p_offset: nextOffset});
+      if (error) throw error;
+      setCampaigns((data ?? []).slice(0, pageSize));
+      setHasMore((data?.length ?? 0) > pageSize);
+      setOffset(nextOffset);
+    } catch {
+      setMessage('無法讀取檔次，請確認管理員帳號具有團購結算權限後重試。');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function loadReview(campaign: Campaign) {
+    setBusy(true);
+    setMessage('');
+    setSelection(null);
+    try {
+      const {data, error} = await getFulfillmentClient().rpc('admin_group_buy_formal_settlement_review_v2', {p_proposal: campaign.id});
+      if (error || !data) throw error ?? new Error('Settlement review unavailable');
+      setSelection({campaign, review: data as unknown as Review});
+    } catch {
+      setMessage('無法讀取結算查核。請重新查詢檔次，並確認結算權限及核定費率。');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const review = selection?.review;
+  return <main className="institutionPage">
+    <SiteHeader />
+    <section className="portalSection">
+      <div className="portalWrap" aria-busy={busy}>
+        <h1>正式團購結算查核</h1>
+        <a className="textRoute" href="/admin/group-buy/review-v2">返回團購審核與排程</a>
+        <p>可查閱正式訂單、阻擋原因及商品淨額試算。運費另列。</p>
+        <button type="button" disabled={busy} onClick={() => void loadCampaigns(0)}>查詢檔次</button>
+        {message && <p role="status">{message}</p>}
+        {campaigns && (campaigns.length ? <ul>{campaigns.map(campaign => <li key={campaign.id}>
+          <button type="button" disabled={busy} onClick={() => void loadReview(campaign)}>{campaign.title}</button>
+          {' · '}{campaign.status === 'closed' ? '已結束' : '開團中'}
+          {campaign.scheduled_week && ` · ${campaign.scheduled_week} 第 ${campaign.weekly_slot ?? '—'} 檔`}
+        </li>)}</ul> : <p role="status">目前沒有可查核的檔次。</p>)}
+        {campaigns && offset > 0 && <button type="button" disabled={busy} onClick={() => void loadCampaigns(offset - pageSize)}>上一頁</button>}
+        {campaigns && hasMore && <button type="button" disabled={busy} onClick={() => void loadCampaigns(offset + pageSize)}>下一頁</button>}
+        {selection && review && <section aria-label="結算明細">
+          <h2>{selection.campaign.title}</h2>
+          <p role="status">{statuses[review.status] ?? '狀態待確認'}</p>
+          <dl>
+            <dt>已核帳／有效成交</dt><dd>{review.verified_order_count}／{review.eligible_order_count} 筆</dd>
+            <dt>商品實收／商品退款</dt><dd>{currency.format(review.gross_product_receipts)}／{currency.format(review.refunded_product_amount)}</dd>
+            <dt>運費實收／運費退款</dt><dd>{currency.format(review.gross_shipping_receipts)}／{currency.format(review.refunded_shipping_amount)}</dd>
+            <dt>運費餘額</dt><dd>{currency.format(review.shipping_balance)}</dd>
+            <dt>服務費</dt><dd>{currency.format(review.service_fee)}（基本費 {currency.format(review.base_fee)}，每筆 {currency.format(review.per_order_fee)}）</dd>
+            <dt>商品淨額試算</dt><dd>{review.estimated_product_net === null ? '未產生' : currency.format(review.estimated_product_net)}</dd>
+          </dl>
+          {review.held_orders.length > 0 && <>
+            <h3>待處理訂單</h3>
+            <ul>{review.held_orders.map(order => <li key={order.order_id}>
+              {reasons[order.reason] ?? '須人工核對'} · <span style={{overflowWrap: 'anywhere'}}>{order.order_id}</span>
+            </li>)}</ul>
+          </>}
+        </section>}
+      </div>
+    </section>
+  </main>;
+}
