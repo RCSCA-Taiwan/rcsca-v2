@@ -6,7 +6,7 @@ import {getFulfillmentClient} from '../../lib/reward-fulfillment-api';
 
 type Booking = {issuance_id: string; request_id: string; requested_at: string; status: string; is_current: boolean; slot_id: string | null};
 type Stay = {issuance_id: string; request_id: string | null; checkout_on: string | null};
-type Voucher = {issuance_id: string; title: string; booking_enabled: boolean; status: string};
+type Voucher = {issuance_id: string; title: string; booking_enabled: boolean; status: string; valid_from: string | null; valid_until: string | null};
 const labels: Record<string, string> = {pending: '待企業回覆', confirmed: '已確認', declined: '已婉拒', withdrawn: '已撤回', rescheduled: '已改期'};
 const time = new Intl.DateTimeFormat('zh-TW', {dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Taipei'});
 
@@ -110,6 +110,7 @@ export default function MemberServiceBookings({vouchers}: {vouchers: Voucher[]})
           return checkout ? `入住 ${day.format(new Date(item.requested_at))} · 退房 ${checkout}` : time.format(new Date(item.requested_at));
         };
         const available = voucher.booking_enabled;
+        const isLodging = lodging.length > 0;
         if (!booking && !available) return null;
         return (
           <article key={voucher.issuance_id}>
@@ -138,9 +139,12 @@ export default function MemberServiceBookings({vouchers}: {vouchers: Voucher[]})
                 const checkout = fields.get('checkout');
                 if (typeof value === 'string' && value) void submit(voucher.issuance_id, value, typeof checkout === 'string' ? checkout : undefined);
               }}>
-                <label>{lodging.length > 0 ? '入住日期' : '希望時段（台灣時間）'} <input name="time"
-                  type={lodging.length > 0 ? 'date' : 'datetime-local'} required disabled={busy || Boolean(request)} /></label>
-                {lodging.length > 0 && <label>退房日期 <input name="checkout" type="date" required disabled={busy || Boolean(request)} /></label>}
+                <label>{isLodging ? '入住日期' : '希望時段（台灣時間）'} <input name="time"
+                  type={isLodging ? 'date' : 'datetime-local'}
+                  min={voucher.valid_from ? voucher.valid_from + (isLodging ? '' : 'T00:00') : undefined}
+                  max={voucher.valid_until ? voucher.valid_until + (isLodging ? '' : 'T23:59') : undefined}
+                  required disabled={busy || Boolean(request)} /></label>
+                {isLodging && <label>退房日期 <input name="checkout" type="date" required disabled={busy || Boolean(request)} /></label>}
                 <button type="submit" disabled={busy || Boolean(request)}>提出預約</button>
               </form>
               </div>

@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(66);
+select plan(74);
 
 insert into auth.users(id) values ('aa100000-0000-4000-8000-000000000001');
 insert into public.enterprises(id,tax_id,legal_name)
@@ -109,6 +109,38 @@ select is((select sum(points) from public.point_transactions
 select ok(not has_function_privilege('authenticated','private.issue_enterprise_service_voucher_v2(uuid,uuid,uuid,integer)','EXECUTE'),
  'members cannot directly issue a service voucher');
 select set_config('request.jwt.claims','{"sub":"aa100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+-- Exercise a future appointment using the real preview gate and member RPCs.
+update public.enterprises set status='approved' where id='aa200000-0000-4000-8000-000000000001';
+insert into private.enterprise_service_redemption_preview_v2(enterprise_id) values ('aa200000-0000-4000-8000-000000000001');
+insert into private.enterprise_service_member_preview_v2(user_id) values ('aa100000-0000-4000-8000-000000000001');
+update public.enterprise_service_vouchers
+set valid_from=(now() at time zone 'Asia/Taipei')::date+1,valid_until=(now() at time zone 'Asia/Taipei')::date+2
+where id='aa600000-0000-4000-8000-000000000001';
+create function pg_temp.book_future_service(p_days integer)
+returns void language sql as $$
+  select public.member_request_service_booking_v2(current_setting('test.service_issuance')::uuid,
+    'aa700000-0000-4000-8000-000000000010',
+    (((now() at time zone 'Asia/Taipei')::date+p_days)+time '12:00') at time zone 'Asia/Taipei')
+$$;
+set local role authenticated;
+select ok((select booking_enabled and serial_number is null from public.member_enterprise_service_voucher_details_v2()
+ where issuance_id=current_setting('test.service_issuance')::uuid),'future voucher can book while serial remains hidden');
+select throws_ok('select pg_temp.book_future_service(3)','P0001','invalid_booking_time','booking beyond validity is refused');
+select lives_ok('select pg_temp.book_future_service(1)','member books in advance inside validity');
+select lives_ok('select pg_temp.book_future_service(1)','same booking retry is idempotent');
+select is((select status from public.member_service_booking_schedule_v2()
+ where issuance_id=current_setting('test.service_issuance')::uuid and is_current),'pending','member sees submitted booking');
+select lives_ok($q$select public.member_withdraw_service_booking_v2(current_setting('test.service_issuance')::uuid,
+ 'aa700000-0000-4000-8000-000000000010')$q$,'member can withdraw the booking');
+select is((select status from public.member_service_booking_schedule_v2()
+ where issuance_id=current_setting('test.service_issuance')::uuid and is_current),'withdrawn','withdrawal is visible to member');
+select is((select status from public.member_enterprise_service_voucher_details_v2()
+ where issuance_id=current_setting('test.service_issuance')::uuid),'issued','withdrawal preserves the voucher');
+reset role;
+delete from private.enterprise_service_bookings_v2 where issuance_id=current_setting('test.service_issuance')::uuid;
+delete from private.enterprise_service_member_preview_v2 where user_id='aa100000-0000-4000-8000-000000000001';
+delete from private.enterprise_service_redemption_preview_v2 where enterprise_id='aa200000-0000-4000-8000-000000000001';
+
 select throws_ok($q$select private.cancel_enterprise_service_issuance_v2(current_setting('test.service_issuance')::uuid)$q$,
  'P0001','admin_required','non-admin cannot cancel service');
 insert into public.admin_roles(user_id,role_key) values ('aa100000-0000-4000-8000-000000000001','admin');
