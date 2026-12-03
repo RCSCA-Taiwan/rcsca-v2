@@ -1,10 +1,13 @@
 'use client';
 
-import {useState} from 'react';
+import {useState, useSyncExternalStore} from 'react';
 import SiteHeader from '../../../SiteHeader';
 import {getFulfillmentClient} from '../../../../lib/reward-fulfillment-api';
 
 const pageSize = 25;
+const subscribeToHydration = () => () => {};
+const clientSnapshot = () => true;
+const serverSnapshot = () => false;
 const currency = new Intl.NumberFormat('zh-TW', {style: 'currency', currency: 'TWD', maximumFractionDigits: 2});
 type Campaign = {id: string; title: string; status: string; scheduled_week: string | null; weekly_slot: number | null};
 type Review = {
@@ -26,6 +29,7 @@ const reasons: Record<string, string> = {
 };
 
 export default function GroupBuyFormalSettlementPage() {
+  const hydrated = useSyncExternalStore(subscribeToHydration, clientSnapshot, serverSnapshot);
   const [campaigns, setCampaigns] = useState<Campaign[] | null>(null);
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
@@ -74,7 +78,7 @@ export default function GroupBuyFormalSettlementPage() {
         <h1>正式團購結算查核</h1>
         <a className="textRoute" href="/admin/group-buy/review-v2">返回團購審核與排程</a>
         <p>可查閱正式訂單、阻擋原因及商品淨額試算。運費另列。</p>
-        <button type="button" disabled={busy} onClick={() => void loadCampaigns(0)}>查詢檔次</button>
+        <button type="button" disabled={!hydrated || busy} onClick={() => void loadCampaigns(0)}>查詢檔次</button>
         {message && <p role="status">{message}</p>}
         {campaigns && (campaigns.length ? <ul>{campaigns.map(campaign => <li key={campaign.id}>
           <button type="button" disabled={busy} onClick={() => void loadReview(campaign)}>{campaign.title}</button>

@@ -105,7 +105,11 @@ try {
   const loadSettlementCampaigns=historyAdminPage.getByRole('button',{name:'查詢檔次',exact:true});
   const settlementCampaignButton=historyAdminPage.getByRole('button',{name:settlementTitle,exact:true});
   const settlementDetails=historyAdminPage.getByRole('region',{name:'結算明細',exact:true});
+  await expect(loadSettlementCampaigns).toBeEnabled({timeout:15000});
+  const deniedCampaignsResponse=historyAdminPage.waitForResponse(response=>
+    response.url().includes('/rest/v1/rpc/admin_group_buy_formal_settlement_campaigns_v2'));
   await loadSettlementCampaigns.click();
+  expect((await deniedCampaignsResponse).ok()).toBe(false);
   await expect(historyAdminPage.getByText('無法讀取檔次，請確認管理員帳號具有團購結算權限後重試。',{exact:true})).toBeVisible();
   await expect(settlementCampaignButton).toHaveCount(0);
 
