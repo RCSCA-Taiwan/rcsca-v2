@@ -18,6 +18,7 @@ type Campaign = {id: string; title: string; status: string; scheduled_week: stri
 type Review = {
   status: string;
   draft_readiness: string;
+  settlement_snapshot: {id:string; captured_at:string; product_net:number; shipping_balance:number; matches_current_review:boolean} | null;
   verified_order_count: number; eligible_order_count: number;
   gross_product_receipts: number; refunded_product_amount: number;
   gross_shipping_receipts: number; refunded_shipping_amount: number; shipping_balance: number;
@@ -86,6 +87,7 @@ export default function GroupBuyFormalSettlementPage() {
 
   const review = selection?.review;
   const shipping = review?.shipping_reconciliation;
+  const snapshot = review?.settlement_snapshot;
   return <main className="institutionPage">
     <SiteHeader />
     <section className="portalSection">
@@ -128,6 +130,16 @@ export default function GroupBuyFormalSettlementPage() {
           {(review.status === 'estimated' || review.status === 'negative') && !shipping?.matches_current_review &&
             <ShippingReconciliationForm key={selection.campaign.id} proposalId={selection.campaign.id}
               disabled={busy} onRecorded={() => loadReview(selection.campaign, true)} />}
+          <h3>最近一次結算快照</h3>
+          {snapshot ? <>
+            <p>{snapshot.matches_current_review ? '與目前查核相符' : '與目前查核不同，須重新確認'}</p>
+            <dl>
+              <dt>快照編號</dt><dd style={{overflowWrap:'anywhere'}}>{snapshot.id}</dd>
+              <dt>保存時間（台灣時間）</dt><dd><time dateTime={snapshot.captured_at}>{taipeiTime.format(new Date(snapshot.captured_at))}</time></dd>
+              <dt>快照商品淨額</dt><dd>{currency.format(snapshot.product_net)}</dd>
+              <dt>快照運費餘額</dt><dd>{currency.format(snapshot.shipping_balance)}</dd>
+            </dl>
+          </> : <p>目前沒有結算快照。</p>}
           {review.held_orders.length > 0 && <>
             <h3>待處理訂單</h3>
             <ul>{review.held_orders.map(order => <li key={order.order_id}>

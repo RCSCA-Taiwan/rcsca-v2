@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(116);
+select plan(119);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -241,6 +241,7 @@ select is((select review->>'estimated_product_net' from private.group_buy_v2_for
 select is((select shipping_reconciliation_id from private.group_buy_v2_formal_settlement_snapshots
  where id=current_setting('test.formal_snapshot')::uuid),current_setting('test.shipping_reconciliation')::uuid,
  'snapshot identifies the exact shipping reconciliation reviewed');
+select ok((public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')->'settlement_snapshot'->>'matches_current_review')::boolean,'new snapshot agrees with current settlement review');
 insert into private.group_buy_v2_shipping_reconciliations(proposal_id,request_id,gross_shipping_amount,refunded_shipping_amount,evidence,recorded_by)
 values ('f2000000-0000-4000-8000-000000000042','f4700000-0000-4000-8000-000000000002',120,11,
  'Fixture historic totals differ','f1000000-0000-4000-8000-000000000003');
@@ -287,5 +288,7 @@ select is((select count(*) from public.group_buy_v2_settlements where proposal_i
 select ok(not has_function_privilege('authenticated','private.group_buy_capture_formal_settlement_snapshot_v2(uuid,uuid)','EXECUTE')
  and not has_table_privilege('authenticated','private.group_buy_v2_formal_settlement_snapshots','SELECT'),
  'snapshot stays internal');
+select is((public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')->'settlement_snapshot'->>'matches_current_review')::boolean,false,'shipping change makes the snapshot stale');
+select is((public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')->'settlement_snapshot'->>'product_net')::numeric,380::numeric,'stale snapshot retains the original product total');
 select * from finish();
 rollback;
