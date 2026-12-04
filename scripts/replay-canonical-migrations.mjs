@@ -83,8 +83,9 @@ try {
     .replace(/^site_url\s*=.*$/m, 'site_url = "http://127.0.0.1:3301"')
     .replace(/^additional_redirect_urls\s*=.*$/m, 'additional_redirect_urls = ["http://127.0.0.1:3301/**"]');
   fs.writeFileSync(authConfigPath, authConfig);
-  run("npx", [...cli, "start", "--workdir", replayRoot]);
+  // A failed start can leave partially created containers behind.
   stackStarted = true;
+  run("npx", [...cli, "start", "--workdir", replayRoot]);
   run("npx", [
     ...cli,
     "db",
@@ -107,8 +108,30 @@ try {
   const config = fs.readFileSync(path.join(replayRoot, "supabase", "config.toml"), "utf8");
   const projectId = config.match(/^project_id\s*=\s*"([^"]+)"/m)?.[1];
   if (!projectId) throw new Error("Disposable replay project ID missing");
+  if (process.argv.includes("--group-buy-v2")) {
+    const tests = [
+      "group_buy_v2_security", "group_buy_v2_reservation", "group_buy_v2_payment",
+      "group_buy_v2_refund", "group_buy_v2_settlement", "group_buy_v2_schedule",
+      "group_buy_v2_preview_end_to_end",
+      "enterprise_stock_v2_security", "enterprise_confirmed_service_intake_v2",
+      "admin_confirmed_service_intake_v2", "admin_verify_service_capacity_v2",
+      "admin_verify_product_intake_v2",
+      "admin_service_share_plans_v2",
+      "partner_service_share_submission_v2",
+    ];
+    for (const test of tests) {
+      run("npx", [...cli, "test", "db", path.join(projectRoot, "supabase", "tests", test + ".test.sql"), "--local", "--workdir", replayRoot]);
+    }
+    // Verify that the loopback port belongs to this disposable container before inserting fixtures.
+    const published = run("docker", ["port", `supabase_db_${projectId}`, "5432/tcp"], { capture: true }).stdout.trim().split(/\r?\n/);
+    if (!published.some((address) => address === "127.0.0.1:54322" || address === "0.0.0.0:54322")) {
+      throw new Error("Disposable database does not own the concurrency test port");
+    }
+    run("bash", ["scripts/test-group-buy-v2-concurrency.sh"]);
+  } else {
   run(process.execPath, ["scripts/verify-database-workflows.mjs", `supabase_db_${projectId}`]);
   run(process.execPath, ["scripts/verify-isolated-enterprise-browser.mjs", `supabase_db_${projectId}`, replayRoot]);
+  }
 } finally {
   if (stackStarted) {
     spawnSync("npx", [...cli, "stop", "--workdir", replayRoot, "--no-backup"], {

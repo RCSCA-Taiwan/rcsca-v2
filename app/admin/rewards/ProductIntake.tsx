@@ -1,0 +1,176 @@
+'use client';
+
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { getFulfillmentClient } from '../../../lib/reward-fulfillment-api';
+
+type Workspace = {
+  plans: { id: string; title: string; enterprise_name: string; committed_quantity: number;
+    approved_points: number; received_quantity: number }[];
+  receipts: { id: string; title: string; enterprise_name: string; quantity: number; available_quantity: number; reference_note: string | null; physical_batch_label: string | null;
+    physical_expires_on: string | null; verified_at: string; catalog_draft_id: string | null; expired: boolean }[];
+};
+
+type ReceiptPage = {receipts: Workspace['receipts']; has_more: boolean};
+const pageSize = 20;
+
+const errors: Record<string, string> = {
+  admin_required: '需要協會管理員權限。',
+  invalid_product_intake: '請填寫實際驗收數量、批次與驗收紀錄。',
+  product_batch_not_eligible: '此批次目前無法連結草稿，請確認商品資格、效期與庫存。',
+  product_batch_expired: '此批商品已過有效日期。',
+  product_plan_not_eligible: '此商品承諾已不符合驗收條件，請重新讀取清單。',
+  product_intake_request_mismatch: '請求與既有驗收紀錄不符，請核對最近批次。',
+};
+
+export default function ProductIntake() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => { setReady(true); }, []);
+  const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const [planId, setPlanId] = useState('');
+  const [receiptPage, setReceiptPage] = useState<ReceiptPage | null>(null);
+  const [offset, setOffset] = useState(0);
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const running = useRef(false);
+  const request = useRef<{ payload: string; id: string } | null>(null);
+  const plan = workspace?.plans.find(item => item.id === planId);
+
+  async function loadReceipts(selectedPlan: string, nextOffset: number) {
+    const {data, error} = await getFulfillmentClient().rpc('admin_product_intake_receipt_page_v2', {
+      p_plan: selectedPlan || null, p_offset: nextOffset,
+    });
+    if (error) throw error;
+    setReceiptPage(data as unknown as ReceiptPage);
+    setOffset(nextOffset);
+  }
+
+  async function load() {
+    const { data, error } = await getFulfillmentClient().rpc('admin_product_intake_workspace_v2');
+    if (error) throw error;
+    const current = data as unknown as Workspace;
+    setWorkspace(current);
+    const selectedPlan = current.plans.some(item => item.id === planId) ? planId : '';
+    setPlanId(selectedPlan);
+    setReceiptPage(null);
+    await loadReceipts(selectedPlan, 0);
+  }
+
+  async function run(action: () => Promise<void>, fallback: string) {
+    if (running.current) return;
+    running.current = true;
+    setBusy(true);
+    try {
+      await action();
+    } catch (error) {
+      const message = (error as { message?: string })?.message ?? '';
+      setNotice(errors[message] ?? fallback);
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  }
+
+  function selectPlan(selectedPlan: string) {
+    void run(async () => {
+      setPlanId(selectedPlan);
+      setNotice('');
+      setReceiptPage(null);
+      await loadReceipts(selectedPlan, 0);
+    }, '無法讀取此商品的批次，請重新讀取。');
+  }
+
+  function changePage(nextOffset: number) {
+    void run(async () => {
+      setNotice('');
+      await loadReceipts(planId, nextOffset);
+    }, '無法讀取這一頁，請重試。');
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!plan) return;
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const args = {
+      p_plan: plan.id,
+      p_quantity: Number(fields.get('quantity')),
+      p_batch: String(fields.get('batch') ?? '').trim(),
+      p_expires_on: String(fields.get('expires') ?? '') || null,
+      p_note: String(fields.get('note') ?? '').trim(),
+    };
+    void run(async () => {
+      const payload = JSON.stringify(args);
+      if (request.current?.payload !== payload) request.current = { payload, id: crypto.randomUUID() };
+      const { error } = await getFulfillmentClient().rpc('admin_verify_product_intake_v2', {
+        ...args, p_operation: request.current.id,
+      });
+      if (error) throw error;
+      request.current = null;
+      form.reset();
+      try {
+        await load();
+        setNotice(`已驗收並入庫 ${args.p_quantity} 份商品。`);
+      } catch {
+        setNotice('已驗收入庫。清單更新失敗，請重新讀取。');
+      }
+    }, '入庫結果尚未確認。保留原欄位重送會沿用同一筆請求。');
+  }
+
+  function linkBatch(receiptId: string) {
+    void run(async () => {
+      const { error } = await getFulfillmentClient().rpc('admin_link_product_batch_v2', {p_receipt:receiptId});
+      if (error) throw error;
+      try {
+        await load();
+        setNotice('已連結至兌換目錄草稿。');
+      } catch {
+        setNotice('已連結草稿。清單更新失敗，請重新讀取。');
+      }
+    }, '連結結果尚未確認，請重試或重新讀取清單。');
+  }
+
+  return <section className="panel" aria-labelledby="enterprise-product-intake" style={{overflowWrap: 'anywhere'}}>
+    <h2 id="enterprise-product-intake">企業商品實體驗收入庫</h2>
+    <p>只登錄實際合格的數量，並記下批次、效期及檢查結果。入庫後保留在內部庫存。</p>
+    <button type="button" disabled={!ready || busy} onClick={() => void run(async () => {
+      await load();
+      setNotice('');
+    }, '無法讀取商品承諾與驗收批次，請重試。')}>讀取商品承諾及批次</button>
+    {workspace?.plans.length === 0 && <p>目前沒有可驗收的商品承諾。</p>}
+    {!!workspace?.plans.length && <label><span id="product-intake-plan-label">商品承諾</span><select aria-labelledby="product-intake-plan-label" value={planId} disabled={busy} onChange={event => selectPlan(event.target.value)}>
+      <option value="">全部批次／請選擇驗收承諾</option>
+      {workspace.plans.map(item => <option key={item.id} value={item.id}>{item.enterprise_name}｜{item.title}</option>)}
+    </select></label>}
+    {plan && <>
+      <p>承諾 {plan.committed_quantity} 份｜已驗收 {plan.received_quantity} 份｜每份核定 {plan.approved_points} 點</p>
+      <form key={plan.id} className="partnerComposerGrid" onSubmit={submit}>
+        <label>合格入庫數量<input name="quantity" type="number" min="1" max="2147483647" required disabled={busy}/></label>
+        <label>批次識別<input name="batch" maxLength={180} required disabled={busy}/></label>
+        <label>有效日期（選填）<input name="expires" type="date" disabled={busy}/></label>
+        <label>驗收紀錄<textarea name="note" maxLength={2000} required disabled={busy}
+          placeholder="記錄規格核對、包裝狀況與排除的瑕疵數量"/></label>
+        <button disabled={busy}>確認驗收入庫</button>
+      </form>
+    </>}
+    {receiptPage && <>
+      <h3>{plan ? '此承諾的驗收批次' : '全部驗收批次'}</h3>
+      {receiptPage.receipts.length === 0 && <p>這一頁沒有驗收批次。</p>}
+      <ul>{receiptPage.receipts.map(receipt => <li key={receipt.id}>
+        {receipt.enterprise_name}｜{receipt.title}｜{receipt.physical_batch_label ?? '批次未標記'}｜驗收 {receipt.quantity} 份｜未分配 {receipt.available_quantity} 份
+        {receipt.physical_expires_on && `｜效期 ${receipt.physical_expires_on}`}
+        {'｜'}{new Date(receipt.verified_at).toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei' })}
+        {receipt.expired && <span>｜已過期</span>}
+        {receipt.reference_note && <details>
+          <summary>查看驗收紀錄</summary>
+          <p style={{whiteSpace: 'pre-wrap', overflowWrap: 'anywhere'}}>{receipt.reference_note}</p>
+        </details>}
+        {receipt.catalog_draft_id ? <span>｜已連結目錄草稿</span> : !receipt.expired &&
+          <button type="button" disabled={busy} onClick={() => linkBatch(receipt.id)}>連結至目錄草稿</button>}
+
+      </li>)}</ul>
+      <button type="button" disabled={busy || offset === 0} onClick={() => changePage(offset - pageSize)}>上一頁</button>
+      <button type="button" disabled={busy || !receiptPage.has_more} onClick={() => changePage(offset + pageSize)}>下一頁</button>
+    </>}
+    {notice && <p role="status">{notice}</p>}
+  </section>;
+}
