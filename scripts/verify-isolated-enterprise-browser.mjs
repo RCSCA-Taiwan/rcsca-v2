@@ -280,6 +280,25 @@ try {
   const voidMemberCard=packingPage.getByRole('listitem').filter({has:packingPage.getByRole('heading',{name:voidTitle,level:3,exact:true})});
   await expect(voidMemberCard.locator('code')).toBeVisible();
 
+  const bookingPanel=packingPage.getByRole('region',{name:'服務預約',exact:true});
+  const voidBooking=bookingPanel.getByRole('article').filter({has:packingPage.getByRole('heading',{name:voidTitle,exact:true})});
+  const tomorrow=sql(`select to_char((now() at time zone 'Asia/Taipei')::date+1,'YYYY-MM-DD')`);
+  const desiredTime=voidBooking.getByLabel('希望時段（台灣時間）');
+  for (const hour of ['10','11']) {
+    await desiredTime.fill(`${tomorrow}T${hour}:00`);
+    await voidBooking.getByRole('button',{name:'提出預約',exact:true}).click();
+    await expect(voidBooking).toContainText('待企業回覆');
+    packingPage.once('dialog',dialog=>dialog.accept());
+    await voidBooking.getByRole('button',{name:'撤回預約',exact:true}).click();
+    await expect(bookingPanel.getByRole('status')).toHaveText('已撤回預約，可以提出新時段。');
+  }
+  await voidBooking.getByText('先前提出的時段',{exact:true}).click();
+  await expect(voidBooking.getByRole('listitem')).toHaveCount(1);
+  await expect(voidBooking.getByRole('listitem')).toContainText('已撤回');
+  expect(packingBalance()).toBe(balanceBeforeVoid-50);
+  await expect(voidMemberCard.locator('code')).toBeVisible();
+  console.log('PASS: mobile service booking withdrawal and a new request preserve voucher and points');
+
   await historyAdminPage.goto('http://127.0.0.1:3301/admin/rewards');
   const issuancePanel=historyAdminPage.getByRole('region',{name:'服務券發券紀錄',exact:true});
   await issuancePanel.getByRole('button',{name:'查詢發券紀錄',exact:true}).click();

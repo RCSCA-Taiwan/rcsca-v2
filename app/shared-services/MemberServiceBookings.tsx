@@ -96,8 +96,8 @@ export default function MemberServiceBookings({vouchers}: {vouchers: Voucher[]})
 
   if (!hasVouchers) return null;
   return (
-    <section>
-      <h2>服務預約</h2>
+    <section aria-labelledby="member-service-booking-heading">
+      <h2 id="member-service-booking-heading">服務預約</h2>
       <button type="button" disabled={busy} onClick={() => void refresh()}>重新查詢預約</button>
       {message && <p role="status">{message}</p>}
       {request && <button type="button" disabled={busy} onClick={() => void submit(request.p_issuance, '')}>重試原預約</button>}
