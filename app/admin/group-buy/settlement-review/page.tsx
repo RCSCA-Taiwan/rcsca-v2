@@ -19,6 +19,7 @@ type Review = {
   status: string;
   draft_readiness: string;
   settlement_snapshot: {id:string; captured_at:string; product_net:number; shipping_balance:number; matches_current_review:boolean} | null;
+  prior_settlement_snapshots: {id:string; captured_at:string; product_net:number; shipping_balance:number; matches_current_review:boolean}[];
   verified_order_count: number; eligible_order_count: number;
   gross_product_receipts: number; refunded_product_amount: number;
   gross_shipping_receipts: number; refunded_shipping_amount: number; shipping_balance: number;
@@ -141,6 +142,14 @@ export default function GroupBuyFormalSettlementPage() {
                 <dt>快照運費餘額</dt><dd>{currency.format(snapshot.shipping_balance)}</dd>
               </dl>
             </> : <p>目前沒有結算快照。</p>}
+            {!!review.prior_settlement_snapshots?.length && <details>
+              <summary>先前結算快照（最近 10 筆）</summary>
+              <ul>{review.prior_settlement_snapshots.map(item => <li key={item.id}>
+                <p style={{overflowWrap:'anywhere'}}>{item.id}</p>
+                <p><time dateTime={item.captured_at}>{taipeiTime.format(new Date(item.captured_at))}</time></p>
+                <p>商品淨額 {currency.format(item.product_net)} · 運費餘額 {currency.format(item.shipping_balance)}</p>
+              </li>)}</ul>
+            </details>}
           </section>
           {review.held_orders.length > 0 && <>
             <h3>待處理訂單</h3>
