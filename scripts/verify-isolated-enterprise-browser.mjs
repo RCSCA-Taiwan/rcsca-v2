@@ -403,6 +403,25 @@ try {
   expect(sql(`select count(*) from public.group_buy_v2_settlements where proposal_id='${settlementCampaign}'`)).toBe('0');
   console.log('PASS: mobile formal settlement snapshot preserves product and shipping totals and flags a newer reconciliation');
 
+  const secondSnapshot=sql(`select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
+    select private.group_buy_capture_formal_settlement_snapshot_v2('${settlementCampaign}','${randomUUID()}');`).split('\n').at(-1);
+  expect(secondSnapshot).toMatch(/^[a-f0-9-]{36}$/);
+  expect(secondSnapshot).not.toBe(snapshotId);
+  await settlementCampaignButton.click();
+  await expect(snapshotPanel.getByText('與目前查核相符',{exact:true})).toBeVisible();
+  await expect(snapshotPanel.getByText(secondSnapshot,{exact:true})).toBeVisible();
+  const historyToggle=snapshotPanel.getByText('先前結算快照（最近 10 筆）',{exact:true});
+  await expect(snapshotPanel.getByText(snapshotId,{exact:true})).toBeHidden();
+  await historyToggle.click();
+  const priorSnapshot=snapshotPanel.getByRole('listitem').filter({hasText:snapshotId});
+  await expect(priorSnapshot).toContainText(/商品淨額.*600.*運費餘額.*120/);
+  await expect(priorSnapshot.locator('time')).toHaveAttribute('datetime',/\d{4}-\d{2}-\d{2}T/);
+  expect(await snapshotPanel.evaluate(section=>section.scrollWidth<=section.clientWidth+1)).toBe(true);
+  expect(sql(`select count(*) from private.group_buy_v2_formal_settlement_snapshots where proposal_id='${settlementCampaign}'`)).toBe('2');
+  expect(sql(`select count(*) from public.group_buy_v2_settlements where proposal_id='${settlementCampaign}'`)).toBe('0');
+  console.log('PASS: mobile settlement snapshot history shows original amounts after a newer snapshot without creating a settlement');
+
+
   sql(`delete from public.group_buy_v2_staff_permissions where user_id='${historyAdmin.id}' and permission='approve_settlement';`);
   await loadSettlementCampaigns.click();
   await expect(historyAdminPage.getByText('無法讀取檔次，請確認管理員帳號具有團購結算權限後重試。',{exact:true})).toBeVisible();
