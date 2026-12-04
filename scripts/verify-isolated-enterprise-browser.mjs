@@ -382,6 +382,27 @@ try {
   await expect(settlementDetails.getByText('Private shipping evidence fixture',{exact:true})).toHaveCount(0);
   expect(sql(`select count(*) from private.group_buy_v2_shipping_reconciliations where proposal_id='${settlementCampaign}'`)).toBe('1');
 
+  const snapshotPanel=settlementDetails.getByRole('region',{name:'最近一次結算快照',exact:true});
+  await expect(snapshotPanel.getByText('目前沒有結算快照。',{exact:true})).toBeVisible();
+  const snapshotId=sql(`select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
+    select private.group_buy_capture_formal_settlement_snapshot_v2('${settlementCampaign}','${randomUUID()}');`).split('\n').at(-1);
+  expect(snapshotId).toMatch(/^[a-f0-9-]{36}$/);
+  await settlementCampaignButton.click();
+  await expect(snapshotPanel.getByText('與目前查核相符',{exact:true})).toBeVisible();
+  await expect(snapshotPanel.getByText(snapshotId,{exact:true})).toBeVisible();
+  await expect.poll(()=>snapshotPanel.getByText('快照商品淨額',{exact:true}).evaluate(label=>label.nextElementSibling?.textContent)).toMatch(/600/);
+  await expect.poll(()=>snapshotPanel.getByText('快照運費餘額',{exact:true}).evaluate(label=>label.nextElementSibling?.textContent)).toMatch(/120/);
+
+  sql(`select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
+    select private.group_buy_record_shipping_reconciliation_v2('${settlementCampaign}','${randomUUID()}',120,0,'Independent second shipping check');`);
+  await settlementCampaignButton.click();
+  await expect(snapshotPanel.getByText('與目前查核不同，須重新確認',{exact:true})).toBeVisible();
+  await expect(snapshotPanel.getByText(snapshotId,{exact:true})).toBeVisible();
+  await expect.poll(()=>snapshotPanel.getByText('快照商品淨額',{exact:true}).evaluate(label=>label.nextElementSibling?.textContent)).toMatch(/600/);
+  expect(sql(`select count(*) from private.group_buy_v2_formal_settlement_snapshots where proposal_id='${settlementCampaign}'`)).toBe('1');
+  expect(sql(`select count(*) from public.group_buy_v2_settlements where proposal_id='${settlementCampaign}'`)).toBe('0');
+  console.log('PASS: mobile formal settlement snapshot preserves product and shipping totals and flags a newer reconciliation');
+
   sql(`delete from public.group_buy_v2_staff_permissions where user_id='${historyAdmin.id}' and permission='approve_settlement';`);
   await loadSettlementCampaigns.click();
   await expect(historyAdminPage.getByText('無法讀取檔次，請確認管理員帳號具有團購結算權限後重試。',{exact:true})).toBeVisible();

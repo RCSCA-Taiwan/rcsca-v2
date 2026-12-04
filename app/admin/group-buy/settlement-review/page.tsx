@@ -130,16 +130,18 @@ export default function GroupBuyFormalSettlementPage() {
           {(review.status === 'estimated' || review.status === 'negative') && !shipping?.matches_current_review &&
             <ShippingReconciliationForm key={selection.campaign.id} proposalId={selection.campaign.id}
               disabled={busy} onRecorded={() => loadReview(selection.campaign, true)} />}
-          <h3>最近一次結算快照</h3>
-          {snapshot ? <>
-            <p>{snapshot.matches_current_review ? '與目前查核相符' : '與目前查核不同，須重新確認'}</p>
-            <dl>
-              <dt>快照編號</dt><dd style={{overflowWrap:'anywhere'}}>{snapshot.id}</dd>
-              <dt>保存時間（台灣時間）</dt><dd><time dateTime={snapshot.captured_at}>{taipeiTime.format(new Date(snapshot.captured_at))}</time></dd>
-              <dt>快照商品淨額</dt><dd>{currency.format(snapshot.product_net)}</dd>
-              <dt>快照運費餘額</dt><dd>{currency.format(snapshot.shipping_balance)}</dd>
-            </dl>
-          </> : <p>目前沒有結算快照。</p>}
+          <section aria-labelledby="latest-settlement-snapshot">
+            <h3 id="latest-settlement-snapshot">最近一次結算快照</h3>
+            {snapshot ? <>
+              <p>{snapshot.matches_current_review ? '與目前查核相符' : '與目前查核不同，須重新確認'}</p>
+              <dl>
+                <dt>快照編號</dt><dd style={{overflowWrap:'anywhere'}}>{snapshot.id}</dd>
+                <dt>保存時間（台灣時間）</dt><dd><time dateTime={snapshot.captured_at}>{taipeiTime.format(new Date(snapshot.captured_at))}</time></dd>
+                <dt>快照商品淨額</dt><dd>{currency.format(snapshot.product_net)}</dd>
+                <dt>快照運費餘額</dt><dd>{currency.format(snapshot.shipping_balance)}</dd>
+              </dl>
+            </> : <p>目前沒有結算快照。</p>}
+          </section>
           {review.held_orders.length > 0 && <>
             <h3>待處理訂單</h3>
             <ul>{review.held_orders.map(order => <li key={order.order_id}>
