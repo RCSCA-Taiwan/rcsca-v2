@@ -436,6 +436,10 @@ try {
   await historyToggle.click();
   const priorSnapshot=snapshotPanel.getByRole('listitem').filter({hasText:snapshotId});
   await expect(priorSnapshot).toContainText(/商品淨額.*600.*運費餘額.*120/);
+  await priorSnapshot.getByRole('button',{name:'查看快照金額明細',exact:true}).click();
+  const priorBreakdown=priorSnapshot.locator('dl[aria-label="快照金額明細"]');
+  await expect(priorBreakdown).toContainText(/運費實收.*120/);
+  await expect(priorBreakdown).toContainText(/基本費.*1,?000/);
   await expect(priorSnapshot.locator('time')).toHaveAttribute('datetime',/\d{4}-\d{2}-\d{2}T/);
   expect(await snapshotPanel.evaluate(section=>section.scrollWidth<=section.clientWidth+1)).toBe(true);
   expect(sql(`select count(*) from private.group_buy_v2_formal_settlement_snapshots where proposal_id='${settlementCampaign}'`)).toBe('2');

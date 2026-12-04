@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(124);
+select plan(127);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -307,11 +307,17 @@ select results_eq(
  $expected$values (current_setting('test.formal_snapshot'),380::numeric)$expected$,
  'previous snapshot remains visible with its original amount');
 set local role authenticated;
+select is((public.admin_group_buy_snapshot_breakdown_v2('f2000000-0000-4000-8000-000000000042',current_setting('test.formal_snapshot')::uuid)->>'gross_shipping_receipts')::numeric,
+ 120::numeric,'historical breakdown returns saved shipping receipts');
+select is(public.admin_group_buy_snapshot_breakdown_v2(gen_random_uuid(),current_setting('test.formal_snapshot')::uuid),
+ null::jsonb,'breakdown requires the snapshot to belong to the selected campaign');
 select is(public.admin_capture_group_buy_settlement_snapshot_v2('f2000000-0000-4000-8000-000000000042','f4700000-0000-4000-8000-000000000008','{}'::jsonb),
  current_setting('test.second_formal_snapshot')::uuid,'authenticated settlement staff can retry the saved snapshot through the admin RPC');
 select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
 select throws_ok($q$select public.admin_capture_group_buy_settlement_snapshot_v2('f2000000-0000-4000-8000-000000000042','f4700000-0000-4000-8000-000000000008','{}'::jsonb)$q$,
  'P0001','group_buy_settlement_staff_required','unprivileged caller cannot retrieve a snapshot by retrying');
+select throws_ok($q$select public.admin_group_buy_snapshot_breakdown_v2('f2000000-0000-4000-8000-000000000042',current_setting('test.formal_snapshot')::uuid)$q$,
+ 'P0001','group_buy_settlement_staff_required','unprivileged member cannot read saved amounts');
 reset role;
 select * from finish();
 rollback;

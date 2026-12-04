@@ -2,6 +2,7 @@
 
 import {useRef, useState, useSyncExternalStore} from 'react';
 import type {Json} from '../../../../lib/database.types';
+import SnapshotBreakdown from './SnapshotBreakdown';
 import ShippingOrderBreakdown from './ShippingOrderBreakdown';
 import ShippingReconciliationForm from './ShippingReconciliationForm';
 import SiteHeader from '../../../SiteHeader';
@@ -182,6 +183,7 @@ export default function GroupBuyFormalSettlementPage() {
                 <dt>快照商品淨額</dt><dd>{currency.format(snapshot.product_net)}</dd>
                 <dt>快照運費餘額</dt><dd>{currency.format(snapshot.shipping_balance)}</dd>
               </dl>
+              <SnapshotBreakdown key={snapshot.id} proposalId={selection.campaign.id} snapshotId={snapshot.id} />
             </> : <p>目前沒有結算快照。</p>}
             {!!review.prior_settlement_snapshots?.length && <details>
               <summary>先前結算快照（最近 10 筆）</summary>
@@ -189,6 +191,7 @@ export default function GroupBuyFormalSettlementPage() {
                 <p style={{overflowWrap:'anywhere'}}>{item.id}</p>
                 <p><time dateTime={item.captured_at}>{taipeiTime.format(new Date(item.captured_at))}</time></p>
                 <p>商品淨額 {currency.format(item.product_net)} · 運費餘額 {currency.format(item.shipping_balance)}</p>
+                <SnapshotBreakdown proposalId={selection.campaign.id} snapshotId={item.id} />
               </li>)}</ul>
             </details>}
           </section>

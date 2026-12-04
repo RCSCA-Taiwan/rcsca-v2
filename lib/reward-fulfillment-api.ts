@@ -8,6 +8,7 @@ type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Fun
  admin_group_buy_formal_settlement_campaigns_v2:{Args:{p_offset:number};Returns:{id:string;title:string;status:string;scheduled_week:string|null;weekly_slot:number|null}[]};
  admin_record_group_buy_shipping_reconciliation_v2:{Args:{p_proposal:string;p_request:string;p_received:number;p_refunded:number;p_evidence:string};Returns:string};
  admin_group_buy_shipping_orders_v2:{Args:{p_proposal:string;p_offset:number};Returns:{order_id:string;received:number;refunded:number;balance:number}[]};
+ admin_group_buy_snapshot_breakdown_v2:{Args:{p_proposal:string;p_snapshot:string};Returns:{verified_order_count:number|null;eligible_order_count:number|null;gross_product_receipts:number|null;refunded_product_amount:number|null;base_fee:number|null;per_order_fee:number|null;service_fee:number|null;gross_shipping_receipts:number|null;refunded_shipping_amount:number|null}|null};
  admin_capture_group_buy_settlement_snapshot_v2:{Args:{p_proposal:string;p_request:string;p_expected_review:Json};Returns:string};
  admin_group_buy_formal_settlement_review_v2:{Args:{p_proposal:string};Returns:Json};
  admin_group_buy_preview_settlement_v2:{Args:{p_proposal:string};Returns:Json};
