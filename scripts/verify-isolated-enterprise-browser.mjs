@@ -385,6 +385,11 @@ try {
   const snapshotPanel=settlementDetails.getByRole('region',{name:'最近一次結算快照',exact:true});
   await expect(snapshotPanel.getByText('目前沒有結算快照。',{exact:true})).toBeVisible();
   const saveSnapshot=snapshotPanel.getByRole('button',{name:'保存結算快照',exact:true});
+  sql(`select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
+    select private.group_buy_record_shipping_reconciliation_v2('${settlementCampaign}','${randomUUID()}',120,0,'Shipping reviewed in another session');`);
+  await saveSnapshot.click();
+  await expect(historyAdminPage.getByText('查核內容已變更。請確認更新後的內容，再保存快照。',{exact:true})).toBeVisible();
+  expect(sql(`select count(*) from private.group_buy_v2_formal_settlement_snapshots where proposal_id='${settlementCampaign}'`)).toBe('0');
   const captureEndpoint='**/rest/v1/rpc/admin_capture_group_buy_settlement_snapshot_v2';
   // Simulate a committed save whose response never reaches the browser.
   await historyAdminPage.route(captureEndpoint,async route=>{

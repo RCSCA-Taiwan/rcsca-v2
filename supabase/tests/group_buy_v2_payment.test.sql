@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(123);
+select plan(124);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -290,11 +290,14 @@ select ok(not has_function_privilege('authenticated','private.group_buy_capture_
  'snapshot stays internal');
 select is((public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')->'settlement_snapshot'->>'matches_current_review')::boolean,false,'shipping change makes the snapshot stale');
 select is((public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')->'settlement_snapshot'->>'product_net')::numeric,380::numeric,'stale snapshot retains the original product total');
+select set_config('test.previous_review',public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')::text,true);
 select private.group_buy_record_shipping_reconciliation_v2('f2000000-0000-4000-8000-000000000042',
  'f4700000-0000-4000-8000-000000000007',120,10,'Verified shipping again');
 set local role authenticated;
+select throws_ok($q$select public.admin_capture_group_buy_settlement_snapshot_v2('f2000000-0000-4000-8000-000000000042','f4700000-0000-4000-8000-000000000008',current_setting('test.previous_review')::jsonb)$q$,
+ 'P0001','group_buy_settlement_snapshot_review_changed','stale review cannot save after shipping reconciliation changes');
 select set_config('test.second_formal_snapshot',public.admin_capture_group_buy_settlement_snapshot_v2(
- 'f2000000-0000-4000-8000-000000000042','f4700000-0000-4000-8000-000000000008')::text,true);
+ 'f2000000-0000-4000-8000-000000000042','f4700000-0000-4000-8000-000000000008',public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042'))::text,true);
 reset role;
 select is(public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')
  ->'settlement_snapshot'->>'id',current_setting('test.second_formal_snapshot'),'latest snapshot is shown separately');
@@ -304,10 +307,10 @@ select results_eq(
  $expected$values (current_setting('test.formal_snapshot'),380::numeric)$expected$,
  'previous snapshot remains visible with its original amount');
 set local role authenticated;
-select is(public.admin_capture_group_buy_settlement_snapshot_v2('f2000000-0000-4000-8000-000000000042','f4700000-0000-4000-8000-000000000008'),
+select is(public.admin_capture_group_buy_settlement_snapshot_v2('f2000000-0000-4000-8000-000000000042','f4700000-0000-4000-8000-000000000008','{}'::jsonb),
  current_setting('test.second_formal_snapshot')::uuid,'authenticated settlement staff can retry the saved snapshot through the admin RPC');
 select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
-select throws_ok($q$select public.admin_capture_group_buy_settlement_snapshot_v2('f2000000-0000-4000-8000-000000000042','f4700000-0000-4000-8000-000000000008')$q$,
+select throws_ok($q$select public.admin_capture_group_buy_settlement_snapshot_v2('f2000000-0000-4000-8000-000000000042','f4700000-0000-4000-8000-000000000008','{}'::jsonb)$q$,
  'P0001','group_buy_settlement_staff_required','unprivileged caller cannot retrieve a snapshot by retrying');
 reset role;
 select * from finish();

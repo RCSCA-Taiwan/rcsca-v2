@@ -1,6 +1,7 @@
 'use client';
 
 import {useRef, useState, useSyncExternalStore} from 'react';
+import type {Json} from '../../../../lib/database.types';
 import ShippingOrderBreakdown from './ShippingOrderBreakdown';
 import ShippingReconciliationForm from './ShippingReconciliationForm';
 import SiteHeader from '../../../SiteHeader';
@@ -14,6 +15,7 @@ const currency = new Intl.NumberFormat('zh-TW', {style: 'currency', currency: 'T
 const taipeiTime = new Intl.DateTimeFormat('zh-TW', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Taipei',
 });
+type SnapshotRequest = {p_proposal: string; p_request: string; p_expected_review: Json};
 type Campaign = {id: string; title: string; status: string; scheduled_week: string | null; weekly_slot: number | null};
 type Review = {
   status: string;
@@ -54,15 +56,15 @@ export default function GroupBuyFormalSettlementPage() {
   const [message, setMessage] = useState('');
 
   const savingSnapshot = useRef(false);
-  const [snapshotRequests, setSnapshotRequests] = useState<Record<string, string | undefined>>({});
+  const [snapshotRequests, setSnapshotRequests] = useState<Record<string, SnapshotRequest | undefined>>({});
 
-  async function saveSnapshot(campaign: Campaign) {
+  async function saveSnapshot(campaign: Campaign, review: Review) {
     if (busy || savingSnapshot.current) return;
-    const request = {
-      p_proposal: campaign.id, p_request: snapshotRequests[campaign.id] ?? crypto.randomUUID(),
+    const request = snapshotRequests[campaign.id] ?? {
+      p_proposal: campaign.id, p_request: crypto.randomUUID(), p_expected_review: review as unknown as Json,
     };
     savingSnapshot.current = true;
-    setSnapshotRequests(previous => ({...previous, [campaign.id]: request.p_request}));
+    setSnapshotRequests(previous => ({...previous, [campaign.id]: request}));
     setBusy(true);
     setMessage('');
     try {
@@ -73,7 +75,9 @@ export default function GroupBuyFormalSettlementPage() {
       } else if (error?.code === 'P0001') {
         setSnapshotRequests(previous => ({...previous, [campaign.id]: undefined}));
         await loadReview(campaign);
-        setMessage('快照未保存。請確認結算權限及最新查核狀態。');
+        setMessage(error.message === 'group_buy_settlement_snapshot_review_changed'
+          ? '查核內容已變更。請確認更新後的內容，再保存快照。'
+          : '快照未保存。請確認結算權限及最新查核狀態。');
       } else {
         setMessage('保存結果未確認，可重試原快照請求。');
       }
@@ -167,7 +171,7 @@ export default function GroupBuyFormalSettlementPage() {
             <h3 id="latest-settlement-snapshot">最近一次結算快照</h3>
             {(snapshotRequests[selection.campaign.id] ||
               (review.draft_readiness === 'ready' && !snapshot?.matches_current_review)) &&
-              <button type="button" disabled={busy} onClick={() => void saveSnapshot(selection.campaign)}>
+              <button type="button" disabled={busy} onClick={() => void saveSnapshot(selection.campaign, review)}>
                 {snapshotRequests[selection.campaign.id] ? '重試保存結算快照' : '保存結算快照'}
               </button>}
             {snapshot ? <>
