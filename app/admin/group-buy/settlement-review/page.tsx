@@ -1,6 +1,6 @@
 'use client';
 
-import {useState, useSyncExternalStore} from 'react';
+import {useRef, useState, useSyncExternalStore} from 'react';
 import ShippingOrderBreakdown from './ShippingOrderBreakdown';
 import ShippingReconciliationForm from './ShippingReconciliationForm';
 import SiteHeader from '../../../SiteHeader';
@@ -53,6 +53,38 @@ export default function GroupBuyFormalSettlementPage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
+  const savingSnapshot = useRef(false);
+  const [snapshotRequests, setSnapshotRequests] = useState<Record<string, string | undefined>>({});
+
+  async function saveSnapshot(campaign: Campaign) {
+    if (busy || savingSnapshot.current) return;
+    const request = {
+      p_proposal: campaign.id, p_request: snapshotRequests[campaign.id] ?? crypto.randomUUID(),
+    };
+    savingSnapshot.current = true;
+    setSnapshotRequests(previous => ({...previous, [campaign.id]: request.p_request}));
+    setBusy(true);
+    setMessage('');
+    try {
+      const {data, error} = await getFulfillmentClient().rpc('admin_capture_group_buy_settlement_snapshot_v2', request);
+      if (data && !error) {
+        setSnapshotRequests(previous => ({...previous, [campaign.id]: undefined}));
+        await loadReview(campaign, '結算快照已保存。');
+      } else if (error?.code === 'P0001') {
+        setSnapshotRequests(previous => ({...previous, [campaign.id]: undefined}));
+        await loadReview(campaign);
+        setMessage('快照未保存。請確認結算權限及最新查核狀態。');
+      } else {
+        setMessage('保存結果未確認，可重試原快照請求。');
+      }
+    } catch {
+      setMessage('保存結果未確認，可重試原快照請求。');
+    } finally {
+      savingSnapshot.current = false;
+      setBusy(false);
+    }
+  }
+
   async function loadCampaigns(nextOffset: number) {
     setBusy(true);
     setMessage('');
@@ -71,16 +103,16 @@ export default function GroupBuyFormalSettlementPage() {
     }
   }
 
-  async function loadReview(campaign: Campaign, recorded = false) {
+  async function loadReview(campaign: Campaign, confirmation = '') {
     setBusy(true);
-    setMessage(recorded ? '運費核對已登錄。' : '');
+    setMessage(confirmation);
     setSelection(null);
     try {
       const {data, error} = await getFulfillmentClient().rpc('admin_group_buy_formal_settlement_review_v2', {p_proposal: campaign.id});
       if (error || !data) throw error ?? new Error('Settlement review unavailable');
       setSelection({campaign, review: data as unknown as Review});
     } catch {
-      setMessage(recorded ? '運費核對已登錄。請重新讀取查核結果。' : '無法讀取結算查核。請重新查詢檔次，並確認結算權限及核定費率。');
+      setMessage(confirmation ? confirmation + '請重新讀取查核結果。' : '無法讀取結算查核。請重新查詢檔次，並確認結算權限及核定費率。');
     } finally {
       setBusy(false);
     }
@@ -130,9 +162,14 @@ export default function GroupBuyFormalSettlementPage() {
           </> : <p>目前沒有運費核對紀錄。</p>}
           {(review.status === 'estimated' || review.status === 'negative') && !shipping?.matches_current_review &&
             <ShippingReconciliationForm key={selection.campaign.id} proposalId={selection.campaign.id}
-              disabled={busy} onRecorded={() => loadReview(selection.campaign, true)} />}
+              disabled={busy} onRecorded={() => loadReview(selection.campaign, '運費核對已登錄。')} />}
           <section aria-labelledby="latest-settlement-snapshot">
             <h3 id="latest-settlement-snapshot">最近一次結算快照</h3>
+            {(snapshotRequests[selection.campaign.id] ||
+              (review.draft_readiness === 'ready' && !snapshot?.matches_current_review)) &&
+              <button type="button" disabled={busy} onClick={() => void saveSnapshot(selection.campaign)}>
+                {snapshotRequests[selection.campaign.id] ? '重試保存結算快照' : '保存結算快照'}
+              </button>}
             {snapshot ? <>
               <p>{snapshot.matches_current_review ? '與目前查核相符' : '與目前查核不同，須重新確認'}</p>
               <dl>
