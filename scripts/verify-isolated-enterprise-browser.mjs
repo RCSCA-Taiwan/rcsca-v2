@@ -202,6 +202,7 @@ try {
   sql(`update public.enterprises set status='approved' where id='${serviceEnterprise}';
     insert into public.enterprise_users(enterprise_id,user_id,role) values('${serviceEnterprise}','${receiptStaff.id}','editor');
     insert into private.enterprise_service_redemption_preview_v2(enterprise_id) values('${serviceEnterprise}');
+    insert into private.enterprise_service_member_preview_v2(user_id) values('${packingMember.id}');
     insert into public.enterprise_share_plans(id,enterprise_id,period_year,resource_type,title,approved_points,committed_quantity,status,valid_from,valid_until)
       values('${servicePlan}','${serviceEnterprise}',${packingYear},'service','Browser service receipt fixture',50,1,'accepted',
        (now() at time zone 'Asia/Taipei')::date-1,(now() at time zone 'Asia/Taipei')::date+2);
@@ -284,6 +285,7 @@ try {
   const voidBooking=bookingPanel.getByRole('article').filter({has:packingPage.getByRole('heading',{name:voidTitle,exact:true})});
   const tomorrow=sql(`select to_char((now() at time zone 'Asia/Taipei')::date+1,'YYYY-MM-DD')`);
   const desiredTime=voidBooking.getByLabel('希望時段（台灣時間）');
+  await expect(desiredTime, 'The isolated member and enterprise must both be enabled for booking').toBeVisible();
   for (const hour of ['10','11']) {
     await desiredTime.fill(`${tomorrow}T${hour}:00`);
     await voidBooking.getByRole('button',{name:'提出預約',exact:true}).click();
