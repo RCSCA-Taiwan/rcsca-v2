@@ -384,10 +384,26 @@ try {
 
   const snapshotPanel=settlementDetails.getByRole('region',{name:'最近一次結算快照',exact:true});
   await expect(snapshotPanel.getByText('目前沒有結算快照。',{exact:true})).toBeVisible();
-  const snapshotId=sql(`select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
-    select private.group_buy_capture_formal_settlement_snapshot_v2('${settlementCampaign}','${randomUUID()}');`).split('\n').at(-1);
+  const saveSnapshot=snapshotPanel.getByRole('button',{name:'保存結算快照',exact:true});
+  const captureEndpoint='**/rest/v1/rpc/admin_capture_group_buy_settlement_snapshot_v2';
+  // Simulate a committed save whose response never reaches the browser.
+  await historyAdminPage.route(captureEndpoint,async route=>{
+    const response=await route.fetch();
+    expect(response.ok()).toBe(true);
+    await route.abort();
+  },{times:1});
+  const initialCapture=historyAdminPage.waitForRequest(captureEndpoint);
+  await saveSnapshot.click();
+  const captureRequest=(await initialCapture).postDataJSON();
+  await expect(historyAdminPage.getByText('保存結果未確認，可重試原快照請求。',{exact:true})).toBeVisible();
+  expect(sql(`select count(*) from private.group_buy_v2_formal_settlement_snapshots where proposal_id='${settlementCampaign}'`)).toBe('1');
+  const repeatedCapture=historyAdminPage.waitForRequest(captureEndpoint);
+  await snapshotPanel.getByRole('button',{name:'重試保存結算快照',exact:true}).click();
+  expect((await repeatedCapture).postDataJSON()).toEqual(captureRequest);
+  await expect(historyAdminPage.getByText('結算快照已保存。',{exact:true})).toBeVisible();
+  const snapshotId=sql(`select id from private.group_buy_v2_formal_settlement_snapshots where proposal_id='${settlementCampaign}'`);
   expect(snapshotId).toMatch(/^[a-f0-9-]{36}$/);
-  await settlementCampaignButton.click();
+  await expect(saveSnapshot).toHaveCount(0);
   await expect(snapshotPanel.getByText('與目前查核相符',{exact:true})).toBeVisible();
   await expect(snapshotPanel.getByText(snapshotId,{exact:true})).toBeVisible();
   await expect.poll(()=>snapshotPanel.getByText('快照商品淨額',{exact:true}).evaluate(label=>label.nextElementSibling?.textContent)).toMatch(/600/);
@@ -403,11 +419,11 @@ try {
   expect(sql(`select count(*) from public.group_buy_v2_settlements where proposal_id='${settlementCampaign}'`)).toBe('0');
   console.log('PASS: mobile formal settlement snapshot preserves product and shipping totals and flags a newer reconciliation');
 
-  const secondSnapshot=sql(`select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
-    select private.group_buy_capture_formal_settlement_snapshot_v2('${settlementCampaign}','${randomUUID()}');`).split('\n').at(-1);
+  await saveSnapshot.click();
+  await expect(historyAdminPage.getByText('結算快照已保存。',{exact:true})).toBeVisible();
+  const secondSnapshot=sql(`select id from private.group_buy_v2_formal_settlement_snapshots
+    where proposal_id='${settlementCampaign}' and id<>'${snapshotId}'`);
   expect(secondSnapshot).toMatch(/^[a-f0-9-]{36}$/);
-  expect(secondSnapshot).not.toBe(snapshotId);
-  await settlementCampaignButton.click();
   await expect(snapshotPanel.getByText('與目前查核相符',{exact:true})).toBeVisible();
   await expect(snapshotPanel.getByText(secondSnapshot,{exact:true})).toBeVisible();
   const historyToggle=snapshotPanel.getByText('先前結算快照（最近 10 筆）',{exact:true});
