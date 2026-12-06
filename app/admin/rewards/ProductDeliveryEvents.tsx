@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useId, useRef, useState} from 'react';
 import {getFulfillmentClient} from '../../../lib/reward-fulfillment-api';
 
 type DeliveryEvent = {id: string; state: string; note: string; created_at: string};
@@ -24,6 +24,7 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
   const [events, setEvents] = useState<DeliveryEvent[]>();
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const actionId = useId();
   const inspecting = status === 'return_received';
   const closed = status === 'return_restocked' || status === 'return_refunded';
   const request = useRef<{id: string; state: string; note: string} | null>(null);
@@ -94,23 +95,22 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
           const data = new FormData(event.currentTarget);
           void submit(String(data.get('state')), String(data.get('note')).trim());
         }}>
-          <label>{inspecting ? '退件驗收結果' : '配送處理'}
-            <select name="state">
-              {inspecting ? (
-                <>
-                  <option value="return_refunded">{labels.return_refunded}</option>
-                  <option value="return_restocked">{labels.return_restocked}</option>
-                </>
-              ) : status === 'dispatched' ? (
-                <option value="delivery_exception">{labels.delivery_exception}</option>
-              ) : (
-                <>
-                  <option value="delivery_resumed">{labels.delivery_resumed}</option>
-                  <option value="return_received">{labels.return_received}</option>
-                </>
-              )}
-            </select>
-          </label>
+          <label htmlFor={actionId}>{inspecting ? '退件驗收結果' : '配送處理'}</label>
+          <select id={actionId} name="state">
+            {inspecting ? (
+              <>
+                <option value="return_refunded">{labels.return_refunded}</option>
+                <option value="return_restocked">{labels.return_restocked}</option>
+              </>
+            ) : status === 'dispatched' ? (
+              <option value="delivery_exception">{labels.delivery_exception}</option>
+            ) : (
+              <>
+                <option value="delivery_resumed">{labels.delivery_resumed}</option>
+                <option value="return_received">{labels.return_received}</option>
+              </>
+            )}
+          </select>
           <label>處理紀錄 <textarea name="note" required maxLength={500} /></label>
           <button type="submit" disabled={busy}>{inspecting ? '完成退件驗收' : '儲存配送紀錄'}</button>
         </form>
