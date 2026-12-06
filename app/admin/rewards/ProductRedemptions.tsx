@@ -3,6 +3,7 @@
 import {useEffect, useState} from 'react';
 import {getFulfillmentClient} from '../../../lib/reward-fulfillment-api';
 
+import ProductDeliveryEvents from './ProductDeliveryEvents';
 import ProductDeliveryDetails from './ProductDeliveryDetails';
 
 type Redemption = {
@@ -15,7 +16,7 @@ type Redemption = {
   tracking_reference: string | null;
 };
 
-const statusLabels: Record<string, string> = {reserved: '待出貨', dispatched: '已出貨', cancelled: '已取消'};
+const statusLabels: Record<string, string> = {reserved: '待出貨', dispatched: '已出貨', cancelled: '已取消', delivery_exception: '配送異常', return_received: '已收回退件，待驗收'};
 
 export default function ProductRedemptions() {
   const [rows, setRows] = useState<Redemption[]>([]);
@@ -77,6 +78,9 @@ export default function ProductRedemptions() {
           <p>兌換編號 {row.reservation_id}</p>
           {row.tracking_reference && <p>物流單號 {row.tracking_reference}</p>}
           {row.grouped && row.status !== 'cancelled' && <ProductDeliveryDetails key={row.status} orderId={row.reservation_id} pending={row.status === 'reserved'} />}
+          {row.grouped && ['dispatched', 'delivery_exception', 'return_received'].includes(row.status) && (
+            <ProductDeliveryEvents key={row.status} orderId={row.reservation_id} status={row.status} refresh={refresh} />
+          )}
           {row.status === 'reserved' && (
             <form onSubmit={event => {
               event.preventDefault();

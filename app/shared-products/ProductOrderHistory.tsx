@@ -18,6 +18,8 @@ const statusLabels: Record<string, string> = {
   reserved: '待出貨',
   dispatched: '已出貨',
   cancelled: '已取消',
+  delivery_exception: '配送異常，協會處理中',
+  return_received: '協會已收回退件，待驗收',
 };
 const date = new Intl.DateTimeFormat('zh-TW', {dateStyle: 'medium', timeZone: 'Asia/Taipei'});
 

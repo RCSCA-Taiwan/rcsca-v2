@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(97);
+select plan(114);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('af100000-0000-4000-8000-000000000001','stock-admin@example.invalid','{}'),
@@ -324,6 +324,45 @@ select ok(jsonb_array_length(public.admin_product_intake_receipt_page_v2('af3000
  'selected plan returns its receipts');
 select is(jsonb_array_length(public.admin_product_intake_receipt_page_v2(null,1000)->'receipts'),0,'offset after final page returns an empty result');
 select throws_ok('select public.admin_product_intake_receipt_page_v2(null,-1)','P0001','invalid_product_intake_page','negative offset rejected');
+reset role;
+create function pg_temp.delivery_event(p_n integer,p_state text,p_expected text default null,p_note text default '物流紀錄')
+returns void language sql as $$
+ select public.admin_record_product_delivery_event_v2(current_setting('test.preview_order')::uuid,
+   ('af900000-0000-4000-8000-'||lpad(p_n::text,12,'0'))::uuid,p_state,p_note,p_expected)
+$$;
+select ok(not has_function_privilege('anon','public.admin_product_delivery_events_v2(uuid)','EXECUTE'),'anon cannot read delivery events');
+select ok(not has_table_privilege('authenticated','private.enterprise_product_delivery_events_v2','SELECT'),'events remain private');
+set local role authenticated;
+select throws_ok($q$select pg_temp.delivery_event(1,'delivery_exception')$q$,'P0001','product_order_not_dispatched','reserved order cannot register delivery exception');
+select public.admin_update_enterprise_product_order_v2(current_setting('test.preview_order')::uuid,'dispatch','PREVIEW-RETURN');
+select throws_ok($q$select pg_temp.delivery_event(2,'return_received')$q$,'P0001','invalid_product_delivery_transition','return requires an open delivery exception');
+select lives_ok($q$select pg_temp.delivery_event(1,'delivery_exception')$q$,'admin records delivery exception');
+select lives_ok($q$select pg_temp.delivery_event(1,'delivery_exception')$q$,'retry retains the original event');
+select throws_ok($q$select pg_temp.delivery_event(1,'delivery_exception',null,'改寫')$q$,'P0001','product_delivery_event_mismatch','retry cannot rewrite audit note');
+select is((select count(*) from public.admin_product_delivery_events_v2(current_setting('test.preview_order')::uuid)),
+ 1::bigint,'exception recorded once');
+select is((select status from public.admin_enterprise_product_orders_v2() where reservation_id=current_setting('test.preview_order')::uuid),
+ 'delivery_exception','admin sees outstanding exception');
+select throws_ok($q$select pg_temp.delivery_event(2,'return_received')$q$,'P0001','product_delivery_event_changed','stale operator must refresh');
+select lives_ok($q$select pg_temp.delivery_event(2,'delivery_resumed',(
+ select id from public.admin_product_delivery_events_v2(current_setting('test.preview_order')::uuid) limit 1
+))$q$,'operator can resume delivery');
+select lives_ok($q$select pg_temp.delivery_event(3,'delivery_exception',(
+ select id from public.admin_product_delivery_events_v2(current_setting('test.preview_order')::uuid) limit 1
+))$q$,'resumed order can encounter a further exception');
+select lives_ok($q$select pg_temp.delivery_event(4,'return_received',(
+ select id from public.admin_product_delivery_events_v2(current_setting('test.preview_order')::uuid) limit 1
+))$q$,'operator records returned parcel');
+select throws_ok($q$select pg_temp.delivery_event(5,'delivery_resumed',(
+ select id from public.admin_product_delivery_events_v2(current_setting('test.preview_order')::uuid) limit 1
+))$q$,'P0001','invalid_product_delivery_transition','received return cannot go back into transit');
+select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+select is((select status from public.member_enterprise_product_orders_v2() where order_id=current_setting('test.preview_order')::uuid),
+ 'return_received','member sees returned parcel pending inspection');
+select throws_ok($q$select public.admin_product_delivery_events_v2(current_setting('test.preview_order')::uuid)$q$,
+ 'P0001','admin_required','member cannot read internal event details');
+select throws_ok($q$select pg_temp.delivery_event(5,'delivery_resumed')$q$,
+ 'P0001','admin_required','member cannot record delivery events');
 reset role;
 select * from finish();
 rollback;
