@@ -12,6 +12,7 @@ type Order = {
   status: string;
   tracking_reference: string | null;
   created_at: string;
+  point_refunds: {points: number; expires_at: string | null}[];
 };
 
 const statusLabels: Record<string, string> = {
@@ -25,6 +26,9 @@ const statusLabels: Record<string, string> = {
   return_refunded: '退件已結案，共享點已按原效期退回',
 };
 const date = new Intl.DateTimeFormat('zh-TW', {dateStyle: 'medium', timeZone: 'Asia/Taipei'});
+const expiry = new Intl.DateTimeFormat('zh-TW', {
+  dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Taipei',
+});
 
 export default function ProductOrderHistory() {
   const [orders, setOrders] = useState<Order[] | null>(null);
@@ -36,7 +40,7 @@ export default function ProductOrderHistory() {
     setOrders(null);
     setMessage('');
     try {
-      const {data, error} = await getFulfillmentClient().rpc('member_enterprise_product_orders_v2');
+      const {data, error} = await getFulfillmentClient().rpc('member_enterprise_product_order_history_v2');
       if (error) {
         setMessage(error.message === 'login_required' || error.code === '42501'
           ? '請登入查詢兌換紀錄。'
@@ -67,6 +71,12 @@ export default function ProductOrderHistory() {
                 <h3>{order.title}</h3>
                 <p>{date.format(new Date(order.created_at))} · {statusLabels[order.status] ?? order.status}</p>
                 <p>{order.quantity} 件 · {order.points} 點 · 運費 NT$ {order.fee_ntd}</p>
+                {order.point_refunds.map(refund => (
+                  <p key={refund.expires_at ?? 'no-expiry'}>
+                    已退回 {refund.points} 共享點
+                    {refund.expires_at && ` · 原效期截止 ${expiry.format(new Date(refund.expires_at))}`}
+                  </p>
+                ))}
                 <p>訂單編號 {order.order_id}</p>
                 {order.tracking_reference && <p>物流單號 {order.tracking_reference}</p>}
               </li>

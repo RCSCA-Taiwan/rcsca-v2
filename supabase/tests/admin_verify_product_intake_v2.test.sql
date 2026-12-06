@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(128);
+select plan(132);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('af100000-0000-4000-8000-000000000001','stock-admin@example.invalid','{}'),
@@ -415,6 +415,17 @@ select throws_ok($q$select public.admin_product_return_batches_v2(current_settin
 select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select is((select count(*) from public.admin_product_return_batches_v2(current_setting('test.preview_order')::uuid)
  where restocked and batch='BATCH-001'),1::bigint,'whole-order return history shows the original restocked batch');
+reset role;
+select ok(not has_function_privilege('anon','public.member_enterprise_product_order_history_v2()','EXECUTE'),
+ 'anonymous users cannot read point refund history');
+set local role authenticated;
+select is((select count(*) from public.member_enterprise_product_order_history_v2()),0::bigint,
+ 'another account cannot see refunded orders');
+select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+select is((select (point_refunds->0->>'points')::integer from public.member_enterprise_product_order_history_v2()
+ where order_id=current_setting('test.preview_order')::uuid),75,'returned order shows the posted points amount');
+select is((select jsonb_array_length(point_refunds) from public.member_enterprise_product_order_history_v2()
+ where order_id=current_setting('test.product_delivery')::uuid),1,'cancelled order shows its posted refund');
 reset role;
 select * from finish();
 rollback;

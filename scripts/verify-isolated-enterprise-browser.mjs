@@ -194,6 +194,7 @@ try {
   const packingHistory=packingPage.locator('section').filter({has:packingPage.getByRole('heading',{name:'我的商品兌換',exact:true})});
   await expect(packingHistory.getByRole('listitem').filter({hasText:packingDispatch})).toContainText('物流單號 00012345');
   await expect(packingHistory.getByRole('listitem').filter({hasText:packingCancel})).toContainText('已取消');
+  await expect(packingHistory.getByRole('listitem').filter({hasText:packingCancel})).toContainText('已退回 90 共享點');
   await expect(packingHistory.getByText('台北市測試路 1 號',{exact:true})).toHaveCount(0);
   const deliveryPanel=dispatchCard.getByRole('region',{name:'配送異常處理',exact:true});
   await deliveryPanel.getByLabel('處理紀錄',{exact:true}).fill('運送退回中');
@@ -218,6 +219,7 @@ try {
     where receipt_id in ('${packingItems[0].receipt}','${packingItems[1].receipt}') order by available_quantity`)).toBe('2\n4');
   await packingPage.getByRole('button',{name:'查詢兌換紀錄',exact:true}).click();
   await expect(packingHistory.getByRole('listitem').filter({hasText:packingDispatch})).toContainText('退件已結案，共享點已按原效期退回');
+  await expect(packingHistory.getByRole('listitem').filter({hasText:packingDispatch})).toContainText('已退回 90 共享點');
   await expect(packingHistory.getByText('A 留待處置，B 合格',{exact:true})).toHaveCount(0);
 
   // A separate staff account uses the real service receipt and member voucher pages.
