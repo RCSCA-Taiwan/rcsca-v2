@@ -9,6 +9,8 @@ const labels: Record<string, string> = {
   delivery_exception: '登錄配送異常',
   delivery_resumed: '確認恢復配送',
   return_received: '確認收到退件',
+  return_restocked: '全件驗收合格，回補庫存並退點',
+  return_refunded: '退回共享點，退件留待處置',
 };
 const date = new Intl.DateTimeFormat('zh-TW', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Taipei',
@@ -22,6 +24,8 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
   const [events, setEvents] = useState<DeliveryEvent[]>();
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const inspecting = status === 'return_received';
+  const closed = status === 'return_restocked' || status === 'return_refunded';
   const request = useRef<{id: string; state: string; note: string} | null>(null);
 
   useEffect(() => {
@@ -43,18 +47,28 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
     if (busy || !note) return;
     if (state === 'return_received' && !window.confirm('確定協會已實際收到整筆訂單的退件？')) return;
 
+    if (inspecting && !window.confirm(state === 'return_restocked'
+      ? '確定整筆退件的商品數量、批次、效期及狀況均通過驗收？將回補庫存並按原效期退回共享點。'
+      : '確定結案並按原效期退回共享點？這批退件將留待處置。')) return;
+
     if (request.current?.state !== state || request.current.note !== note) {
       request.current = {id: crypto.randomUUID(), state, note};
     }
     setBusy(true);
     setMessage('');
     try {
-      const {error} = await getFulfillmentClient().rpc('admin_record_product_delivery_event_v2', {
-        p_order: orderId, p_operation: request.current.id, p_state: state, p_note: note,
+      const client = getFulfillmentClient();
+      const args = {
+        p_order: orderId, p_operation: request.current.id, p_note: note,
         p_expected_event: events?.[0]?.id ?? null,
-      });
+      };
+      const {error} = inspecting
+        ? await client.rpc('admin_complete_product_return_v2', {...args, p_restock: state === 'return_restocked'})
+        : await client.rpc('admin_record_product_delivery_event_v2', {...args, p_state: state});
       if (error) {
-        setMessage('無法登錄配送處理，請核對目前狀態後再試。');
+        setMessage(error.message === 'product_return_batch_ineligible'
+          ? '原批次已過期或未通過庫存資格核對，請選擇退點並保留退件待處置。'
+          : '無法儲存處理結果，請核對最新紀錄後再試。');
       }
       await refresh();
     } catch {
@@ -74,15 +88,20 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
         </ul>
       )}
       {message && <p role="status">{message}</p>}
-      {events && status !== 'return_received' && (
+      {events && !closed && (
         <form onSubmit={event => {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
           void submit(String(data.get('state')), String(data.get('note')).trim());
         }}>
-          <label>配送處理
+          <label>{inspecting ? '退件驗收結果' : '配送處理'}
             <select name="state">
-              {status === 'dispatched' ? (
+              {inspecting ? (
+                <>
+                  <option value="return_refunded">{labels.return_refunded}</option>
+                  <option value="return_restocked">{labels.return_restocked}</option>
+                </>
+              ) : status === 'dispatched' ? (
                 <option value="delivery_exception">{labels.delivery_exception}</option>
               ) : (
                 <>
@@ -93,7 +112,7 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
             </select>
           </label>
           <label>處理紀錄 <textarea name="note" required maxLength={500} /></label>
-          <button type="submit" disabled={busy}>儲存配送紀錄</button>
+          <button type="submit" disabled={busy}>{inspecting ? '完成退件驗收' : '儲存配送紀錄'}</button>
         </form>
       )}
     </section>

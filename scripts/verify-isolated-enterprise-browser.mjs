@@ -195,6 +195,27 @@ try {
   await expect(packingHistory.getByRole('listitem').filter({hasText:packingDispatch})).toContainText('物流單號 00012345');
   await expect(packingHistory.getByRole('listitem').filter({hasText:packingCancel})).toContainText('已取消');
   await expect(packingHistory.getByText('台北市測試路 1 號',{exact:true})).toHaveCount(0);
+  const deliveryPanel=dispatchCard.getByRole('region',{name:'配送異常處理',exact:true});
+  await deliveryPanel.getByLabel('處理紀錄',{exact:true}).fill('運送退回中');
+  await deliveryPanel.getByRole('button',{name:'儲存配送紀錄',exact:true}).click();
+  await expect(dispatchCard).toContainText('配送異常');
+  await deliveryPanel.getByLabel('配送處理',{exact:true}).selectOption('return_received');
+  await deliveryPanel.getByLabel('處理紀錄',{exact:true}).fill('整箱已收回');
+  historyAdminPage.once('dialog',dialog=>dialog.accept());
+  await deliveryPanel.getByRole('button',{name:'儲存配送紀錄',exact:true}).click();
+  await expect(dispatchCard).toContainText('已收回退件，待驗收');
+  await deliveryPanel.getByLabel('退件驗收結果',{exact:true}).selectOption('return_restocked');
+  await deliveryPanel.getByLabel('處理紀錄',{exact:true}).fill('全部商品批次、效期及包裝均合格');
+  historyAdminPage.once('dialog',dialog=>dialog.accept());
+  await deliveryPanel.getByRole('button',{name:'完成退件驗收',exact:true}).click();
+  await expect(dispatchCard).toContainText('退件結案，已回補庫存及共享點');
+  expect(packingBalance()).toBe(300);
+  expect(sql(`select available_quantity from public.enterprise_reward_stock_v2
+    where receipt_id in ('${packingItems[0].receipt}','${packingItems[1].receipt}') order by available_quantity`)).toBe('4\n4');
+  await packingPage.getByRole('button',{name:'查詢兌換紀錄',exact:true}).click();
+  await expect(packingHistory.getByRole('listitem').filter({hasText:packingDispatch})).toContainText('退件已結案，共享點已按原效期退回');
+  await expect(packingHistory.getByText('全部商品批次、效期及包裝均合格',{exact:true})).toHaveCount(0);
+
   // A separate staff account uses the real service receipt and member voucher pages.
   const receiptStaff=await user('service-receipt-staff');
   const serviceEnterprise=packingItems[0].enterprise;

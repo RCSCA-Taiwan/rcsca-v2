@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(114);
+select plan(124);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('af100000-0000-4000-8000-000000000001','stock-admin@example.invalid','{}'),
@@ -363,6 +363,47 @@ select throws_ok($q$select public.admin_product_delivery_events_v2(current_setti
  'P0001','admin_required','member cannot read internal event details');
 select throws_ok($q$select pg_temp.delivery_event(5,'delivery_resumed')$q$,
  'P0001','admin_required','member cannot record delivery events');
+reset role;
+create function pg_temp.complete_product_return(p_n integer,p_restock boolean,p_expected text)
+returns void language sql as $$
+ select public.admin_complete_product_return_v2(current_setting('test.preview_order')::uuid,
+   ('afa00000-0000-4000-8000-'||lpad(p_n::text,12,'0'))::uuid,p_restock,'批次及數量驗收',p_expected)
+$$;
+select ok(not has_function_privilege('anon','public.admin_complete_product_return_v2(uuid,uuid,boolean,text,text)','EXECUTE'),
+ 'anon cannot complete product returns');
+select set_config('test.return_stock_before',available_quantity::text,true)
+ from public.enterprise_reward_stock_v2 where receipt_id='af400000-0000-4000-8000-000000000001';
+select set_config('test.return_event',(select id::text from private.enterprise_product_delivery_events_v2
+ where order_id=current_setting('test.preview_order')::uuid order by id desc limit 1),true);
+set local role authenticated;
+select throws_ok($q$select pg_temp.complete_product_return(1,true,current_setting('test.return_event'))$q$,
+ 'P0001','admin_required','member cannot complete their return');
+select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select throws_ok($q$select pg_temp.complete_product_return(1,true,'0')$q$,
+ 'P0001','product_delivery_event_changed','stale inspection cannot complete a return');
+select lives_ok($q$select pg_temp.complete_product_return(1,true,current_setting('test.return_event'))$q$,
+ 'approved inspection returns original allocation and points');
+select lives_ok($q$select pg_temp.complete_product_return(1,true,current_setting('test.return_event'))$q$,
+ 'inspection retry does not issue a second refund');
+select throws_ok($q$select pg_temp.complete_product_return(1,false,current_setting('test.return_event'))$q$,
+ 'P0001','product_delivery_event_mismatch','inspection retry cannot change its disposition');
+select is((select count(*) from public.admin_product_delivery_events_v2(current_setting('test.preview_order')::uuid) where state='return_restocked'),
+ 1::bigint,'stock disposition is recorded once');
+reset role;
+select is((select available_quantity from public.enterprise_reward_stock_v2 where receipt_id='af400000-0000-4000-8000-000000000001'),
+ current_setting('test.return_stock_before')::integer+1,'one inspected unit re-enters original stock');
+select results_eq(
+ $q$select t.points,t.expires_at from public.point_transactions t
+ join private.enterprise_product_order_lines_v2 l on l.reservation_id=t.source_id
+ where l.order_id=current_setting('test.preview_order')::uuid and t.source_type='enterprise_product_refund_v2'$q$,
+ $q$select p.points,p.points_expires_at from private.enterprise_product_points_v2 p
+ join private.enterprise_product_order_lines_v2 l on l.reservation_id=p.reservation_id
+ where l.order_id=current_setting('test.preview_order')::uuid$q$,
+ 'ledger contains one matching refund at original expiration');
+select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+set local role authenticated;
+select is((select status from public.member_enterprise_product_orders_v2() where order_id=current_setting('test.preview_order')::uuid),
+ 'return_restocked','member sees closed return');
 reset role;
 select * from finish();
 rollback;

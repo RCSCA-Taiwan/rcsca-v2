@@ -105,6 +105,7 @@ type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Fun
  admin_enterprise_service_issuance_details_v2:{Args:Record<PropertyKey,never>;Returns:{issuance_id:string;title:string;points:number;status:string;valid_until:string|null;refunded_points:number|null;points_expires_at:string|null;cancelled_at:string|null}[]};
  admin_cancel_service_issuance_receipt_v2:{Args:{p_issuance:string};Returns:{issuance_id:string;refunded_points:number;points_expires_at:string;cancelled_at:string}[]};
  admin_cancel_enterprise_service_issuance_v2:{Args:{p_issuance:string};Returns:undefined};
+ admin_complete_product_return_v2:{Args:{p_order:string;p_operation:string;p_restock:boolean;p_note:string;p_expected_event:string|null};Returns:undefined};
  admin_record_product_delivery_event_v2:{Args:{p_order:string;p_operation:string;p_state:string;p_note:string;p_expected_event:string|null};Returns:undefined};
  admin_product_delivery_events_v2:{Args:{p_order:string};Returns:{id:string;state:string;note:string;created_at:string}[]};
  admin_enterprise_product_orders_v2:{Args:Record<PropertyKey,never>;Returns:{reservation_id:string;title:string;quantity:number;points:number;status:string;tracking_reference:string|null}[]};
