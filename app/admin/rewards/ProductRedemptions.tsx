@@ -16,7 +16,7 @@ type Redemption = {
   tracking_reference: string | null;
 };
 
-const statusLabels: Record<string, string> = {reserved: '待出貨', dispatched: '已出貨', cancelled: '已取消', delivery_exception: '配送異常', return_received: '已收回退件，待驗收', return_restocked: '退件結案，已回補庫存及共享點', return_refunded: '退件結案，已退回共享點，未回補庫存'};
+const statusLabels: Record<string, string> = {reserved: '待出貨', dispatched: '已出貨', cancelled: '已取消', delivery_exception: '配送異常', return_received: '已收回退件，待驗收', return_restocked: '退件結案，已回補庫存及共享點', return_refunded: '退件結案，已退回共享點，未回補庫存', return_inspected: '退件結案，已按驗收結果回補'};
 
 export default function ProductRedemptions() {
   const [rows, setRows] = useState<Redemption[]>([]);
@@ -78,7 +78,7 @@ export default function ProductRedemptions() {
           <p>兌換編號 {row.reservation_id}</p>
           {row.tracking_reference && <p>物流單號 {row.tracking_reference}</p>}
           {row.grouped && row.status !== 'cancelled' && <ProductDeliveryDetails key={row.status} orderId={row.reservation_id} pending={row.status === 'reserved'} />}
-          {row.grouped && ['dispatched', 'delivery_exception', 'return_received', 'return_restocked', 'return_refunded'].includes(row.status) && (
+          {row.grouped && ['dispatched', 'delivery_exception', 'return_received', 'return_restocked', 'return_refunded', 'return_inspected'].includes(row.status) && (
             <ProductDeliveryEvents key={row.status} orderId={row.reservation_id} status={row.status} refresh={refresh} />
           )}
           {row.status === 'reserved' && (

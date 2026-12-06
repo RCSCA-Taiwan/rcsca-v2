@@ -204,17 +204,21 @@ try {
   historyAdminPage.once('dialog',dialog=>dialog.accept());
   await deliveryPanel.getByRole('button',{name:'儲存配送紀錄',exact:true}).click();
   await expect(dispatchCard).toContainText('已收回退件，待驗收');
-  await deliveryPanel.getByLabel('退件驗收結果',{exact:true}).selectOption('return_restocked');
-  await deliveryPanel.getByLabel('處理紀錄',{exact:true}).fill('全部商品批次、效期及包裝均合格');
+  await deliveryPanel.getByLabel('退件驗收結果',{exact:true}).selectOption('return_inspected');
+  await expect(deliveryPanel.getByText('PACK-A · 2 件 · 2099-12-31',{exact:true})).toBeVisible();
+  await deliveryPanel.getByRole('checkbox',{name:'Packing fixture B',exact:true}).check();
+  await deliveryPanel.getByLabel('處理紀錄',{exact:true}).fill('A 留待處置，B 合格');
   historyAdminPage.once('dialog',dialog=>dialog.accept());
   await deliveryPanel.getByRole('button',{name:'完成退件驗收',exact:true}).click();
-  await expect(dispatchCard).toContainText('退件結案，已回補庫存及共享點');
+  await expect(dispatchCard).toContainText('退件結案，已按驗收結果回補');
+  await expect(deliveryPanel).toContainText('Packing fixture A · 留待處置');
+  await expect(deliveryPanel).toContainText('Packing fixture B · 已回補');
   expect(packingBalance()).toBe(300);
   expect(sql(`select available_quantity from public.enterprise_reward_stock_v2
-    where receipt_id in ('${packingItems[0].receipt}','${packingItems[1].receipt}') order by available_quantity`)).toBe('4\n4');
+    where receipt_id in ('${packingItems[0].receipt}','${packingItems[1].receipt}') order by available_quantity`)).toBe('2\n4');
   await packingPage.getByRole('button',{name:'查詢兌換紀錄',exact:true}).click();
   await expect(packingHistory.getByRole('listitem').filter({hasText:packingDispatch})).toContainText('退件已結案，共享點已按原效期退回');
-  await expect(packingHistory.getByText('全部商品批次、效期及包裝均合格',{exact:true})).toHaveCount(0);
+  await expect(packingHistory.getByText('A 留待處置，B 合格',{exact:true})).toHaveCount(0);
 
   // A separate staff account uses the real service receipt and member voucher pages.
   const receiptStaff=await user('service-receipt-staff');

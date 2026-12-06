@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(124);
+select plan(128);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('af100000-0000-4000-8000-000000000001','stock-admin@example.invalid','{}'),
@@ -404,6 +404,17 @@ select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-00000000
 set local role authenticated;
 select is((select status from public.member_enterprise_product_orders_v2() where order_id=current_setting('test.preview_order')::uuid),
  'return_restocked','member sees closed return');
+reset role;
+select ok(not has_function_privilege('anon','public.admin_product_return_batches_v2(uuid)','EXECUTE'),
+ 'anon cannot read inspected batches');
+select ok(not has_function_privilege('authenticated','private.complete_product_return_v2(uuid,uuid,boolean,text,text,uuid[])','EXECUTE'),
+ 'authenticated role cannot invoke the internal return function');
+set local role authenticated;
+select throws_ok($q$select public.admin_product_return_batches_v2(current_setting('test.preview_order')::uuid)$q$,
+ 'P0001','admin_required','owner cannot read return batch audit');
+select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select is((select count(*) from public.admin_product_return_batches_v2(current_setting('test.preview_order')::uuid)
+ where restocked and batch='BATCH-001'),1::bigint,'whole-order return history shows the original restocked batch');
 reset role;
 select * from finish();
 rollback;

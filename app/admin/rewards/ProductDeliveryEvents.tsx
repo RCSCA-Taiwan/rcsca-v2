@@ -5,12 +5,16 @@ import {getFulfillmentClient} from '../../../lib/reward-fulfillment-api';
 
 type DeliveryEvent = {id: string; state: string; note: string; created_at: string};
 
+type ReturnBatch = {reservation_id: string; batch_id: string; title: string; batch: string | null;
+  quantity: number; expires_on: string | null; restocked: boolean | null};
+
 const labels: Record<string, string> = {
   delivery_exception: '登錄配送異常',
   delivery_resumed: '確認恢復配送',
   return_received: '確認收到退件',
   return_restocked: '全件驗收合格，回補庫存並退點',
   return_refunded: '退回共享點，退件留待處置',
+  return_inspected: '回補勾選的商品明細並退回共享點',
 };
 const date = new Intl.DateTimeFormat('zh-TW', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Taipei',
@@ -22,38 +26,57 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
   refresh: () => Promise<void>;
 }) {
   const [events, setEvents] = useState<DeliveryEvent[]>();
+  const [batches, setBatches] = useState<ReturnBatch[]>();
+  const [action, setAction] = useState('return_refunded');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const actionId = useId();
   const inspecting = status === 'return_received';
-  const closed = status === 'return_restocked' || status === 'return_refunded';
-  const request = useRef<{id: string; state: string; note: string} | null>(null);
+  const closed = status === 'return_restocked' || status === 'return_refunded' || status === 'return_inspected';
+  const request = useRef<{id: string; state: string; note: string; selection: string} | null>(null);
 
   useEffect(() => {
     let active = true;
     async function load() {
       try {
-        const {data, error} = await getFulfillmentClient().rpc('admin_product_delivery_events_v2', {p_order: orderId});
-        if (error) throw error;
-        if (active) setEvents(data ?? []);
+        const client = getFulfillmentClient();
+        const [history, inventory] = await Promise.all([
+          client.rpc('admin_product_delivery_events_v2', {p_order: orderId}),
+          inspecting || closed ? client.rpc('admin_product_return_batches_v2', {p_order: orderId}) : null,
+        ]);
+        if (history.error || inventory?.error) throw history.error ?? inventory?.error;
+        if (active) {
+          setEvents(history.data ?? []);
+          setBatches(inventory?.data ?? []);
+        }
       } catch {
         if (active) setMessage('無法讀取配送紀錄，請重新整理。');
       }
     }
     void load();
     return () => { active = false; };
-  }, [orderId]);
+  }, [orderId, inspecting, closed]);
 
-  async function submit(state: string, note: string) {
+  const lines = new Map<string, ReturnBatch[]>();
+  for (const batch of batches ?? []) {
+    const line = lines.get(batch.reservation_id) ?? [];
+    line.push(batch);
+    lines.set(batch.reservation_id, line);
+  }
+
+  async function submit(state: string, note: string, selected: string[]) {
     if (busy || !note) return;
     if (state === 'return_received' && !window.confirm('確定協會已實際收到整筆訂單的退件？')) return;
 
     if (inspecting && !window.confirm(state === 'return_restocked'
       ? '確定整筆退件的商品數量、批次、效期及狀況均通過驗收？將回補庫存並按原效期退回共享點。'
-      : '確定結案並按原效期退回共享點？這批退件將留待處置。')) return;
+      : state === 'return_inspected'
+        ? `確定回補勾選的 ${selected.length} 項商品明細，其餘留待處置，並按原效期退回整筆共享點？`
+        : '確定結案並按原效期退回共享點？這批退件將留待處置。')) return;
 
-    if (request.current?.state !== state || request.current.note !== note) {
-      request.current = {id: crypto.randomUUID(), state, note};
+    const selection = selected.sort().join(',');
+    if (request.current?.state !== state || request.current.note !== note || request.current.selection !== selection) {
+      request.current = {id: crypto.randomUUID(), state, note, selection};
     }
     setBusy(true);
     setMessage('');
@@ -63,12 +86,14 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
         p_order: orderId, p_operation: request.current.id, p_note: note,
         p_expected_event: events?.[0]?.id ?? null,
       };
-      const {error} = inspecting
-        ? await client.rpc('admin_complete_product_return_v2', {...args, p_restock: state === 'return_restocked'})
-        : await client.rpc('admin_record_product_delivery_event_v2', {...args, p_state: state});
+      const {error} = state === 'return_inspected'
+        ? await client.rpc('admin_complete_product_return_lines_v2', {...args, p_restocked: selected})
+        : inspecting
+          ? await client.rpc('admin_complete_product_return_v2', {...args, p_restock: state === 'return_restocked'})
+          : await client.rpc('admin_record_product_delivery_event_v2', {...args, p_state: state});
       if (error) {
         setMessage(error.message === 'product_return_batch_ineligible'
-          ? '原批次已過期或未通過庫存資格核對，請選擇退點並保留退件待處置。'
+          ? '原批次已過期或未通過庫存資格核對，請將該商品留待處置。'
           : '無法儲存處理結果，請核對最新紀錄後再試。');
       }
       await refresh();
@@ -89,18 +114,26 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
         </ul>
       )}
       {message && <p role="status">{message}</p>}
+      {closed && lines.size > 0 && (
+        <ul aria-label="退件處置明細">
+          {[...lines].map(([id, line]) => (
+            <li key={id}>{line[0].title} · {line[0].restocked ? '已回補' : '留待處置'} · {line.map(batch => batch.batch ?? '未標批次').join('、')}</li>
+          ))}
+        </ul>
+      )}
       {events && !closed && (
         <form onSubmit={event => {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
-          void submit(String(data.get('state')), String(data.get('note')).trim());
+          void submit(String(data.get('state')), String(data.get('note')).trim(), data.getAll('restocked').map(String));
         }}>
           <label htmlFor={actionId}>{inspecting ? '退件驗收結果' : '配送處理'}</label>
-          <select id={actionId} name="state">
+          <select id={actionId} name="state" onChange={event => setAction(event.currentTarget.value)}>
             {inspecting ? (
               <>
                 <option value="return_refunded">{labels.return_refunded}</option>
                 <option value="return_restocked">{labels.return_restocked}</option>
+                {lines.size > 0 && <option value="return_inspected">{labels.return_inspected}</option>}
               </>
             ) : status === 'dispatched' ? (
               <option value="delivery_exception">{labels.delivery_exception}</option>
@@ -111,6 +144,19 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
               </>
             )}
           </select>
+          {inspecting && action === 'return_inspected' && (
+            <fieldset>
+              <legend>勾選整項合格的商品明細</legend>
+              {[...lines].map(([id, line]) => (
+                <div key={id}>
+                  <label><input type="checkbox" name="restocked" value={id} /> {line[0].title}</label>
+                  <ul>{line.map(batch => (
+                    <li key={batch.batch_id}>{batch.batch ?? '未標批次'} · {batch.quantity} 件 · {batch.expires_on ?? '無標示效期'}</li>
+                  ))}</ul>
+                </div>
+              ))}
+            </fieldset>
+          )}
           <label>處理紀錄 <textarea name="note" required maxLength={500} /></label>
           <button type="submit" disabled={busy}>{inspecting ? '完成退件驗收' : '儲存配送紀錄'}</button>
         </form>
