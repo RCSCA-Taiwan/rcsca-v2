@@ -117,6 +117,7 @@ type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Fun
  admin_record_product_delivery_event_v2:{Args:{p_order:string;p_operation:string;p_state:string;p_note:string;p_expected_event:string|null};Returns:undefined};
  admin_product_delivery_events_v2:{Args:{p_order:string};Returns:{id:string;state:string;note:string;created_at:string}[]};
  admin_enterprise_product_delivery_queue_v2:{Args:{p_filter:string;p_lookup:string|null};Returns:{reservation_id:string;title:string;quantity:number;points:number;status:string;tracking_reference:string|null}[]};
+ admin_enterprise_product_delivery_page_v2:{Args:{p_filter:string;p_lookup:string|null;p_offset:number;p_limit:number};Returns:{reservation_id:string;title:string;quantity:number;points:number;status:string;tracking_reference:string|null}[]};
  admin_enterprise_product_orders_v2:{Args:Record<PropertyKey,never>;Returns:{reservation_id:string;title:string;quantity:number;points:number;status:string;tracking_reference:string|null}[]};
  admin_update_enterprise_product_order_v2:{Args:{p_order:string;p_action:string;p_tracking:string|null};Returns:undefined};
  admin_product_redemptions_v2:{Args:Record<PropertyKey,never>;Returns:{reservation_id:string;title:string;quantity:number;points:number;status:string;tracking_reference:string|null}[]};

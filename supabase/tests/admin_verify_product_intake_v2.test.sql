@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(161);
+select plan(164);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('af100000-0000-4000-8000-000000000001','stock-admin@example.invalid','{}'),
@@ -538,6 +538,12 @@ select is((select count(*) from public.admin_enterprise_product_delivery_queue_v
  0::bigint,'tracking lookup does not match a partial code');
 select throws_ok($q$select public.admin_enterprise_product_delivery_queue_v2('invalid',null)$q$,
  'P0001','invalid_product_delivery_queue_filter','unexpected queue filter is rejected');
+select is((select reservation_id from public.admin_enterprise_product_delivery_page_v2('all','GROUP-1',0,1)),
+ current_setting('test.product_order_ship')::uuid,'first page contains exact tracking match');
+select is((select count(*) from public.admin_enterprise_product_delivery_page_v2('all','GROUP-1',1,1)),
+ 0::bigint,'second page excludes the first page match');
+select throws_ok($q$select public.admin_enterprise_product_delivery_page_v2('all',null,-1,25)$q$,
+ 'P0001','invalid_product_delivery_queue_page','invalid page offset is rejected');
 reset role;
 select * from finish();
 rollback;

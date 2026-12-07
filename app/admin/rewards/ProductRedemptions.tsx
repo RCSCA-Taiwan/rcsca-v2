@@ -6,6 +6,8 @@ import {getFulfillmentClient} from '../../../lib/reward-fulfillment-api';
 import ProductDeliveryEvents from './ProductDeliveryEvents';
 import ProductDeliveryDetails from './ProductDeliveryDetails';
 
+const pageSize = 25;
+
 type Redemption = {
   reservation_id: string;
   grouped?: boolean;
@@ -24,24 +26,35 @@ export default function ProductRedemptions() {
   const [message, setMessage] = useState('');
   const [loaded, setLoaded] = useState(false);
 
-  const [query, setQuery] = useState({filter: 'all', lookup: ''});
+  const query = useRef({filter: 'all', lookup: '', page: 0});
+  const [page, setPage] = useState(0);
+  const [hasNext, setHasNext] = useState(false);
   const [loading, setLoading] = useState(false);
   const request = useRef(0);
 
-  async function refresh(next = query) {
+  async function refresh(next = query.current) {
     const version = ++request.current;
     setLoading(true);
     try {
       const client = getFulfillmentClient();
       const [individual, grouped] = await Promise.all([
-        next.filter === 'all' && !next.lookup ? client.rpc('admin_product_redemptions_v2') : null,
-        client.rpc('admin_enterprise_product_delivery_queue_v2', {
+        next.page === 0 && next.filter === 'all' && !next.lookup ? client.rpc('admin_product_redemptions_v2') : null,
+        client.rpc('admin_enterprise_product_delivery_page_v2', {
           p_filter: next.filter, p_lookup: next.lookup || null,
+          p_offset: next.page * pageSize, p_limit: pageSize + 1,
         }),
       ]);
       if (version !== request.current) return;
       if (individual?.error || grouped.error) throw individual?.error ?? grouped.error;
-      setRows([...(grouped.data ?? []).map(row => ({...row, grouped: true})), ...(individual?.data ?? [])]);
+      const orders = grouped.data ?? [];
+      if (!orders.length && next.page > 0) {
+        await refresh({...next, page: next.page - 1});
+        return;
+      }
+      query.current = next;
+      setRows([...orders.slice(0, pageSize).map(row => ({...row, grouped: true})), ...(individual?.data ?? [])]);
+      setPage(next.page);
+      setHasNext(orders.length > pageSize);
       setLoaded(true);
     } catch {
       if (version === request.current) setMessage('無法讀取商品兌換紀錄，請稍後重試。');
@@ -84,8 +97,7 @@ export default function ProductRedemptions() {
       <form onSubmit={event => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
-        const next = {filter: String(data.get('filter')), lookup: String(data.get('lookup') ?? '').trim()};
-        setQuery(next);
+        const next = {filter: String(data.get('filter')), lookup: String(data.get('lookup') ?? '').trim(), page: 0};
         setMessage('');
         void refresh(next);
       }}>
@@ -102,6 +114,15 @@ export default function ProductRedemptions() {
       </form>
       <p role="status">{message}</p>
       {loaded && rows.length === 0 && <p>目前沒有商品兌換紀錄。</p>}
+      {(page > 0 || hasNext) && (
+        <nav aria-label="合併兌換清單分頁">
+          <button type="button" disabled={loading || busy || page === 0}
+            onClick={() => void refresh({...query.current, page: page - 1})}>上一頁</button>
+          <span>第 {page + 1} 頁</span>
+          <button type="button" disabled={loading || busy || !hasNext}
+            onClick={() => void refresh({...query.current, page: page + 1})}>下一頁</button>
+        </nav>
+      )}
       {rows.map(row => (
         <article key={`${row.grouped ? 'order' : 'line'}-${row.reservation_id}`}>
           <h3>{row.grouped ? '合併兌換 · ' : ''}{row.title}</h3>
