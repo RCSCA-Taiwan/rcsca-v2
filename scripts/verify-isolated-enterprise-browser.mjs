@@ -229,6 +229,14 @@ try {
   await partialCard.getByLabel('物流單號',{exact:true}).fill('PARTIAL-001');
   await partialCard.getByRole('button',{name:'登錄出貨',exact:true}).click();
   const partialPanel=partialCard.getByRole('region',{name:'配送異常處理',exact:true});
+  await partialPanel.getByLabel('配送處理',{exact:true}).selectOption('delivered');
+  await partialPanel.getByLabel('處理紀錄',{exact:true}).fill('核對物流簽收');
+  historyAdminPage.once('dialog',dialog=>dialog.accept());
+  await partialPanel.getByRole('button',{name:'儲存配送紀錄',exact:true}).click();
+  await expect(partialCard).toContainText('已確認送達');
+  await packingPage.getByRole('button',{name:'查詢兌換紀錄',exact:true}).click();
+  await expect(packingHistory.getByRole('listitem').filter({hasText:packingPartial})).toContainText('已確認送達');
+  await expect(packingHistory.getByText('核對物流簽收',{exact:true})).toHaveCount(0);
   await partialPanel.getByLabel('處理紀錄',{exact:true}).fill('部分商品退回');
   await partialPanel.getByRole('button',{name:'儲存配送紀錄',exact:true}).click();
   await partialPanel.getByLabel('配送處理',{exact:true}).selectOption('return_partial');

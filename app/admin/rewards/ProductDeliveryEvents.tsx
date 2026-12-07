@@ -9,6 +9,7 @@ type ReturnBatch = {reservation_id: string; batch_id: string; title: string; bat
   quantity: number; expires_on: string | null; restocked: boolean | null};
 
 const labels: Record<string, string> = {
+  delivered: '確認已送達',
   delivery_exception: '登錄配送異常',
   delivery_resumed: '確認恢復配送',
   return_received: '確認收到退件',
@@ -68,6 +69,7 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
 
   async function submit(state: string, note: string, selected: string[], returned: string[]) {
     if (busy || !note) return;
+    if (state === 'delivered' && !window.confirm('確定已核對簽收或其他送達證明？')) return;
     if (state === 'return_received' && !window.confirm('確定協會已實際收到整筆訂單的退件？')) return;
 
     if (inspecting && !window.confirm(state === 'return_restocked'
@@ -152,11 +154,15 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
                 <option value="return_restocked">{labels.return_restocked}</option>
                 {lines.size > 0 && <option value="return_inspected">{labels.return_inspected}</option>}
               </>
-            ) : status === 'dispatched' ? (
-              <option value="delivery_exception">{labels.delivery_exception}</option>
+            ) : !exception ? (
+              <>
+                <option value="delivery_exception">{labels.delivery_exception}</option>
+                {status === 'dispatched' && <option value="delivered">{labels.delivered}</option>}
+              </>
             ) : (
               <>
                 <option value="delivery_resumed">{labels.delivery_resumed}</option>
+                <option value="delivered">{labels.delivered}</option>
                 <option value="return_received">{labels.return_received}</option>
                 {lines.size > 1 && <option value="return_partial">{labels.return_partial}</option>}
               </>

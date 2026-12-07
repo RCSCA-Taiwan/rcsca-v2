@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(138);
+select plan(143);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('af100000-0000-4000-8000-000000000001','stock-admin@example.invalid','{}'),
@@ -458,6 +458,22 @@ select throws_ok($q$select pg_temp.partial_product_return(
 select is((select count(*) from public.admin_product_delivery_events_v2(
  current_setting('test.product_order_ship')::uuid) where state='delivery_exception'),
  1::bigint,'invalid partial return preserves the open exception');
+select lives_ok($q$select public.admin_record_product_delivery_event_v2(
+ current_setting('test.product_order_ship')::uuid,'afb00000-0000-4000-8000-000000000004','delivered',
+ '已核對簽收',current_setting('test.partial_event'))$q$,'admin confirms delivery from an exception');
+select lives_ok($q$select public.admin_record_product_delivery_event_v2(
+ current_setting('test.product_order_ship')::uuid,'afb00000-0000-4000-8000-000000000004','delivered',
+ '已核對簽收',current_setting('test.partial_event'))$q$,'delivery confirmation retry is idempotent');
+select is((select status from public.admin_enterprise_product_orders_v2()
+ where reservation_id=current_setting('test.product_order_ship')::uuid),'delivered','confirmed delivery has its own order state');
+select throws_ok($q$select public.admin_record_product_delivery_event_v2(
+ current_setting('test.product_order_ship')::uuid,'afb00000-0000-4000-8000-000000000005','delivery_exception',
+ '晚到的更新',current_setting('test.partial_event'))$q$,
+ 'P0001','product_delivery_event_changed','stale event cannot replace delivery confirmation');
+select lives_ok($q$select public.admin_record_product_delivery_event_v2(
+ current_setting('test.product_order_ship')::uuid,'afb00000-0000-4000-8000-000000000005','delivery_exception',
+ '送達後收到退件', (select id from public.admin_product_delivery_events_v2(
+ current_setting('test.product_order_ship')::uuid) limit 1))$q$,'delivered order can reopen for a later return');
 reset role;
 select * from finish();
 rollback;

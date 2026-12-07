@@ -18,6 +18,7 @@ type Order = {
 const statusLabels: Record<string, string> = {
   reserved: '待出貨',
   dispatched: '已出貨',
+  delivered: '已確認送達',
   cancelled: '已取消',
   delivery_exception: '配送異常，協會處理中',
   return_received: '協會已收回退件，待驗收',
