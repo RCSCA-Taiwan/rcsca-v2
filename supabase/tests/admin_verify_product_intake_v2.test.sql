@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(164);
+select plan(167);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('af100000-0000-4000-8000-000000000001','stock-admin@example.invalid','{}'),
@@ -544,6 +544,15 @@ select is((select count(*) from public.admin_enterprise_product_delivery_page_v2
  0::bigint,'second page excludes the first page match');
 select throws_ok($q$select public.admin_enterprise_product_delivery_page_v2('all',null,-1,25)$q$,
  'P0001','invalid_product_delivery_queue_page','invalid page offset is rejected');
+select is((select delivery_exceptions from public.admin_enterprise_product_delivery_workload_v2()),
+ (select count(*) from public.admin_enterprise_product_delivery_queue_v2('exceptions',null)),
+ 'delivery issue total counts open cases');
+select is((select unacknowledged from public.admin_enterprise_product_delivery_workload_v2()),
+ (select count(*) from public.admin_enterprise_product_delivery_queue_v2('unacknowledged',null)),
+ 'acknowledged case leaves the unacknowledged workload');
+select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+select throws_ok($q$select public.admin_enterprise_product_delivery_workload_v2()$q$,
+ 'P0001','admin_required','member cannot read operational totals');
 reset role;
 select * from finish();
 rollback;

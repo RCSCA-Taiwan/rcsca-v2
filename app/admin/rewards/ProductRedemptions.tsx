@@ -29,6 +29,9 @@ export default function ProductRedemptions() {
   const query = useRef({filter: 'all', lookup: '', page: 0});
   const [page, setPage] = useState(0);
   const [hasNext, setHasNext] = useState(false);
+  const [workload, setWorkload] = useState<{
+    pending_dispatch: number; delivery_exceptions: number; unacknowledged: number; pending_returns: number;
+  } | null>(null);
   const [loading, setLoading] = useState(false);
   const request = useRef(0);
 
@@ -37,12 +40,13 @@ export default function ProductRedemptions() {
     setLoading(true);
     try {
       const client = getFulfillmentClient();
-      const [individual, grouped] = await Promise.all([
+      const [individual, grouped, counts] = await Promise.all([
         next.page === 0 && next.filter === 'all' && !next.lookup ? client.rpc('admin_product_redemptions_v2') : null,
         client.rpc('admin_enterprise_product_delivery_page_v2', {
           p_filter: next.filter, p_lookup: next.lookup || null,
           p_offset: next.page * pageSize, p_limit: pageSize + 1,
         }),
+        client.rpc('admin_enterprise_product_delivery_workload_v2').maybeSingle(),
       ]);
       if (version !== request.current) return;
       if (individual?.error || grouped.error) throw individual?.error ?? grouped.error;
@@ -55,6 +59,7 @@ export default function ProductRedemptions() {
       setRows([...orders.slice(0, pageSize).map(row => ({...row, grouped: true})), ...(individual?.data ?? [])]);
       setPage(next.page);
       setHasNext(orders.length > pageSize);
+      setWorkload(counts.error ? null : counts.data);
       setLoaded(true);
     } catch {
       if (version === request.current) setMessage('無法讀取商品兌換紀錄，請稍後重試。');
@@ -94,6 +99,14 @@ export default function ProductRedemptions() {
   return (
     <section className="portalCard" aria-labelledby="enterprise-product-redemptions" style={{overflowWrap: 'anywhere'}}>
       <h2 id="enterprise-product-redemptions">企業商品兌換</h2>
+      {workload && (
+        <dl aria-label="合併兌換待辦總數">
+          <dt>待出貨</dt><dd>{workload.pending_dispatch} 筆</dd>
+          <dt>配送異常</dt><dd>{workload.delivery_exceptions} 筆</dd>
+          <dt>尚未受理</dt><dd>{workload.unacknowledged} 筆</dd>
+          <dt>待驗收退件</dt><dd>{workload.pending_returns} 筆</dd>
+        </dl>
+      )}
       <form onSubmit={event => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
