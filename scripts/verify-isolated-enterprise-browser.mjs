@@ -244,6 +244,8 @@ try {
   await expect(issueOrder).toContainText('配送異常，協會處理中');
   await historyAdminPage.reload();
   await expect(partialPanel).toContainText('部分商品需要退回');
+  await partialPanel.getByRole('button',{name:'確認受理配送異常',exact:true}).click();
+  await expect(partialPanel).toContainText('協會已受理');
   await partialPanel.getByLabel('配送處理',{exact:true}).selectOption('return_partial');
   await partialPanel.getByRole('combobox',{name:'Packing fixture B',exact:true}).selectOption('restock');
   await partialPanel.getByLabel('處理紀錄',{exact:true}).fill('僅 B 實際退回並通過驗收');
@@ -264,9 +266,10 @@ try {
   await expect(refundedItems).toHaveText('Packing fixture B · 1 件 · 退回 30 共享點');
   await partialHistory.getByText('配送與退件紀錄',{exact:true}).click();
   const timeline=partialHistory.getByRole('list',{name:'配送與退件時間軸',exact:true});
-  await expect(timeline.getByRole('listitem')).toHaveCount(4);
+  await expect(timeline.getByRole('listitem')).toHaveCount(5);
   await expect(timeline.getByRole('listitem').first()).toContainText('部分退件已結案');
   await expect(timeline).toContainText('已收到你的配送問題回報');
+  await expect(timeline).toContainText('協會已受理配送異常');
   await expect(timeline).toContainText('已確認送達');
   await expect(timeline).toContainText('已出貨');
   await expect(timeline).not.toContainText('核對物流簽收');

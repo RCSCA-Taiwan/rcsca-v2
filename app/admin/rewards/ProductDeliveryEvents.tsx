@@ -3,7 +3,7 @@
 import {useEffect, useId, useRef, useState} from 'react';
 import {getFulfillmentClient} from '../../../lib/reward-fulfillment-api';
 
-type DeliveryEvent = {id: string; state: string; note: string; created_at: string};
+type DeliveryEvent = {id: string; state: string; note: string; created_at: string; acknowledged_at: string | null};
 
 type ReturnBatch = {reservation_id: string; batch_id: string; title: string; batch: string | null;
   quantity: number; expires_on: string | null; restocked: boolean | null};
@@ -44,7 +44,7 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
       try {
         const client = getFulfillmentClient();
         const [history, inventory] = await Promise.all([
-          client.rpc('admin_product_delivery_events_v2', {p_order: orderId}),
+          client.rpc('admin_product_delivery_history_v2', {p_order: orderId}),
           inspecting || exception || closed ? client.rpc('admin_product_return_batches_v2', {p_order: orderId}) : null,
         ]);
         if (history.error || inventory?.error) throw history.error ?? inventory?.error;
@@ -65,6 +65,28 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
     const line = lines.get(batch.reservation_id) ?? [];
     line.push(batch);
     lines.set(batch.reservation_id, line);
+  }
+
+  async function acknowledge(eventId: string) {
+    if (busy) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const {data, error} = await getFulfillmentClient().rpc('admin_acknowledge_product_delivery_issue_v2', {
+        p_order: orderId, p_event: eventId,
+      });
+      if (error || !data) {
+        setMessage('未能登錄受理，請重新整理並核對最新配送狀態。');
+        return;
+      }
+      setEvents(previous => previous?.map(event => event.id === eventId
+        ? {...event, acknowledged_at: data}
+        : event));
+    } catch {
+      setMessage('連線中斷，可重新確認受理。');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function submit(state: string, note: string, selected: string[], returned: string[]) {
@@ -123,9 +145,14 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
       {events && events.length > 0 && (
         <ul>
           {events.map(event => (
-            <li key={event.id}>{date.format(new Date(event.created_at))} · {labels[event.state]} · {event.note}</li>
+            <li key={event.id}>{date.format(new Date(event.created_at))} · {labels[event.state]} · {event.note}
+              {event.acknowledged_at && ` · 協會已受理 ${date.format(new Date(event.acknowledged_at))}`}
+            </li>
           ))}
         </ul>
+      )}
+      {exception && events?.[0]?.state === 'delivery_exception' && !events[0].acknowledged_at && (
+        <button type="button" disabled={busy} onClick={() => void acknowledge(events[0].id)}>確認受理配送異常</button>
       )}
       {message && <p role="status">{message}</p>}
       {closed && lines.size > 0 && (

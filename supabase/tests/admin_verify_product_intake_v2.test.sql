@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(152);
+select plan(156);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('af100000-0000-4000-8000-000000000001','stock-admin@example.invalid','{}'),
@@ -507,6 +507,24 @@ select ok(exists(select 1 from public.member_product_delivery_timeline_v2(
 select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select is((select count(*) from public.member_product_delivery_timeline_v2(
  current_setting('test.product_order_ship')::uuid)),0::bigint,'another account cannot read timeline');
+reset role;
+select set_config('test.issue_event',id,true) from public.admin_product_delivery_history_v2(
+ current_setting('test.product_order_ship')::uuid) limit 1;
+select throws_ok($q$select public.admin_acknowledge_product_delivery_issue_v2(
+ current_setting('test.product_order_ship')::uuid,'0')$q$,
+ 'P0001','product_delivery_event_changed','stale acknowledgement is rejected');
+select set_config('test.issue_ack',public.admin_acknowledge_product_delivery_issue_v2(
+ current_setting('test.product_order_ship')::uuid,current_setting('test.issue_event'))::text,true);
+select is(public.admin_acknowledge_product_delivery_issue_v2(
+ current_setting('test.product_order_ship')::uuid,current_setting('test.issue_event')),
+ current_setting('test.issue_ack')::timestamptz,'acknowledgement preserves the original time on retry');
+select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+set local role authenticated;
+select throws_ok($q$select public.admin_acknowledge_product_delivery_issue_v2(
+ current_setting('test.product_order_ship')::uuid,current_setting('test.issue_event'))$q$,
+ 'P0001','admin_required','member cannot acknowledge their own report');
+select is((select event_type from public.member_product_delivery_timeline_v2(
+ current_setting('test.product_order_ship')::uuid) limit 1),'issue_acknowledged','member sees the acknowledgement');
 reset role;
 select * from finish();
 rollback;
