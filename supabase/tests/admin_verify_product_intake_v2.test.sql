@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(137);
+select plan(138);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('af100000-0000-4000-8000-000000000001','stock-admin@example.invalid','{}'),
@@ -426,6 +426,10 @@ select is((select (point_refunds->0->>'points')::integer from public.member_ente
  where order_id=current_setting('test.preview_order')::uuid),75,'returned order shows the posted points amount');
 select is((select jsonb_array_length(point_refunds) from public.member_enterprise_product_order_history_v2()
  where order_id=current_setting('test.product_delivery')::uuid),1,'cancelled order shows its posted refund');
+select is((select point_refunds->0->'items' from public.member_enterprise_product_order_history_v2()
+ where order_id=current_setting('test.preview_order')::uuid),
+ '[{"title":"Physical intake fixture","quantity":1,"points":75}]'::jsonb,
+ 'member sees only the returned product name, quantity and ledger points');
 reset role;
 select ok(not has_function_privilege('anon','public.admin_complete_partial_product_return_v2(uuid,uuid,uuid[],uuid[],text,text)','EXECUTE'),
  'anonymous users cannot close a partial return');

@@ -1,6 +1,6 @@
 'use client';
 
-import {useState} from 'react';
+import {Fragment, useState} from 'react';
 import {getFulfillmentClient} from '../../lib/reward-fulfillment-api';
 
 type Order = {
@@ -12,7 +12,7 @@ type Order = {
   status: string;
   tracking_reference: string | null;
   created_at: string;
-  point_refunds: {points: number; expires_at: string | null}[];
+  point_refunds: {points: number; expires_at: string | null; items?: {title: string; quantity: number; points: number}[]}[];
 };
 
 const statusLabels: Record<string, string> = {
@@ -73,10 +73,19 @@ export default function ProductOrderHistory() {
                 <p>{date.format(new Date(order.created_at))} · {statusLabels[order.status] ?? order.status}</p>
                 <p>{order.quantity} 件 · {order.points} 點 · 運費 NT$ {order.fee_ntd}</p>
                 {order.point_refunds.map(refund => (
-                  <p key={refund.expires_at ?? 'no-expiry'}>
-                    已退回 {refund.points} 共享點
-                    {refund.expires_at && ` · 原效期截止 ${expiry.format(new Date(refund.expires_at))}`}
-                  </p>
+                  <Fragment key={refund.expires_at ?? 'no-expiry'}>
+                    <p>
+                      已退回 {refund.points} 共享點
+                      {refund.expires_at && ` · 原效期截止 ${expiry.format(new Date(refund.expires_at))}`}
+                    </p>
+                    {!!refund.items?.length && (
+                      <ul aria-label="退點商品明細">
+                        {refund.items.map((item, index) => (
+                          <li key={index}>{item.title} · {item.quantity} 件 · 退回 {item.points} 共享點</li>
+                        ))}
+                      </ul>
+                    )}
+                  </Fragment>
                 ))}
                 <p>訂單編號 {order.order_id}</p>
                 {order.tracking_reference && <p>物流單號 {order.tracking_reference}</p>}

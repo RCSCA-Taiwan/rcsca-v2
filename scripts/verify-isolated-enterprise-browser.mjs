@@ -246,6 +246,9 @@ try {
   const partialHistory=packingHistory.getByRole('listitem').filter({hasText:packingPartial});
   await expect(partialHistory).toContainText('部分退件已結案');
   await expect(partialHistory).toContainText('已退回 30 共享點');
+  const refundedItems=partialHistory.getByRole('list',{name:'退點商品明細',exact:true});
+  await expect(refundedItems.getByRole('listitem')).toHaveCount(1);
+  await expect(refundedItems).toHaveText('Packing fixture B · 1 件 · 退回 30 共享點');
 
   // A separate staff account uses the real service receipt and member voucher pages.
   const receiptStaff=await user('service-receipt-staff');
