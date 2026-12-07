@@ -14,6 +14,7 @@ const labels: Record<string, string> = {
   return_received: '確認收到退件',
   return_restocked: '全件驗收合格，回補庫存並退點',
   return_refunded: '退回共享點，退件留待處置',
+  return_partial: '部分退件結案',
   return_inspected: '回補勾選的商品明細並退回共享點',
 };
 const date = new Intl.DateTimeFormat('zh-TW', {
@@ -32,7 +33,8 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
   const [busy, setBusy] = useState(false);
   const actionId = useId();
   const inspecting = status === 'return_received';
-  const closed = status === 'return_restocked' || status === 'return_refunded' || status === 'return_inspected';
+  const exception = status === 'delivery_exception';
+  const closed = status === 'return_restocked' || status === 'return_refunded' || status === 'return_inspected' || status === 'return_partial';
   const request = useRef<{id: string; state: string; note: string; selection: string} | null>(null);
 
   useEffect(() => {
@@ -42,7 +44,7 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
         const client = getFulfillmentClient();
         const [history, inventory] = await Promise.all([
           client.rpc('admin_product_delivery_events_v2', {p_order: orderId}),
-          inspecting || closed ? client.rpc('admin_product_return_batches_v2', {p_order: orderId}) : null,
+          inspecting || exception || closed ? client.rpc('admin_product_return_batches_v2', {p_order: orderId}) : null,
         ]);
         if (history.error || inventory?.error) throw history.error ?? inventory?.error;
         if (active) {
@@ -55,7 +57,7 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
     }
     void load();
     return () => { active = false; };
-  }, [orderId, inspecting, closed]);
+  }, [orderId, inspecting, exception, closed]);
 
   const lines = new Map<string, ReturnBatch[]>();
   for (const batch of batches ?? []) {
@@ -64,7 +66,7 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
     lines.set(batch.reservation_id, line);
   }
 
-  async function submit(state: string, note: string, selected: string[]) {
+  async function submit(state: string, note: string, selected: string[], returned: string[]) {
     if (busy || !note) return;
     if (state === 'return_received' && !window.confirm('確定協會已實際收到整筆訂單的退件？')) return;
 
@@ -74,7 +76,15 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
         ? `確定回補勾選的 ${selected.length} 項商品明細，其餘留待處置，並按原效期退回整筆共享點？`
         : '確定結案並按原效期退回共享點？這批退件將留待處置。')) return;
 
-    const selection = selected.sort().join(',');
+    if (state === 'return_partial') {
+      if (returned.length === 0 || returned.length >= lines.size) {
+        setMessage('請選擇已實際收到的部分商品明細。整筆退回請使用確認收到退件。');
+        return;
+      }
+      if (!window.confirm('確定結案？只有已收到的商品明細會按原效期退點，合格明細會回補庫存。')) return;
+    }
+
+    const selection = JSON.stringify([selected.sort(), returned.sort()]);
     if (request.current?.state !== state || request.current.note !== note || request.current.selection !== selection) {
       request.current = {id: crypto.randomUUID(), state, note, selection};
     }
@@ -86,7 +96,9 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
         p_order: orderId, p_operation: request.current.id, p_note: note,
         p_expected_event: events?.[0]?.id ?? null,
       };
-      const {error} = state === 'return_inspected'
+      const {error} = state === 'return_partial'
+        ? await client.rpc('admin_complete_partial_product_return_v2', {...args, p_returned: returned, p_restocked: selected})
+        : state === 'return_inspected'
         ? await client.rpc('admin_complete_product_return_lines_v2', {...args, p_restocked: selected})
         : inspecting
           ? await client.rpc('admin_complete_product_return_v2', {...args, p_restock: state === 'return_restocked'})
@@ -117,7 +129,7 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
       {closed && lines.size > 0 && (
         <ul aria-label="退件處置明細">
           {[...lines].map(([id, line]) => (
-            <li key={id}>{line[0].title} · {line[0].restocked ? '已回補' : '留待處置'} · {line.map(batch => batch.batch ?? '未標批次').join('、')}</li>
+            <li key={id}>{line[0].title} · {line[0].restocked === null ? '未退回' : line[0].restocked ? '已回補' : '留待處置'} · {line.map(batch => batch.batch ?? '未標批次').join('、')}</li>
           ))}
         </ul>
       )}
@@ -125,7 +137,12 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
         <form onSubmit={event => {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
-          void submit(String(data.get('state')), String(data.get('note')).trim(), data.getAll('restocked').map(String));
+          const state = String(data.get('state'));
+          const returned = [...lines.keys()].filter(id => ['restock', 'hold'].includes(String(data.get(id))));
+          const selected = state === 'return_partial'
+            ? returned.filter(id => data.get(id) === 'restock')
+            : data.getAll('restocked').map(String);
+          void submit(state, String(data.get('note')).trim(), selected, returned);
         }}>
           <label htmlFor={actionId}>{inspecting ? '退件驗收結果' : '配送處理'}</label>
           <select id={actionId} name="state" onChange={event => setAction(event.currentTarget.value)}>
@@ -141,6 +158,7 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
               <>
                 <option value="delivery_resumed">{labels.delivery_resumed}</option>
                 <option value="return_received">{labels.return_received}</option>
+                {lines.size > 1 && <option value="return_partial">{labels.return_partial}</option>}
               </>
             )}
           </select>
@@ -150,6 +168,24 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
               {[...lines].map(([id, line]) => (
                 <div key={id}>
                   <label><input type="checkbox" name="restocked" value={id} /> {line[0].title}</label>
+                  <ul>{line.map(batch => (
+                    <li key={batch.batch_id}>{batch.batch ?? '未標批次'} · {batch.quantity} 件 · {batch.expires_on ?? '無標示效期'}</li>
+                  ))}</ul>
+                </div>
+              ))}
+            </fieldset>
+          )}
+          {exception && action === 'return_partial' && (
+            <fieldset>
+              <legend>部分退回商品明細</legend>
+              {[...lines].map(([id, line]) => (
+                <div key={id}>
+                  <label htmlFor={id}>{line[0].title}</label>
+                  <select id={id} name={id}>
+                    <option value="none">未退回</option>
+                    <option value="hold">已收回，留待處置</option>
+                    <option value="restock">已收回，驗收合格並回補</option>
+                  </select>
                   <ul>{line.map(batch => (
                     <li key={batch.batch_id}>{batch.batch ?? '未標批次'} · {batch.quantity} 件 · {batch.expires_on ?? '無標示效期'}</li>
                   ))}</ul>

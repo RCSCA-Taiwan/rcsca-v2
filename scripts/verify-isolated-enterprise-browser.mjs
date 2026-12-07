@@ -222,6 +222,31 @@ try {
   await expect(packingHistory.getByRole('listitem').filter({hasText:packingDispatch})).toContainText('已退回 90 共享點');
   await expect(packingHistory.getByText('A 留待處置，B 合格',{exact:true})).toHaveCount(0);
 
+  await packingPage.reload();
+  const packingPartial=await submitPackingOrder();
+  await historyAdminPage.reload();
+  const partialCard=packingQueue.locator('article').filter({hasText:packingPartial});
+  await partialCard.getByLabel('物流單號',{exact:true}).fill('PARTIAL-001');
+  await partialCard.getByRole('button',{name:'登錄出貨',exact:true}).click();
+  const partialPanel=partialCard.getByRole('region',{name:'配送異常處理',exact:true});
+  await partialPanel.getByLabel('處理紀錄',{exact:true}).fill('部分商品退回');
+  await partialPanel.getByRole('button',{name:'儲存配送紀錄',exact:true}).click();
+  await partialPanel.getByLabel('配送處理',{exact:true}).selectOption('return_partial');
+  await partialPanel.getByRole('combobox',{name:'Packing fixture B',exact:true}).selectOption('restock');
+  await partialPanel.getByLabel('處理紀錄',{exact:true}).fill('僅 B 實際退回並通過驗收');
+  historyAdminPage.once('dialog',dialog=>dialog.accept());
+  await partialPanel.getByRole('button',{name:'儲存配送紀錄',exact:true}).click();
+  await expect(partialCard).toContainText('部分退件已結案');
+  await expect(partialPanel).toContainText('Packing fixture A · 未退回');
+  await expect(partialPanel).toContainText('Packing fixture B · 已回補');
+  expect(packingBalance()).toBe(240);
+  expect(sql(`select available_quantity from public.enterprise_reward_stock_v2
+    where receipt_id in ('${packingItems[0].receipt}','${packingItems[1].receipt}') order by available_quantity`)).toBe('0\n4');
+  await packingPage.getByRole('button',{name:'查詢兌換紀錄',exact:true}).click();
+  const partialHistory=packingHistory.getByRole('listitem').filter({hasText:packingPartial});
+  await expect(partialHistory).toContainText('部分退件已結案');
+  await expect(partialHistory).toContainText('已退回 30 共享點');
+
   // A separate staff account uses the real service receipt and member voucher pages.
   const receiptStaff=await user('service-receipt-staff');
   const serviceEnterprise=packingItems[0].enterprise;

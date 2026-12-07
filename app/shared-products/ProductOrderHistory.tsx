@@ -22,6 +22,7 @@ const statusLabels: Record<string, string> = {
   delivery_exception: '配送異常，協會處理中',
   return_received: '協會已收回退件，待驗收',
   return_restocked: '退件已結案，共享點已按原效期退回',
+  return_partial: '部分退件已結案',
   return_inspected: '退件已結案，共享點已按原效期退回',
   return_refunded: '退件已結案，共享點已按原效期退回',
 };
