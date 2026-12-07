@@ -142,6 +142,7 @@ export default function ProductRedemptions() {
         </label>
         <label>合併兌換編號或物流單號 <input name="lookup" maxLength={180} value={lookup} onChange={event => setLookup(event.currentTarget.value)} /></label>
         <button type="submit" disabled={loading || busy}>查詢商品兌換</button>
+        <p>可用目前或曾用的完整物流單號查詢。</p>
       </form>
       <p role="status">{message}</p>
       {loaded && rows.length === 0 && <p>目前沒有商品兌換紀錄。</p>}

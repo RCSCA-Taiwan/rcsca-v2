@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(174);
+select plan(177);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('af100000-0000-4000-8000-000000000001','stock-admin@example.invalid','{}'),
@@ -577,6 +577,13 @@ select is((select count(*) from public.admin_product_tracking_corrections_v2(
 select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000002","role":"authenticated"}',true);
 select throws_ok($q$select public.admin_product_tracking_corrections_v2(
  current_setting('test.product_order_ship')::uuid)$q$,'P0001','admin_required','member cannot read correction history');
+select is((select event_type from public.member_product_delivery_timeline_v2(
+ current_setting('test.product_order_ship')::uuid) limit 1),'tracking_corrected','member sees the time of a tracking correction');
+select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select is((select count(*) from public.member_product_delivery_timeline_v2(
+ current_setting('test.product_order_ship')::uuid)),0::bigint,'another account cannot see correction events');
+select is((select tracking_reference from public.admin_enterprise_product_delivery_page_v2(
+ 'exceptions','GROUP-1',0,25)),'GROUP-2','previous tracking lookup shows the current tracking number');
 reset role;
 select * from finish();
 rollback;

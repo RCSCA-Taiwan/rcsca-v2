@@ -34,6 +34,7 @@ const expiry = new Intl.DateTimeFormat('zh-TW', {
 
 const deliveryEventLabels: Record<string, string> = {
   dispatched: '已出貨',
+  tracking_corrected: '物流單號已更新',
   issue_acknowledged: '協會已受理配送異常',
   member_issue_reported: '已收到你的配送問題回報',
   delivery_exception: '協會登錄配送異常',
