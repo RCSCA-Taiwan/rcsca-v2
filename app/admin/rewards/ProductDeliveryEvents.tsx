@@ -81,7 +81,7 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
         setMessage('請選擇已實際收到的部分商品明細。整筆退回請使用確認收到退件。');
         return;
       }
-      if (!window.confirm('確定結案？只有已收到的商品明細會按原效期退點，合格明細會回補庫存。')) return;
+      if (!window.confirm('確定結案？本訂單結案後無法再登錄其他退件。只有已收到的商品明細會按原效期退點，合格明細會回補庫存。')) return;
     }
 
     const selection = JSON.stringify([selected.sort(), returned.sort()]);

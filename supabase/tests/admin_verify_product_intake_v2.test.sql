@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(132);
+select plan(137);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('af100000-0000-4000-8000-000000000001','stock-admin@example.invalid','{}'),
@@ -407,7 +407,7 @@ select is((select status from public.member_enterprise_product_orders_v2() where
 reset role;
 select ok(not has_function_privilege('anon','public.admin_product_return_batches_v2(uuid)','EXECUTE'),
  'anon cannot read inspected batches');
-select ok(not has_function_privilege('authenticated','private.complete_product_return_v2(uuid,uuid,boolean,text,text,uuid[])','EXECUTE'),
+select ok(not has_function_privilege('authenticated','private.complete_product_return_v2(uuid,uuid,boolean,text,text,uuid[],uuid[])','EXECUTE'),
  'authenticated role cannot invoke the internal return function');
 set local role authenticated;
 select throws_ok($q$select public.admin_product_return_batches_v2(current_setting('test.preview_order')::uuid)$q$,
@@ -426,6 +426,34 @@ select is((select (point_refunds->0->>'points')::integer from public.member_ente
  where order_id=current_setting('test.preview_order')::uuid),75,'returned order shows the posted points amount');
 select is((select jsonb_array_length(point_refunds) from public.member_enterprise_product_order_history_v2()
  where order_id=current_setting('test.product_delivery')::uuid),1,'cancelled order shows its posted refund');
+reset role;
+select ok(not has_function_privilege('anon','public.admin_complete_partial_product_return_v2(uuid,uuid,uuid[],uuid[],text,text)','EXECUTE'),
+ 'anonymous users cannot close a partial return');
+select set_config('test.partial_line',reservation_id::text,true)
+ from private.enterprise_product_order_lines_v2 where order_id=current_setting('test.product_order_ship')::uuid;
+create function pg_temp.partial_product_return(p_returned uuid[],p_restocked uuid[])
+returns void language sql as $$
+ select public.admin_complete_partial_product_return_v2(current_setting('test.product_order_ship')::uuid,
+   'afb00000-0000-4000-8000-000000000001',p_returned,p_restocked,'部分退回',
+   current_setting('test.partial_event',true))
+$$;
+set local role authenticated;
+select throws_ok($q$select pg_temp.partial_product_return('{}','{}')$q$,
+ 'P0001','admin_required','member cannot close a partial return');
+select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select public.admin_record_product_delivery_event_v2(current_setting('test.product_order_ship')::uuid,
+ 'afb00000-0000-4000-8000-000000000002','delivery_exception','配送異常',null);
+select set_config('test.partial_event',id,true) from public.admin_product_delivery_events_v2(
+ current_setting('test.product_order_ship')::uuid) where state='delivery_exception';
+select throws_ok($q$select pg_temp.partial_product_return(
+ array[current_setting('test.partial_line')::uuid],'{}')$q$,
+ 'P0001','invalid_product_return_selection','single-line order requires the whole return flow');
+select throws_ok($q$select pg_temp.partial_product_return(
+ array[current_setting('test.partial_line')::uuid],array['afb00000-0000-4000-8000-000000000003'::uuid])$q$,
+ 'P0001','invalid_product_return_selection','cannot restock a line that was not returned');
+select is((select count(*) from public.admin_product_delivery_events_v2(
+ current_setting('test.product_order_ship')::uuid) where state='delivery_exception'),
+ 1::bigint,'invalid partial return preserves the open exception');
 reset role;
 select * from finish();
 rollback;
