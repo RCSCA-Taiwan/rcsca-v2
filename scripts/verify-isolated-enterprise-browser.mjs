@@ -345,8 +345,8 @@ try {
   await fixedSlotRow.getByLabel('調整名額',{exact:true}).fill('3');
   await fixedSlotRow.getByRole('button',{name:'更新場次名額',exact:true}).click();
   await expect(fixedSlotRow).toContainText('已預約 0 / 3 名');
-  const bookingPanel=packingPage.getByRole('region',{name:'服務預約',exact:true});
-  const bookingCard=bookingPanel.locator('article').filter({has:packingPage.getByRole('heading',{name:'Browser service receipt fixture',level:3,exact:true})});
+  const fixedMemberBookingPanel=packingPage.getByRole('region',{name:'服務預約',exact:true});
+  const bookingCard=fixedMemberBookingPanel.locator('article').filter({has:packingPage.getByRole('heading',{name:'Browser service receipt fixture',level:3,exact:true})});
   await bookingCard.getByRole('button',{name:'查詢固定場次',exact:true}).click();
   await expect(bookingCard.getByText(/剩餘 3 名/)).toBeVisible();
   const receiptPanel=receiptPage.getByRole('region',{name:'服務券核銷驗收',exact:true});
