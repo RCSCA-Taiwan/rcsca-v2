@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(169);
+select plan(174);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('af100000-0000-4000-8000-000000000001','stock-admin@example.invalid','{}'),
@@ -562,6 +562,21 @@ select is((select status from public.admin_enterprise_product_delivery_page_v2(
  'pending_dispatch',current_setting('test.pending_dispatch_order'),0,25)),'reserved','pending dispatch filter includes reserved orders');
 select is((select count(*) from public.admin_enterprise_product_delivery_page_v2(
  'pending_dispatch','GROUP-1',0,25)),0::bigint,'pending dispatch filter excludes dispatched orders');
+select lives_ok($q$select public.admin_correct_product_tracking_v2(
+ current_setting('test.product_order_ship')::uuid,'afb00000-0000-4000-8000-000000000011',
+ 'GROUP-1','GROUP-2','核對物流單')$q$,'administrator corrects the tracking number');
+select lives_ok($q$select public.admin_correct_product_tracking_v2(
+ current_setting('test.product_order_ship')::uuid,'afb00000-0000-4000-8000-000000000011',
+ 'GROUP-1','GROUP-2','核對物流單')$q$,'a retry does not create another correction');
+select throws_ok($q$select public.admin_correct_product_tracking_v2(
+ current_setting('test.product_order_ship')::uuid,'afb00000-0000-4000-8000-000000000012',
+ 'GROUP-1','GROUP-3','過時單號')$q$,'P0001','product_tracking_changed','stale correction is rejected');
+select is((select count(*) from public.admin_product_tracking_corrections_v2(
+ current_setting('test.product_order_ship')::uuid) where previous_tracking='GROUP-1' and new_tracking='GROUP-2'),
+ 1::bigint,'original tracking remains in one audit record');
+select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+select throws_ok($q$select public.admin_product_tracking_corrections_v2(
+ current_setting('test.product_order_ship')::uuid)$q$,'P0001','admin_required','member cannot read correction history');
 reset role;
 select * from finish();
 rollback;

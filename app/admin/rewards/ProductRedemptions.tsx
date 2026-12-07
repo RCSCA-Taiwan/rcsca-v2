@@ -5,6 +5,7 @@ import {getFulfillmentClient} from '../../../lib/reward-fulfillment-api';
 
 import ProductDeliveryEvents from './ProductDeliveryEvents';
 import ProductDeliveryDetails from './ProductDeliveryDetails';
+import ProductTrackingCorrection from './ProductTrackingCorrection';
 
 const pageSize = 25;
 
@@ -159,6 +160,11 @@ export default function ProductRedemptions() {
           <p>{row.quantity} 件 · {row.points} 點 · {statusLabels[row.status] ?? row.status}</p>
           <p>兌換編號 {row.reservation_id}</p>
           {row.tracking_reference && <p>物流單號 {row.tracking_reference}</p>}
+          {row.grouped && row.tracking_reference && (
+            <ProductTrackingCorrection key={row.tracking_reference} orderId={row.reservation_id}
+              tracking={row.tracking_reference} editable={['dispatched', 'delivery_exception'].includes(row.status)}
+              refresh={() => refresh()} />
+          )}
           {row.grouped && row.status !== 'cancelled' && <ProductDeliveryDetails key={row.status} orderId={row.reservation_id} pending={row.status === 'reserved'} />}
           {row.grouped && ['dispatched', 'delivered', 'delivery_exception', 'return_received', 'return_restocked', 'return_refunded', 'return_inspected', 'return_partial'].includes(row.status) && (
             <ProductDeliveryEvents key={row.status} orderId={row.reservation_id} status={row.status} refresh={() => refresh()} />

@@ -187,6 +187,13 @@ try {
   await dispatchCard.getByLabel('物流單號',{exact:true}).fill('00012345');
   await dispatchCard.getByRole('button',{name:'登錄出貨',exact:true}).click();
   await expect(dispatchCard).toContainText('物流單號 00012345');
+  await dispatchCard.getByText('物流單號更正紀錄',{exact:true}).click();
+  await dispatchCard.getByLabel('更正後物流單號',{exact:true}).fill('00012346');
+  await dispatchCard.getByLabel('更正原因',{exact:true}).fill('核對託運單');
+  await dispatchCard.getByRole('button',{name:'確認更正物流單號',exact:true}).click();
+  await expect(dispatchCard).toContainText('物流單號 00012346');
+  await dispatchCard.getByText('物流單號更正紀錄',{exact:true}).click();
+  await expect(dispatchCard).toContainText('00012345 → 00012346 · 核對託運單');
   await expect(dispatchCard.getByRole('heading',{name:'揀貨明細'})).toHaveCount(0);
   await expect(dispatchCard.getByRole('button',{name:'取消兌換',exact:true})).toHaveCount(0);
 
@@ -200,7 +207,7 @@ try {
 
   await packingPage.getByRole('button',{name:'查詢兌換紀錄',exact:true}).click();
   const packingHistory=packingPage.locator('section').filter({has:packingPage.getByRole('heading',{name:'我的商品兌換',exact:true})});
-  await expect(packingHistory.getByRole('listitem').filter({hasText:packingDispatch})).toContainText('物流單號 00012345');
+  await expect(packingHistory.getByRole('listitem').filter({hasText:packingDispatch})).toContainText('物流單號 00012346');
   await expect(packingHistory.getByRole('listitem').filter({hasText:packingCancel})).toContainText('已取消');
   await expect(packingHistory.getByRole('listitem').filter({hasText:packingCancel})).toContainText('已退回 90 共享點');
   await expect(packingHistory.getByText('台北市測試路 1 號',{exact:true})).toHaveCount(0);
