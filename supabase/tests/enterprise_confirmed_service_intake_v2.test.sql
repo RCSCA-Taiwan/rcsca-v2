@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(92);
+select plan(95);
 
 insert into auth.users(id) values ('aa100000-0000-4000-8000-000000000001');
 insert into public.enterprises(id,tax_id,legal_name)
@@ -340,6 +340,15 @@ select results_eq(
      current_setting('test.original_cancel_time')::timestamptz)$q$,'admin readback preserves the original refund receipt');
 select is((select refunded_points from public.admin_enterprise_service_issuance_details_v2()
  where issuance_id=current_setting('test.receipt_issuance')::uuid),null::integer,'redeemed voucher has no refund amount');
+reset role;
+select ok(not has_function_privilege('anon','public.partner_update_service_slot_capacity_v2(uuid,uuid,integer,integer)','EXECUTE'),
+ 'anonymous callers cannot change fixed slot capacity');
+select ok(not has_table_privilege('authenticated','private.enterprise_service_slot_capacity_changes_v2','SELECT'),
+ 'capacity audit records remain private');
+set local role authenticated;
+select throws_ok($q$select public.partner_update_service_slot_capacity_v2(
+ 'aa700000-0000-4000-8000-000000000004','aa700000-0000-4000-8000-000000000009',2,3)$q$,
+ 'P0001','service_slot_unavailable','unauthorized account cannot adjust capacity');
 reset role;
 select * from finish();
 rollback;

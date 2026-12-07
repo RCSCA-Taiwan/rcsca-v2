@@ -82,6 +82,8 @@ type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Fun
  member_reschedule_service_slot_v2:{Args:{p_issuance:string;p_previous_request:string;p_slot:string;p_request:string};Returns:undefined};
  member_service_booking_schedule_v2:{Args:Record<PropertyKey,never>;Returns:{issuance_id:string;request_id:string;requested_at:string;status:string;is_current:boolean;slot_id:string|null}[]};
  member_service_booking_details_v2:{Args:Record<PropertyKey,never>;Returns:{issuance_id:string;request_id:string;requested_at:string;status:string;is_current:boolean}[]};
+ partner_service_slot_workload_v2:{Args:Record<PropertyKey,never>;Returns:{reward_id:string;title:string;slot_id:string|null;starts_at:string|null;capacity:number|null;booked:number}[]};
+ partner_update_service_slot_capacity_v2:{Args:{p_slot:string;p_operation:string;p_expected:number;p_capacity:number};Returns:undefined};
  partner_service_slots_v2:{Args:Record<PropertyKey,never>;Returns:{reward_id:string;title:string;slot_id:string|null;starts_at:string|null;capacity:number|null}[]};
  partner_create_service_slot_v2:{Args:{p_slot:string;p_reward:string;p_start:string;p_capacity:number};Returns:string};
  member_service_slots_v2:{Args:{p_issuance:string};Returns:{slot_id:string;starts_at:string;remaining:number}[]};
