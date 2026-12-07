@@ -244,8 +244,18 @@ try {
   await expect(issueOrder).toContainText('配送異常，協會處理中');
   await historyAdminPage.reload();
   await expect(partialPanel).toContainText('部分商品需要退回');
+  await packingQueue.getByRole('combobox',{name:'處理狀態',exact:true}).selectOption('unacknowledged');
+  await packingQueue.getByRole('textbox',{name:'合併兌換編號或物流單號',exact:true}).fill('PARTIAL-001');
+  await packingQueue.getByRole('button',{name:'查詢商品兌換',exact:true}).click();
+  await expect(packingQueue.locator('article')).toHaveCount(1);
   await partialPanel.getByRole('button',{name:'確認受理配送異常',exact:true}).click();
+  await expect(partialCard).toHaveCount(0);
+  await packingQueue.getByRole('combobox',{name:'處理狀態',exact:true}).selectOption('exceptions');
+  await packingQueue.getByRole('button',{name:'查詢商品兌換',exact:true}).click();
   await expect(partialPanel).toContainText('協會已受理');
+  await packingQueue.getByRole('combobox',{name:'處理狀態',exact:true}).selectOption('all');
+  await packingQueue.getByRole('button',{name:'查詢商品兌換',exact:true}).click();
+  await expect(packingQueue.getByRole('button',{name:'查詢商品兌換',exact:true})).toBeEnabled();
   await partialPanel.getByLabel('配送處理',{exact:true}).selectOption('return_partial');
   await partialPanel.getByRole('combobox',{name:'Packing fixture B',exact:true}).selectOption('restock');
   await partialPanel.getByLabel('處理紀錄',{exact:true}).fill('僅 B 實際退回並通過驗收');

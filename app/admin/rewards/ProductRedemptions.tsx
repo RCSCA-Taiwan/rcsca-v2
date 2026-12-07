@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {getFulfillmentClient} from '../../../lib/reward-fulfillment-api';
 
 import ProductDeliveryEvents from './ProductDeliveryEvents';
@@ -24,18 +24,30 @@ export default function ProductRedemptions() {
   const [message, setMessage] = useState('');
   const [loaded, setLoaded] = useState(false);
 
-  async function refresh() {
-    const client = getFulfillmentClient();
-    const [individual, grouped] = await Promise.all([
-      client.rpc('admin_product_redemptions_v2'),
-      client.rpc('admin_enterprise_product_orders_v2'),
-    ]);
-    if (individual.error || grouped.error) {
-      setMessage('無法讀取商品兌換紀錄，請確認管理員權限後重新整理。');
-      return;
+  const [query, setQuery] = useState({filter: 'all', lookup: ''});
+  const [loading, setLoading] = useState(false);
+  const request = useRef(0);
+
+  async function refresh(next = query) {
+    const version = ++request.current;
+    setLoading(true);
+    try {
+      const client = getFulfillmentClient();
+      const [individual, grouped] = await Promise.all([
+        next.filter === 'all' && !next.lookup ? client.rpc('admin_product_redemptions_v2') : null,
+        client.rpc('admin_enterprise_product_delivery_queue_v2', {
+          p_filter: next.filter, p_lookup: next.lookup || null,
+        }),
+      ]);
+      if (version !== request.current) return;
+      if (individual?.error || grouped.error) throw individual?.error ?? grouped.error;
+      setRows([...(grouped.data ?? []).map(row => ({...row, grouped: true})), ...(individual?.data ?? [])]);
+      setLoaded(true);
+    } catch {
+      if (version === request.current) setMessage('無法讀取商品兌換紀錄，請稍後重試。');
+    } finally {
+      if (version === request.current) setLoading(false);
     }
-    setRows([...(grouped.data ?? []).map(row => ({...row, grouped: true})), ...(individual.data ?? [])]);
-    setLoaded(true);
   }
 
   useEffect(() => { void refresh(); }, []);
@@ -69,6 +81,25 @@ export default function ProductRedemptions() {
   return (
     <section className="portalCard" aria-labelledby="enterprise-product-redemptions" style={{overflowWrap: 'anywhere'}}>
       <h2 id="enterprise-product-redemptions">企業商品兌換</h2>
+      <form onSubmit={event => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        const next = {filter: String(data.get('filter')), lookup: String(data.get('lookup') ?? '').trim()};
+        setQuery(next);
+        setMessage('');
+        void refresh(next);
+      }}>
+        <label>處理狀態
+          <select name="filter" aria-label="處理狀態">
+            <option value="all">全部</option>
+            <option value="exceptions">配送異常</option>
+            <option value="unacknowledged">尚未受理的配送異常</option>
+            <option value="returns">待驗收退件</option>
+          </select>
+        </label>
+        <label>合併兌換編號或物流單號 <input name="lookup" maxLength={180} /></label>
+        <button type="submit" disabled={loading || busy}>查詢商品兌換</button>
+      </form>
       <p role="status">{message}</p>
       {loaded && rows.length === 0 && <p>目前沒有商品兌換紀錄。</p>}
       {rows.map(row => (
@@ -79,7 +110,7 @@ export default function ProductRedemptions() {
           {row.tracking_reference && <p>物流單號 {row.tracking_reference}</p>}
           {row.grouped && row.status !== 'cancelled' && <ProductDeliveryDetails key={row.status} orderId={row.reservation_id} pending={row.status === 'reserved'} />}
           {row.grouped && ['dispatched', 'delivered', 'delivery_exception', 'return_received', 'return_restocked', 'return_refunded', 'return_inspected', 'return_partial'].includes(row.status) && (
-            <ProductDeliveryEvents key={row.status} orderId={row.reservation_id} status={row.status} refresh={refresh} />
+            <ProductDeliveryEvents key={row.status} orderId={row.reservation_id} status={row.status} refresh={() => refresh()} />
           )}
           {row.status === 'reserved' && (
             <form onSubmit={event => {

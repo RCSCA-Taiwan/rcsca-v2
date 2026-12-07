@@ -82,6 +82,7 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
       setEvents(previous => previous?.map(event => event.id === eventId
         ? {...event, acknowledged_at: data}
         : event));
+      await refresh();
     } catch {
       setMessage('連線中斷，可重新確認受理。');
     } finally {

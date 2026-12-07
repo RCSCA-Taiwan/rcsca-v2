@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(156);
+select plan(161);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('af100000-0000-4000-8000-000000000001','stock-admin@example.invalid','{}'),
@@ -525,6 +525,19 @@ select throws_ok($q$select public.admin_acknowledge_product_delivery_issue_v2(
  'P0001','admin_required','member cannot acknowledge their own report');
 select is((select event_type from public.member_product_delivery_timeline_v2(
  current_setting('test.product_order_ship')::uuid) limit 1),'issue_acknowledged','member sees the acknowledgement');
+reset role;
+set local role authenticated;
+select throws_ok($q$select public.admin_enterprise_product_delivery_queue_v2('all',null)$q$,
+ 'P0001','admin_required','member cannot read the admin delivery queue');
+select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select is((select reservation_id from public.admin_enterprise_product_delivery_queue_v2('exceptions','GROUP-1')),
+ current_setting('test.product_order_ship')::uuid,'exact tracking lookup finds the open exception');
+select is((select count(*) from public.admin_enterprise_product_delivery_queue_v2('unacknowledged','GROUP-1')),
+ 0::bigint,'acknowledged exception is excluded from the unacknowledged queue');
+select is((select count(*) from public.admin_enterprise_product_delivery_queue_v2('all','GROUP')),
+ 0::bigint,'tracking lookup does not match a partial code');
+select throws_ok($q$select public.admin_enterprise_product_delivery_queue_v2('invalid',null)$q$,
+ 'P0001','invalid_product_delivery_queue_filter','unexpected queue filter is rejected');
 reset role;
 select * from finish();
 rollback;
