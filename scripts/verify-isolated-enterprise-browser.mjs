@@ -334,7 +334,7 @@ try {
   const receiptPage=await browser.newPage({viewport:{width:390,height:844}});
   diagnosticPages.push(receiptPage);
   await login(receiptPage,receiptStaff,'/1percent-partner/offers');
-  const fixedSlotPanel=receiptPage.locator('section').filter({has:receiptPage.getByRole('heading',{name:'固定場次驗收',exact:true})});
+  const fixedSlotPanel=receiptPage.getByRole('region',{name:'固定場次驗收',exact:true});
   await fixedSlotPanel.getByRole('button',{name:'查詢可管理服務',exact:true}).click();
   const slotTime=sql(`select to_char((now()+interval '1 day') at time zone 'Asia/Taipei','YYYY-MM-DD"T"HH24:MI')`);
   await fixedSlotPanel.getByLabel('開始時間（台灣時間）',{exact:true}).fill(slotTime);
@@ -345,6 +345,8 @@ try {
   await fixedSlotRow.getByLabel('調整名額',{exact:true}).fill('3');
   await fixedSlotRow.getByRole('button',{name:'更新場次名額',exact:true}).click();
   await expect(fixedSlotRow).toContainText('已預約 0 / 3 名');
+  await voucherCard.getByRole('button',{name:'查詢固定場次',exact:true}).click();
+  await expect(voucherCard.getByText(/剩餘 3 名/)).toBeVisible();
   const receiptPanel=receiptPage.getByRole('region',{name:'服務券核銷驗收',exact:true});
   const receiptInput=receiptPanel.getByLabel('券號',{exact:true});
   const redeemButton=receiptPanel.getByRole('button',{name:'確認核銷',exact:true});

@@ -1,18 +1,21 @@
 'use client';
 
-import {useRef, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {getFulfillmentClient} from '../../../lib/reward-fulfillment-api';
 
 type Row = {reward_id: string; title: string; slot_id: string | null; starts_at: string | null; capacity: number | null; booked: number};
 const time = new Intl.DateTimeFormat('zh-TW', {dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Taipei'});
 
 export default function PartnerServiceSlots() {
+  const [ready, setReady] = useState(false);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState<{p_slot: string; p_reward: string; p_start: string; p_capacity: number} | null>(null);
   const capacityRequest = useRef<{p_slot: string; p_operation: string; p_expected: number; p_capacity: number} | null>(null);
   const rewards = new Map(rows?.map(row => [row.reward_id, row.title]));
+
+  useEffect(() => { setReady(true); }, []);
 
   async function run(fields?: FormData) {
     if (busy) return;
@@ -75,9 +78,9 @@ export default function PartnerServiceSlots() {
   }
 
   return (
-    <section className="portalCard">
+    <section className="portalCard" aria-label="固定場次驗收">
       <h2>固定場次驗收</h2>
-      <button type="button" disabled={busy} onClick={() => void run()}>{pending ? '重試新增場次' : '查詢可管理服務'}</button>
+      <button type="button" disabled={!ready || busy} onClick={() => void run()}>{pending ? '重試新增場次' : '查詢可管理服務'}</button>
       {message && <p role="status">{message}</p>}
       {rows?.length === 0 && <p>目前沒有可管理的服務。</p>}
       {rewards.size > 0 && (
