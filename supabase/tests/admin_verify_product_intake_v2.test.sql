@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(167);
+select plan(169);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('af100000-0000-4000-8000-000000000001','stock-admin@example.invalid','{}'),
@@ -553,6 +553,15 @@ select is((select unacknowledged from public.admin_enterprise_product_delivery_w
 select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000002","role":"authenticated"}',true);
 select throws_ok($q$select public.admin_enterprise_product_delivery_workload_v2()$q$,
  'P0001','admin_required','member cannot read operational totals');
+reset role;
+select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select set_config('test.pending_dispatch_order',pg_temp.product_order(
+ 'af800000-0000-4000-8000-000000000099',1,75)::text,true);
+set local role authenticated;
+select is((select status from public.admin_enterprise_product_delivery_page_v2(
+ 'pending_dispatch',current_setting('test.pending_dispatch_order'),0,25)),'reserved','pending dispatch filter includes reserved orders');
+select is((select count(*) from public.admin_enterprise_product_delivery_page_v2(
+ 'pending_dispatch','GROUP-1',0,25)),0::bigint,'pending dispatch filter excludes dispatched orders');
 reset role;
 select * from finish();
 rollback;

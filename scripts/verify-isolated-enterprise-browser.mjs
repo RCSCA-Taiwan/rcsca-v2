@@ -167,6 +167,14 @@ try {
   const packingQueue=historyAdminPage.getByRole('region',{name:'企業商品兌換',exact:true});
   const dispatchCard=packingQueue.locator('article').filter({hasText:packingDispatch});
   const cancelCardForPacking=packingQueue.locator('article').filter({hasText:packingCancel});
+  await packingQueue.getByRole('button',{name:/查看待出貨，/}).click();
+  await expect(packingQueue.getByRole('combobox',{name:'處理狀態',exact:true})).toHaveValue('pending_dispatch');
+  await expect(packingQueue.getByRole('button',{name:'查詢商品兌換',exact:true})).toBeEnabled();
+  await expect(dispatchCard).toBeVisible();
+  await expect(cancelCardForPacking).toBeVisible();
+  await packingQueue.getByRole('combobox',{name:'處理狀態',exact:true}).selectOption('all');
+  await packingQueue.getByRole('button',{name:'查詢商品兌換',exact:true}).click();
+  await expect(packingQueue.getByRole('button',{name:'查詢商品兌換',exact:true})).toBeEnabled();
   await dispatchCard.getByRole('button',{name:'查看配送資料',exact:true}).click();
   await expect(dispatchCard.getByRole('heading',{name:'揀貨明細'})).toBeVisible();
   for(const [index,item] of packingItems.entries()) {

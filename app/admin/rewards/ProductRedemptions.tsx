@@ -26,6 +26,8 @@ export default function ProductRedemptions() {
   const [message, setMessage] = useState('');
   const [loaded, setLoaded] = useState(false);
 
+  const [filter, setFilter] = useState('all');
+  const [lookup, setLookup] = useState('');
   const query = useRef({filter: 'all', lookup: '', page: 0});
   const [page, setPage] = useState(0);
   const [hasNext, setHasNext] = useState(false);
@@ -70,6 +72,13 @@ export default function ProductRedemptions() {
 
   useEffect(() => { void refresh(); }, []);
 
+  function openWorkload(nextFilter: string) {
+    setFilter(nextFilter);
+    setLookup('');
+    setMessage('');
+    void refresh({filter: nextFilter, lookup: '', page: 0});
+  }
+
   async function update(row: Redemption, action: 'dispatch' | 'cancel', tracking: string | null) {
     if (busy) return;
     if (action === 'cancel' && !window.confirm('確定取消這筆兌換並退回共享點？')) return;
@@ -101,28 +110,36 @@ export default function ProductRedemptions() {
       <h2 id="enterprise-product-redemptions">企業商品兌換</h2>
       {workload && (
         <dl aria-label="合併兌換待辦總數">
-          <dt>待出貨</dt><dd>{workload.pending_dispatch} 筆</dd>
-          <dt>配送異常</dt><dd>{workload.delivery_exceptions} 筆</dd>
-          <dt>尚未受理</dt><dd>{workload.unacknowledged} 筆</dd>
-          <dt>待驗收退件</dt><dd>{workload.pending_returns} 筆</dd>
+          {([
+            ['待出貨', 'pending_dispatch', workload.pending_dispatch],
+            ['配送異常', 'exceptions', workload.delivery_exceptions],
+            ['尚未受理', 'unacknowledged', workload.unacknowledged],
+            ['待驗收退件', 'returns', workload.pending_returns],
+          ] as const).map(([label, value, count]) => (
+            <div key={value}>
+              <dt>{label}</dt>
+              <dd><button type="button" aria-label={`查看${label}，${count} 筆`} disabled={loading || busy}
+                onClick={() => openWorkload(value)}>{count} 筆</button></dd>
+            </div>
+          ))}
         </dl>
       )}
       <form onSubmit={event => {
         event.preventDefault();
-        const data = new FormData(event.currentTarget);
-        const next = {filter: String(data.get('filter')), lookup: String(data.get('lookup') ?? '').trim(), page: 0};
+        const next = {filter, lookup: lookup.trim(), page: 0};
         setMessage('');
         void refresh(next);
       }}>
         <label>處理狀態
-          <select name="filter" aria-label="處理狀態">
+          <select name="filter" aria-label="處理狀態" value={filter} onChange={event => setFilter(event.currentTarget.value)}>
             <option value="all">全部</option>
+            <option value="pending_dispatch">待出貨</option>
             <option value="exceptions">配送異常</option>
             <option value="unacknowledged">尚未受理的配送異常</option>
             <option value="returns">待驗收退件</option>
           </select>
         </label>
-        <label>合併兌換編號或物流單號 <input name="lookup" maxLength={180} /></label>
+        <label>合併兌換編號或物流單號 <input name="lookup" maxLength={180} value={lookup} onChange={event => setLookup(event.currentTarget.value)} /></label>
         <button type="submit" disabled={loading || busy}>查詢商品兌換</button>
       </form>
       <p role="status">{message}</p>
