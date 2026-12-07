@@ -1,6 +1,6 @@
 'use client';
 
-import {Fragment, useState} from 'react';
+import {Fragment, useRef, useState} from 'react';
 import {getFulfillmentClient} from '../../lib/reward-fulfillment-api';
 
 type Order = {
@@ -31,6 +31,49 @@ const date = new Intl.DateTimeFormat('zh-TW', {dateStyle: 'medium', timeZone: 'A
 const expiry = new Intl.DateTimeFormat('zh-TW', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Taipei',
 });
+
+function DeliveryIssueForm({orderId, refresh}: {orderId: string; refresh: () => Promise<void>}) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const operation = useRef<{id: string; note: string} | null>(null);
+
+  async function submit(note: string) {
+    if (busy || !note) return;
+    if (operation.current?.note !== note) operation.current = {id: crypto.randomUUID(), note};
+    setBusy(true);
+    setMessage('');
+    try {
+      const {error} = await getFulfillmentClient().rpc('member_report_product_delivery_issue_v2', {
+        p_order: orderId, p_operation: operation.current.id, p_note: note,
+      });
+      if (error) {
+        setMessage(error.message === 'invalid_product_delivery_transition'
+          ? '這筆訂單的配送狀態已更新，請重新查詢。'
+          : '回報未送出，請稍後再試。');
+        return;
+      }
+      await refresh();
+    } catch {
+      setMessage('連線中斷，可重送相同內容。');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <details>
+      <summary>回報配送問題</summary>
+      <form onSubmit={event => {
+        event.preventDefault();
+        void submit(String(new FormData(event.currentTarget).get('note') ?? '').trim());
+      }}>
+        <label>配送問題說明 <textarea name="note" required maxLength={500} /></label>
+        <button type="submit" disabled={busy}>{busy ? '送出中' : '送出配送回報'}</button>
+      </form>
+      {message && <p role="status">{message}</p>}
+    </details>
+  );
+}
 
 export default function ProductOrderHistory() {
   const [orders, setOrders] = useState<Order[] | null>(null);
@@ -90,6 +133,9 @@ export default function ProductOrderHistory() {
                 ))}
                 <p>訂單編號 {order.order_id}</p>
                 {order.tracking_reference && <p>物流單號 {order.tracking_reference}</p>}
+                {['dispatched', 'delivered'].includes(order.status) && (
+                  <DeliveryIssueForm orderId={order.order_id} refresh={loadOrders} />
+                )}
               </li>
             ))}
           </ul>

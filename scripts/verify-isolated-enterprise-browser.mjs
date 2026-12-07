@@ -237,8 +237,13 @@ try {
   await packingPage.getByRole('button',{name:'查詢兌換紀錄',exact:true}).click();
   await expect(packingHistory.getByRole('listitem').filter({hasText:packingPartial})).toContainText('已確認送達');
   await expect(packingHistory.getByText('核對物流簽收',{exact:true})).toHaveCount(0);
-  await partialPanel.getByLabel('處理紀錄',{exact:true}).fill('部分商品退回');
-  await partialPanel.getByRole('button',{name:'儲存配送紀錄',exact:true}).click();
+  const issueOrder=packingHistory.getByRole('listitem').filter({hasText:packingPartial});
+  await issueOrder.getByText('回報配送問題',{exact:true}).click();
+  await issueOrder.getByLabel('配送問題說明',{exact:true}).fill('部分商品需要退回');
+  await issueOrder.getByRole('button',{name:'送出配送回報',exact:true}).click();
+  await expect(issueOrder).toContainText('配送異常，協會處理中');
+  await historyAdminPage.reload();
+  await expect(partialPanel).toContainText('部分商品需要退回');
   await partialPanel.getByLabel('配送處理',{exact:true}).selectOption('return_partial');
   await partialPanel.getByRole('combobox',{name:'Packing fixture B',exact:true}).selectOption('restock');
   await partialPanel.getByLabel('處理紀錄',{exact:true}).fill('僅 B 實際退回並通過驗收');
