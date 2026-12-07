@@ -32,6 +32,58 @@ const expiry = new Intl.DateTimeFormat('zh-TW', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Taipei',
 });
 
+const deliveryEventLabels: Record<string, string> = {
+  dispatched: '已出貨',
+  member_issue_reported: '已收到你的配送問題回報',
+  delivery_exception: '協會登錄配送異常',
+  delivery_resumed: '已恢復配送',
+  delivered: '已確認送達',
+  return_received: '已收回退件，待驗收',
+  return_partial: '部分退件已結案',
+  return_completed: '退件已結案',
+};
+
+function DeliveryTimeline({orderId}: {orderId: string}) {
+  const [events, setEvents] = useState<{event_type: string; occurred_at: string}[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function load() {
+    if (busy) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const {data, error} = await getFulfillmentClient().rpc('member_product_delivery_timeline_v2', {p_order: orderId});
+      if (error) throw error;
+      setEvents(data ?? []);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <details>
+      <summary onClick={() => { if (events === null && !failed) void load(); }}>配送與退件紀錄</summary>
+      {busy && <p role="status">讀取紀錄中</p>}
+      {failed && <button type="button" onClick={() => void load()}>重新讀取配送紀錄</button>}
+      {events?.length === 0 && <p>目前沒有配送紀錄。</p>}
+      {!!events?.length && (
+        <ol aria-label="配送與退件時間軸">
+          {events.map((event, index) => (
+            <li key={index}>
+              {deliveryEventLabels[event.event_type] ?? '配送紀錄'} · <time dateTime={event.occurred_at}>
+                {expiry.format(new Date(event.occurred_at))}
+              </time>
+            </li>
+          ))}
+        </ol>
+      )}
+    </details>
+  );
+}
+
 function DeliveryIssueForm({orderId, refresh}: {orderId: string; refresh: () => Promise<void>}) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -133,6 +185,7 @@ export default function ProductOrderHistory() {
                 ))}
                 <p>訂單編號 {order.order_id}</p>
                 {order.tracking_reference && <p>物流單號 {order.tracking_reference}</p>}
+                {order.tracking_reference && <DeliveryTimeline orderId={order.order_id} />}
                 {['dispatched', 'delivered'].includes(order.status) && (
                   <DeliveryIssueForm orderId={order.order_id} refresh={loadOrders} />
                 )}

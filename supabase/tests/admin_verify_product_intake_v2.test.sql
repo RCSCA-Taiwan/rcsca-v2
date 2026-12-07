@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(148);
+select plan(152);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('af100000-0000-4000-8000-000000000001','stock-admin@example.invalid','{}'),
@@ -494,6 +494,19 @@ select is((select count(*) from private.enterprise_product_delivery_events_v2
  where order_id=current_setting('test.product_order_ship')::uuid
    and actor_id='af100000-0000-4000-8000-000000000002' and state='delivery_exception' and note='包裝損傷'),
  1::bigint,'one member report is preserved for the admin');
+reset role;
+select ok(not has_function_privilege('anon','public.member_product_delivery_timeline_v2(uuid)','EXECUTE'),
+ 'anonymous cannot read member delivery timelines');
+set local role authenticated;
+select is((select event_type from public.member_product_delivery_timeline_v2(
+ current_setting('test.product_order_ship')::uuid) limit 1),
+ 'member_issue_reported','member sees the receipt of their delivery report as the latest event');
+select ok(exists(select 1 from public.member_product_delivery_timeline_v2(
+ current_setting('test.product_order_ship')::uuid) where event_type='dispatched' and occurred_at is not null),
+ 'timeline includes original dispatch');
+select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select is((select count(*) from public.member_product_delivery_timeline_v2(
+ current_setting('test.product_order_ship')::uuid)),0::bigint,'another account cannot read timeline');
 reset role;
 select * from finish();
 rollback;
