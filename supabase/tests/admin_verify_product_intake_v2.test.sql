@@ -587,8 +587,14 @@ select is((select tracking_reference from public.admin_enterprise_product_delive
 reset role;
 select ok(not has_function_privilege('anon','public.admin_record_product_return_installment_v2(uuid,uuid,text,text,jsonb)','EXECUTE'),
  'anonymous cannot record return installments');
-select set_config('test.installment_order',pg_temp.product_order(
- 'af800000-0000-4000-8000-000000000098',2,75)::text,true);
+select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+set local role authenticated;
+select set_config('test.installment_order',public.member_checkout_enterprise_products_v2(
+ 'af800000-0000-4000-8000-000000000098',
+ jsonb_build_array(jsonb_build_object('reward_id',current_setting('test.preview_reward')::uuid,'quantity',2,'point_cost',75)),
+ '測試收件人','0912345678','台北市測試路 1 號',0)::text,true);
+reset role;
+select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select public.admin_update_enterprise_product_order_v2(current_setting('test.installment_order')::uuid,'dispatch','GROUP-RETURN');
 select public.admin_record_product_delivery_event_v2(current_setting('test.installment_order')::uuid,
  'afb00000-0000-4000-8000-000000000098','delivery_exception','已確認可受理退件',null);
