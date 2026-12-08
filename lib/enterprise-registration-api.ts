@@ -10,10 +10,14 @@ export type EnterpriseDetails = {
   contribution_description:string;direction:string;
 };
 export type RegistrationServiceCommitment = {title:string;description:string;year:number;quarter:number|null;quantity:number;photos?:string[]};
-export type EnterpriseApplication = EnterpriseDetails & {id:string;status:string;review_note:string|null;product_commitment?:RegistrationServiceCommitment|null;service_commitment?:RegistrationServiceCommitment|null};
+export type RegistrationProductCommitment = RegistrationServiceCommitment & {
+  reference_value_twd?:number|null;
+  reference_value_evidence?:string|null;
+};
+export type EnterpriseApplication = EnterpriseDetails & {id:string;status:string;review_note:string|null;product_commitment?:RegistrationProductCommitment|null;service_commitment?:RegistrationServiceCommitment|null};
 type ApplicationTable = Database['public']['Tables']['enterprise_applications'];
 type D = Omit<Database,'public'> & {public:Omit<Database['public'],'Tables'|'Functions'> & {
-  Tables:Omit<Database['public']['Tables'],'enterprise_applications'> & {enterprise_applications:Omit<ApplicationTable,'Row'> & {Row:ApplicationTable['Row'] & Partial<EnterpriseDetails> & {product_commitment?:RegistrationServiceCommitment|null;service_commitment?:RegistrationServiceCommitment|null}}};
+  Tables:Omit<Database['public']['Tables'],'enterprise_applications'> & {enterprise_applications:Omit<ApplicationTable,'Row'> & {Row:ApplicationTable['Row'] & Partial<EnterpriseDetails> & {product_commitment?:RegistrationProductCommitment|null;service_commitment?:RegistrationServiceCommitment|null}}};
   Functions:Database['public']['Functions'] & {submit_enterprise_registration:{Args:{p_details:Json;p_request:string;p_application:string|null};Returns:string}};
 }};
 export function getEnterpriseRegistrationClient(){return getSupabaseBrowserClient() as unknown as SupabaseClient<D>;}

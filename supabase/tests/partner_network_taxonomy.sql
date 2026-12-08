@@ -25,6 +25,16 @@ do $$declare d jsonb:=current_setting('rcsca.tax_details')::jsonb;key uuid:=curr
    raise exception 'foreign_photo_accepted';
  exception when raise_exception then if sqlerrm<>'invalid_product_share_photos' then raise;end if;end;
  d:=jsonb_set(d,'{product_commitment,photos}',jsonb_build_array(current_setting('rcsca.product_photo')));
+ begin
+   perform public.submit_enterprise_registration(jsonb_set(d,'{product_commitment,reference_value_twd}','251'),key);
+   raise exception 'missing_product_evidence_accepted';
+ exception when raise_exception then if sqlerrm<>'invalid_product_reference_value' then raise;end if;end;
+ d:=jsonb_set(d,'{product_commitment,reference_value_evidence}','"  Synthetic retailer quote  "');
+ begin
+   perform public.submit_enterprise_registration(jsonb_set(d,'{product_commitment,reference_value_twd}','251.5'),key);
+   raise exception 'fractional_product_price_accepted';
+ exception when raise_exception then if sqlerrm<>'invalid_product_reference_value' then raise;end if;end;
+ d:=jsonb_set(d,'{product_commitment,reference_value_twd}','251');
  perform set_config('rcsca.tax_app',public.submit_enterprise_registration(d,key)::text,true);
  if (select product_commitment->'photos' from public.enterprise_applications where id=current_setting('rcsca.tax_app')::uuid)
     is distinct from jsonb_build_array(current_setting('rcsca.product_photo'))
@@ -72,19 +82,25 @@ do $$begin
  if (select count(*) from public.enterprise_share_plans where registration_application_id=current_setting('rcsca.tax_app')::uuid
    and enterprise_id=current_setting('rcsca.tax_enterprise')::uuid and resource_type='product' and status='proposed'
    and title='Synthetic registered product' and period_year=2027 and period_quarter=2 and committed_quantity=9
+   and reference_value_twd=251 and reference_value_evidence='Synthetic retailer quote'
    and approved_points is null)<>1 then raise exception 'registered_product_not_staged_for_review';end if;
  if (select count(*) from public.enterprise_network_entries where enterprise_id=current_setting('rcsca.tax_enterprise')::uuid)<>2 then raise exception 'primary_specialty_mapping_missing';end if;
  if (select count(*) from public.network_categories)<>176 then raise exception 'taxonomy_catalog_count_changed';end if;
  if has_table_privilege('authenticated','public.enterprise_network_entries','INSERT') then raise exception 'direct_mapping_write_granted';end if;
 end$$;
 insert into public.admin_roles(user_id,role_key) values(current_setting('rcsca.tax_reviewer')::uuid,'admin');
+insert into public.enterprise_share_points_policies(points_per_twd,rounding_increment,effective_from,approved_by)
+values (2,10,now(),current_setting('rcsca.tax_reviewer')::uuid);
 set local role authenticated;
 do $$declare p jsonb; begin
  select item into p from jsonb_array_elements(public.admin_service_share_plan_queue_v2()->'plans') item
  where item->>'title'='Synthetic registered product' and item->>'resource_type'='product';
  if p is null then raise exception 'product_missing_from_review_queue'; end if;
+ if (p->>'suggested_points')::integer is distinct from 510
+   or p->>'reference_value_evidence' is distinct from 'Synthetic retailer quote'
+   or p->>'policy_id' is null then raise exception 'registered_price_not_used_by_suggestion';end if;
  perform public.admin_review_service_share_plan_version_v2(
-   (p->>'id')::uuid,gen_random_uuid(),'approved',25,'Synthetic approval without market price',
+   (p->>'id')::uuid,gen_random_uuid(),'approved',25,'Synthetic manual adjustment after verifying value',
    (p->>'policy_id')::uuid,(p->>'suggested_points')::integer,(p->>'updated_at')::timestamptz
  );
 end$$;
@@ -92,11 +108,17 @@ reset role;
 do $$begin
  if not exists(select 1 from public.enterprise_share_plans where registration_application_id=current_setting('rcsca.tax_app')::uuid
    and resource_type='product' and status='accepted' and approved_points=25) then raise exception 'product_points_not_approved'; end if;
+ if not exists (
+   select 1 from public.enterprise_share_points_reviews r
+   join public.enterprise_share_plans p on p.id=r.plan_id
+   where p.registration_application_id=current_setting('rcsca.tax_app')::uuid and p.resource_type='product'
+     and r.reference_value_twd=251 and r.suggested_points=510 and r.approved_points=25 and r.policy_id is not null
+ ) then raise exception 'product_valuation_review_snapshot_missing';end if;
 end$$;
 set local role anon;
 do $$begin
  if (select count(*) from public.public_network_directory where display_name='Synthetic categorized partner' and category in ('events.planning','design.video') and public_description='Synthetic public professional introduction')<>2 then raise exception 'approved_public_mapping_missing';end if;
- if exists(select 1 from public.public_network_directory where display_name='Synthetic categorized partner' and public_description like '%Private%') then raise exception 'private_registration_detail_leaked';end if;
+ if exists(select 1 from public.public_network_directory where display_name='Synthetic categorized partner' and (public_description like '%Private%' or public_description like '%Synthetic retailer quote%')) then raise exception 'private_registration_detail_leaked';end if;
 end$$;
 reset role;
 update public.enterprises set status='cancelled' where id=current_setting('rcsca.tax_enterprise')::uuid;

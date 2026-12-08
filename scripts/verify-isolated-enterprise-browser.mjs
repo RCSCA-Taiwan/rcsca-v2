@@ -912,6 +912,8 @@ try {
       await page.getByLabel('商品規格與說明',{exact:true}).fill('Synthetic resource specifications');
       await page.getByLabel('商品提案年度',{exact:true}).fill('2027');
       await page.getByLabel('商品提案數量',{exact:true}).fill('8');
+      await page.getByLabel('商品參考市價（NT$／件）',{exact:true}).fill('250');
+      await page.getByLabel('商品參考市價佐證',{exact:true}).fill('Synthetic confidential retailer quote');
       await page.getByLabel('商品照片（選填，最多五張）',{exact:true}).setInputFiles({
         name:'synthetic-product.png', mimeType:'image/png',
         buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAIAAABvFaqvAAAAIklEQVR4nGPsKXBjoAZgooopowaNGjRq0KhBowaNGkQRAABFEQFybJFhWAAAAABJRU5ErkJggg==','base64'),
@@ -939,6 +941,8 @@ try {
       await expect(registrationCard).toContainText('Synthetic product and event service');
       await expect(registrationCard).toContainText('Synthetic registration service');
       await expect(registrationCard).toContainText('Synthetic registration product');
+      await expect(registrationCard).toContainText('商品參考市價 NT$ 250／件');
+      await expect(registrationCard).toContainText('Synthetic confidential retailer quote');
       await registrationCard.getByRole('button',{name:'查看商品照片',exact:true}).click();
       const registrationPhoto=registrationCard.getByRole('img',{name:'商品照片 1',exact:true});
       await expect(registrationPhoto).toBeVisible();
@@ -953,6 +957,9 @@ try {
       await expect(page.getByRole('spinbutton',{name:'每期提供數量',exact:true})).toHaveValue('12');
       await expect(page.getByLabel('同步提案服務名稱（選填）',{exact:true})).toHaveValue('Synthetic registration service');
       await expect(page.getByLabel('商品提案數量',{exact:true})).toHaveValue('8');
+      await expect(page.getByLabel('商品參考市價（NT$／件）',{exact:true})).toHaveValue('250');
+      await expect(page.getByLabel('商品參考市價佐證',{exact:true})).toHaveValue('Synthetic confidential retailer quote');
+      await page.getByLabel('商品參考市價（NT$／件）',{exact:true}).fill('275');
       await expect(page.getByText(/已選擇 1 張商品照片/)).toBeVisible();
       await expect(page.getByRole('textbox',{name:'預計提供月份／季度',exact:true})).toHaveValue('每年 6 月');
       await page.getByLabel('1% 產品／服務內容＊',{exact:true}).fill('Synthetic corrected product and service description.');
@@ -970,6 +977,7 @@ try {
         and resource_type='service' and status='proposed' and committed_quantity=12 and approved_points is null;`)!=='1') throw new Error('Approval did not stage the corrected service commitment');
       if(sql(`select count(*) from public.enterprise_share_plans where registration_application_id='${signupApp}'
         and resource_type='product' and title='Synthetic registration product' and description='Synthetic resource specifications'
+        and reference_value_twd=275 and reference_value_evidence='Synthetic confidential retailer quote'
         and status='proposed' and committed_quantity=8 and approved_points is null;`)!=='1') throw new Error('Approval did not stage the product commitment');
       expect(sql(`select count(*) from public.enterprise_share_plan_images i
         join public.enterprise_share_plans p on p.id=i.plan_id
@@ -981,6 +989,7 @@ try {
       await page.getByRole('combobox').selectOption('events.planning');
       await expect(page.getByRole('heading',{name:signupCompany,exact:true})).toBeVisible();
       await expect(page.getByText('Synthetic public event and video service.',{exact:true})).toBeVisible();
+      await expect(page.getByText('Synthetic confidential retailer quote',{exact:true})).toHaveCount(0);
       if((await page.locator('.portalGrid').innerText()).includes('Synthetic registration address')) throw new Error('Private registration address leaked into network');
       await page.getByRole('combobox').selectOption('design.video');
       await expect(page.getByRole('heading',{name:signupCompany,exact:true})).toBeVisible();
