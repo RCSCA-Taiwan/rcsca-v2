@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import ServiceSharePhotos from '../../components/ServiceSharePhotos';
 import { getFulfillmentClient } from '../../../lib/reward-fulfillment-api';
 
@@ -44,6 +44,8 @@ export default function ServiceSharePlans() {
   const [planId, setPlanId] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState(false);
+  useEffect(() => { setReady(true); }, []);
   const running = useRef(false);
   const pending = useRef<{ payload: string; id: string } | null>(null);
   const plan = queue?.plans.find(item => item.id === planId);
@@ -147,14 +149,14 @@ export default function ServiceSharePlans() {
   }
 
   return (
-    <section className="panel">
-      <h2>企業共享承諾與點數審核</h2>
+    <section className="panel" aria-labelledby="admin-share-plan-heading">
+      <h2 id="admin-share-plan-heading">企業共享承諾與點數審核</h2>
       <form className="partnerComposerGrid" onSubmit={event => {
         event.preventDefault();
         void run(async () => { await load(); setNotice(''); });
       }}>
         <label>企業名稱或統編<input value={search} onChange={event => setSearch(event.target.value)} maxLength={180}/></label>
-        <button disabled={busy}>查詢企業及待審承諾</button>
+        <button disabled={!ready || busy}>查詢企業及待審承諾</button>
       </form>
       {queue && (
         <>
@@ -198,7 +200,7 @@ export default function ServiceSharePlans() {
                 : plan.policy_id ? '此政策無法計算有效的建議點數。' : '目前無有效換算政策，請手動核定並記錄原因。'}</p>
               {plan.policy_id && <p>換算政策版本 {plan.policy_id}</p>}
               <form key={plan.id} className="partnerComposerGrid" onSubmit={review}>
-                <label>審核結果<select name="decision"><option value="approved">核准</option>{plan.resource_type!=='product'&&<option value="needs_info">請企業補件</option>}<option value="rejected">退回</option></select></label>
+                <label>審核結果<select name="decision"><option value="approved">核准</option><option value="needs_info">請企業補件</option><option value="rejected">退回</option></select></label>
                 <label>核定點數<input name="points" type="number" min="1" max="2147483647"/></label>
                 <label>審核原因<textarea name="note" maxLength={2000}/></label>
                 <button disabled={busy}>儲存審核結果</button>

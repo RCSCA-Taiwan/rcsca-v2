@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(22);
+select plan(30);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('ae100000-0000-4000-8000-000000000001','share-editor@example.invalid','{}'),
@@ -107,5 +107,44 @@ set local role authenticated;
 select throws_ok($q$select public.service_share_photo_paths_v2('ae300000-0000-4000-8000-000000000001')$q$,
  'P0001','service_share_photo_access_required','nonmember cannot obtain paths');
 reset role;
+insert into public.enterprise_share_plans(id,enterprise_id,resource_type,title,description,period_year,committed_quantity,reference_value_twd)
+values ('ae300000-0000-4000-8000-000000000002','ae200000-0000-4000-8000-000000000001','product','Product fixture','Packaging fixture',2027,4,500);
+select set_config('test.product_review_version',updated_at::text,true)
+from public.enterprise_share_plans where id='ae300000-0000-4000-8000-000000000002';
+select set_config('request.jwt.claims','{"sub":"ae100000-0000-4000-8000-000000000003","role":"authenticated"}',true);
+set local role authenticated;
+select is(public.admin_request_service_share_supplement_v2(
+ 'ae300000-0000-4000-8000-000000000002','ae400000-0000-4000-8000-000000000002',
+ current_setting('test.product_review_version')::timestamptz,'Confirm packaging'),
+ 'ae400000-0000-4000-8000-000000000002'::uuid,'administrator can request a product supplement');
+select set_config('request.jwt.claims','{"sub":"ae100000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+select is((public.partner_service_share_workspace_v2()->'plans'->0->>'resource_type'),
+ 'product','workspace prioritizes the product needing information');
+select throws_ok($q$select public.partner_resubmit_service_share_with_photos_v2(
+ 'ae300000-0000-4000-8000-000000000002','ae400000-0000-4000-8000-000000000002',
+ 'ae500000-0000-4000-8000-000000000002','Paper packaging','{}')$q$,
+ 'P0001','enterprise_editor_required','viewer cannot update a product supplement');
+select set_config('request.jwt.claims','{"sub":"ae100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select throws_ok($q$select public.partner_resubmit_service_share_with_photos_v2(
+ 'ae300000-0000-4000-8000-000000000002','ae400000-0000-4000-8000-000000000001',
+ 'ae500000-0000-4000-8000-000000000002','Paper packaging','{}')$q$,
+ 'P0001','service_share_plan_changed','request from a different plan cannot be reused');
+select throws_ok($q$select public.partner_resubmit_service_share_with_photos_v2(
+ 'ae300000-0000-4000-8000-000000000002','ae400000-0000-4000-8000-000000000002',
+ 'ae500000-0000-4000-8000-000000000002','Paper packaging',
+ array['ae100000-0000-4000-8000-000000000001/ae700000-0000-4000-8000-000000000001.jpg'])$q$,
+ 'P0001','invalid_service_share_photos','another plan photo cannot be reused');
+select is(public.partner_resubmit_service_share_with_photos_v2(
+ 'ae300000-0000-4000-8000-000000000002','ae400000-0000-4000-8000-000000000002',
+ 'ae500000-0000-4000-8000-000000000002','Paper packaging','{}'),
+ 'ae500000-0000-4000-8000-000000000002'::uuid,'editor can resubmit the same product plan');
+select is(public.partner_resubmit_service_share_with_photos_v2(
+ 'ae300000-0000-4000-8000-000000000002','ae400000-0000-4000-8000-000000000002',
+ 'ae500000-0000-4000-8000-000000000002','Paper packaging','{}'),
+ 'ae500000-0000-4000-8000-000000000002'::uuid,'identical product supplement can retry');
+reset role;
+select ok(exists(select 1 from public.enterprise_share_plans
+ where id='ae300000-0000-4000-8000-000000000002' and status='proposed' and supplement_text='Paper packaging'
+   and reference_value_twd=500 and approved_points is null),'resubmission preserves reference value and requires manual review');
 select * from finish();
 rollback;

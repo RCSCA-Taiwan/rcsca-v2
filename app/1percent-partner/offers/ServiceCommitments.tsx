@@ -1,13 +1,13 @@
 'use client';
 
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { prepareCommunityImage } from '../../../lib/community-images';
 import ServiceSharePhotos from '../../components/ServiceSharePhotos';
 import { getFulfillmentClient } from '../../../lib/reward-fulfillment-api';
 
 type Workspace = {
   enterprises: { id: string; name: string; can_submit: boolean }[];
-  plans: { id: string; enterprise_id: string; title: string; period_year: number;
+  plans: { id: string; enterprise_id: string; resource_type: 'product' | 'service'; title: string; period_year: number;
     period_quarter: number | null; committed_quantity: number; status: string;
     approved_points: number | null; points_review_note: string | null; supplement_request_id: string | null }[];
 };
@@ -21,6 +21,8 @@ const statuses: Record<string, string> = {
 export default function ServiceCommitments() {
   const [data, setData] = useState<Workspace | null>(null);
   const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState(false);
+  useEffect(() => { setReady(true); }, []);
   const [notice, setNotice] = useState('');
   const running = useRef(false);
   const photoUploads = useRef<PhotoUploads>({ files: [], paths: [] });
@@ -148,13 +150,13 @@ export default function ServiceCommitments() {
 
   const companies = data?.enterprises.filter(company => company.can_submit) ?? [];
 
-  return <section className="panel">
-    <h2>企業服務共享承諾</h2>
+  return <section className="panel" aria-labelledby="partner-share-plan-heading">
+    <h2 id="partner-share-plan-heading">企業共享承諾</h2>
     <p>依季度或年度提交服務內容，由協會審核點數與確認可履行名額。</p>
-    <button type="button" disabled={busy} onClick={() => void run(async () => {
+    <button type="button" disabled={!ready || busy} onClick={() => void run(async () => {
       await load();
       setNotice('');
-    }, '無法讀取企業服務承諾，請重試。')}>讀取服務承諾</button>
+    }, '無法讀取企業共享承諾，請重試。')}>讀取共享承諾</button>
     {data && <>
       {companies.length > 0 ? (
         <form className="partnerComposerGrid" onSubmit={submit}>
@@ -179,11 +181,11 @@ export default function ServiceCommitments() {
           <button disabled={busy}>送出服務承諾</button>
         </form>
       ) : <p>已核准企業的管理員或編輯者可送審。</p>}
-      {data.plans.length === 0 && <p>目前沒有服務承諾紀錄。</p>}
+      {data.plans.length === 0 && <p>目前沒有共享承諾紀錄。</p>}
       {data.plans.map(plan => <article key={plan.id}>
         <h3>{plan.title}</h3>
-        <ServiceSharePhotos planId={plan.id}/>
-        <p>{data.enterprises.find(company => company.id === plan.enterprise_id)?.name} · {plan.period_year} 年{plan.period_quarter ? `第 ${plan.period_quarter} 季` : '度'} · {plan.committed_quantity} 席 · {statuses[plan.status]}</p>
+        <ServiceSharePhotos planId={plan.id} product={plan.resource_type === 'product'}/>
+        <p>{data.enterprises.find(company => company.id === plan.enterprise_id)?.name} · {plan.period_year} 年{plan.period_quarter ? `第 ${plan.period_quarter} 季` : '度'} · {plan.committed_quantity} {plan.resource_type === 'product' ? '份' : '席'} · {statuses[plan.status]}</p>
         {plan.approved_points != null && <p>核定 {plan.approved_points} 點</p>}
         {plan.points_review_note && <p>審核說明：{plan.points_review_note}</p>}
         {plan.status === 'needs_info' && plan.supplement_request_id && companies.some(company => company.id === plan.enterprise_id) && (

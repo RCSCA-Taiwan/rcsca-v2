@@ -984,6 +984,34 @@ try {
         join public.enterprise_applications a on a.id=p.registration_application_id
         where p.registration_application_id='${signupApp}' and p.resource_type='product'
           and i.storage_path=a.product_commitment->'photos'->>0;`)).toBe('1');
+      const productPlan=sql(`select id from public.enterprise_share_plans
+        where registration_application_id='${signupApp}' and resource_type='product';`);
+      await historyAdminPage.goto('http://127.0.0.1:3301/admin/rewards');
+      const commitmentReview=historyAdminPage.getByRole('region',{name:'企業共享承諾與點數審核'});
+      await commitmentReview.getByRole('textbox',{name:'企業名稱或統編',exact:true}).fill(signupCompany);
+      await commitmentReview.getByRole('button',{name:'查詢企業及待審承諾',exact:true}).click();
+      await commitmentReview.getByRole('combobox',{name:'待審承諾',exact:true}).selectOption(productPlan);
+      await commitmentReview.getByRole('combobox',{name:'審核結果',exact:true}).selectOption('needs_info');
+      await commitmentReview.getByRole('textbox',{name:'審核原因',exact:true}).fill('請補充商品包裝規格');
+      await commitmentReview.getByRole('button',{name:'儲存審核結果',exact:true}).click();
+      await expect(commitmentReview.getByRole('status')).toHaveText('已請企業補件。');
+      await page.goto('http://127.0.0.1:3301/1percent-partner/offers');
+      const partnerCommitments=page.getByRole('region',{name:'企業共享承諾',exact:true});
+      await partnerCommitments.getByRole('button',{name:'讀取共享承諾',exact:true}).click();
+      const productCommitment=partnerCommitments.getByRole('article').filter({has:page.getByRole('heading',{name:'Synthetic registration product',exact:true})});
+      await expect(productCommitment).toContainText('待補件');
+      await expect(productCommitment).toContainText('請補充商品包裝規格');
+      await productCommitment.getByRole('textbox',{name:'補件內容',exact:true}).fill('每件獨立紙盒包裝');
+      await productCommitment.getByLabel('補件照片（整筆承諾合計最多五張）',{exact:true}).setInputFiles({
+        name:'synthetic-supplement.png',mimeType:'image/png',
+        buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAIAAABvFaqvAAAAIklEQVR4nGPsKXBjoAZgooopowaNGjRq0KhBowaNGkQRAABFEQFybJFhWAAAAABJRU5ErkJggg==','base64'),
+      });
+      await productCommitment.getByRole('button',{name:'補件並送回審核',exact:true}).click();
+      await expect(productCommitment).toContainText('待審核');
+      await commitmentReview.getByRole('button',{name:'查詢企業及待審承諾',exact:true}).click();
+      await commitmentReview.getByRole('combobox',{name:'待審承諾',exact:true}).selectOption(productPlan);
+      await expect(commitmentReview).toContainText('企業最新補件：每件獨立紙盒包裝');
+      expect(sql(`select count(*) from public.enterprise_share_plan_images where plan_id='${productPlan}';`)).toBe('2');
       await page.goto('http://127.0.0.1:3301/1percent-network/directory');
       await page.getByRole('textbox',{name:'搜尋名稱、產業、地區或服務',exact:true}).fill(signupCompany);
       await page.getByRole('combobox').selectOption('events.planning');
