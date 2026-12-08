@@ -175,6 +175,10 @@ reset role;
 select is((select count(*) from public.audit_logs where action='service_booking_withdrawn'
  and subject_id='aa800000-0000-4000-8000-000000000011'),1::bigint,'fixed slot withdrawal is recorded once');
 delete from private.enterprise_service_bookings_v2 where issuance_id=current_setting('test.service_issuance')::uuid;
+-- The later legacy cases exercise an account with no remaining booking records.
+delete from private.enterprise_service_booking_history_v2
+ where issuance_id=current_setting('test.service_issuance')::uuid
+   and request_id in ('aa700000-0000-4000-8000-000000000010','aa800000-0000-4000-8000-000000000011');
 delete from private.enterprise_service_member_preview_v2 where user_id='aa100000-0000-4000-8000-000000000001';
 delete from private.enterprise_service_redemption_preview_v2 where enterprise_id='aa200000-0000-4000-8000-000000000001';
 
