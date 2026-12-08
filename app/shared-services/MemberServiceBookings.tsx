@@ -82,7 +82,9 @@ export default function MemberServiceBookings({vouchers}: {vouchers: Voucher[]})
       if (error) {
         setMessage(error.message === 'service_booking_not_pending'
           ? '企業已回覆這筆預約，請重新查看結果。'
-          : '無法確認撤回結果，請重新查看預約。');
+          : error.message === 'service_slot_unavailable'
+            ? '場次已開始或服務券狀態已更新，請重新查看預約。'
+            : '無法確認撤回結果，請重新查看預約。');
       } else {
         setMessage('已撤回預約，可以提出新時段。');
       }
@@ -110,18 +112,20 @@ export default function MemberServiceBookings({vouchers}: {vouchers: Voucher[]})
           return checkout ? `入住 ${day.format(new Date(item.requested_at))} · 退房 ${checkout}` : time.format(new Date(item.requested_at));
         };
         const available = voucher.booking_enabled;
+        const upcomingSlotId = booking?.status === 'confirmed' && new Date(booking.requested_at).getTime() > Date.now()
+          ? booking.slot_id : null;
         const isLodging = lodging.length > 0;
         if (!booking && !available) return null;
         return (
           <article key={voucher.issuance_id}>
             <h3>{voucher.title}</h3>
             {booking && <p>{format(booking)} · {voucher.status === 'cancelled' ? '服務券已取消' : labels[booking.status]}</p>}
-            {available && booking?.status === 'pending' && (
+            {available && booking && (booking.status === 'pending' || upcomingSlotId) && (
               <button type="button" disabled={busy || Boolean(request)} onClick={() => void withdraw(booking)}>撤回預約</button>
             )}
-            {available && booking?.status === 'confirmed' && booking.slot_id && new Date(booking.requested_at).getTime() > Date.now() && (
+            {available && booking && upcomingSlotId && (
               <MemberServiceSlots key={booking.request_id} issuanceId={voucher.issuance_id} onBooked={refresh}
-                existing={{slotId: booking.slot_id, requestId: booking.request_id}} />
+                existing={{slotId: upcomingSlotId, requestId: booking.request_id}} />
             )}
             {previous.length > 0 && (
               <details>

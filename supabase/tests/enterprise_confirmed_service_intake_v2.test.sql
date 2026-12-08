@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(95);
+select plan(106);
 
 insert into auth.users(id) values ('aa100000-0000-4000-8000-000000000001');
 insert into public.enterprises(id,tax_id,legal_name)
@@ -137,6 +137,43 @@ select is((select status from public.member_service_booking_schedule_v2()
 select is((select status from public.member_enterprise_service_voucher_details_v2()
  where issuance_id=current_setting('test.service_issuance')::uuid),'issued','withdrawal preserves the voucher');
 reset role;
+insert into private.enterprise_service_slots_v2(id,reward_id,starts_at,capacity)
+values('aa800000-0000-4000-8000-000000000001','aa500000-0000-4000-8000-000000000001',
+ (((now() at time zone 'Asia/Taipei')::date+1)+time '12:00') at time zone 'Asia/Taipei',1);
+set local role authenticated;
+select public.member_book_service_slot_v2(current_setting('test.service_issuance')::uuid,
+ 'aa800000-0000-4000-8000-000000000001','aa800000-0000-4000-8000-000000000011');
+select is((select remaining from public.member_service_slots_v2(current_setting('test.service_issuance')::uuid)),
+ 0::bigint,'confirmed booking takes the only seat');
+select set_config('request.jwt.claims','{"sub":"aa100000-0000-4000-8000-000000000099","role":"authenticated"}',true);
+select throws_ok($q$select public.member_withdraw_service_booking_v2(current_setting('test.service_issuance')::uuid,
+ 'aa800000-0000-4000-8000-000000000011')$q$,'P0001','service_booking_unavailable','another account cannot withdraw the seat');
+select set_config('request.jwt.claims','{"sub":"aa100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select lives_ok($q$select public.member_withdraw_service_booking_v2(current_setting('test.service_issuance')::uuid,
+ 'aa800000-0000-4000-8000-000000000011')$q$,'owner can withdraw a future fixed slot');
+select lives_ok($q$select public.member_withdraw_service_booking_v2(current_setting('test.service_issuance')::uuid,
+ 'aa800000-0000-4000-8000-000000000011')$q$,'withdrawal retry uses history without releasing another seat');
+select is((select remaining from public.member_service_slots_v2(current_setting('test.service_issuance')::uuid)),
+ 1::bigint,'withdrawal releases the seat');
+select ok(exists(select 1 from public.member_service_booking_schedule_v2()
+  where request_id='aa800000-0000-4000-8000-000000000011' and status='withdrawn' and not is_current
+    and slot_id='aa800000-0000-4000-8000-000000000001'),'history retains the original slot');
+select lives_ok($q$select public.member_book_service_slot_v2(current_setting('test.service_issuance')::uuid,
+ 'aa800000-0000-4000-8000-000000000001','aa800000-0000-4000-8000-000000000012')$q$,
+ 'voucher can rebook the released seat');
+select lives_ok($q$select public.member_withdraw_service_booking_v2(current_setting('test.service_issuance')::uuid,
+ 'aa800000-0000-4000-8000-000000000011')$q$,'historical retry leaves the new booking in place');
+select is((select remaining from public.member_service_slots_v2(current_setting('test.service_issuance')::uuid)),
+ 0::bigint,'historical retry cannot release a new reservation');
+reset role;
+update private.enterprise_service_slots_v2 set starts_at=now()-interval '1 minute'
+where id='aa800000-0000-4000-8000-000000000001';
+set local role authenticated;
+select throws_ok($q$select public.member_withdraw_service_booking_v2(current_setting('test.service_issuance')::uuid,
+ 'aa800000-0000-4000-8000-000000000012')$q$,'P0001','service_slot_unavailable','slot may not be withdrawn after its start');
+reset role;
+select is((select count(*) from public.audit_logs where action='service_booking_withdrawn'
+ and subject_id='aa800000-0000-4000-8000-000000000011'),1::bigint,'fixed slot withdrawal is recorded once');
 delete from private.enterprise_service_bookings_v2 where issuance_id=current_setting('test.service_issuance')::uuid;
 delete from private.enterprise_service_member_preview_v2 where user_id='aa100000-0000-4000-8000-000000000001';
 delete from private.enterprise_service_redemption_preview_v2 where enterprise_id='aa200000-0000-4000-8000-000000000001';
