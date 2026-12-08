@@ -271,28 +271,60 @@ try {
   await packingQueue.getByRole('combobox',{name:'處理狀態',exact:true}).selectOption('all');
   await packingQueue.getByRole('button',{name:'查詢商品兌換',exact:true}).click();
   await expect(packingQueue.getByRole('button',{name:'查詢商品兌換',exact:true})).toBeEnabled();
-  await partialPanel.getByLabel('配送處理',{exact:true}).selectOption('return_partial');
-  await partialPanel.getByRole('combobox',{name:'Packing fixture B',exact:true}).selectOption('restock');
-  await partialPanel.getByLabel('處理紀錄',{exact:true}).fill('僅 B 實際退回並通過驗收');
+  const installment = partialPanel.getByRole('form', {name:'分次退件驗收',exact:true});
+  const batchA = installment.getByRole('group', {name:'Packing fixture A · PACK-A',exact:true});
+  const batchB = installment.getByRole('group', {name:'Packing fixture B · PACK-B',exact:true});
+  await batchA.getByLabel('本次收回件數',{exact:true}).fill('1');
+  await batchA.getByLabel('其中合格回補件數',{exact:true}).fill('1');
+  await installment.getByLabel('本次驗收紀錄',{exact:true}).fill('A 第一件已收回並通過驗收');
   historyAdminPage.once('dialog',dialog=>dialog.accept());
-  await partialPanel.getByRole('button',{name:'儲存配送紀錄',exact:true}).click();
-  await expect(partialCard).toContainText('部分退件已結案');
-  await expect(partialPanel).toContainText('Packing fixture A · 未退回');
-  await expect(partialPanel).toContainText('Packing fixture B · 已回補');
+  const returnEndpoint = '**/rest/v1/rpc/admin_record_product_return_installment_v2';
+  await historyAdminPage.route(returnEndpoint,async route => {
+    const responses = await Promise.all([route.fetch(),route.fetch()]);
+    await route.fulfill({response:responses[0]});
+    expect(responses.map(response => response.ok())).toEqual([true,true]);
+  },{times:1});
+  await installment.getByRole('button',{name:'登錄本次退件',exact:true}).click();
+  await expect(partialCard).toContainText('分次退件處理中');
+  await expect(batchA).toContainText('已退回 1 件 · 剩餘可退 1 件 · 已回補 1 件');
   expect(packingBalance()).toBe(240);
   expect(sql(`select available_quantity from public.enterprise_reward_stock_v2
-    where receipt_id in ('${packingItems[0].receipt}','${packingItems[1].receipt}') order by available_quantity`)).toBe('0\n4');
+    where receipt_id in ('${packingItems[0].receipt}','${packingItems[1].receipt}') order by available_quantity`)).toBe('1\n3');
+
   await packingPage.getByRole('button',{name:'查詢兌換紀錄',exact:true}).click();
   const partialHistory=packingHistory.getByRole('listitem').filter({hasText:packingPartial});
-  await expect(partialHistory).toContainText('部分退件已結案');
+  await expect(partialHistory).toContainText('分次退件處理中');
   await expect(partialHistory).toContainText('已退回 30 共享點');
   const refundedItems=partialHistory.getByRole('list',{name:'退點商品明細',exact:true});
   await expect(refundedItems.getByRole('listitem')).toHaveCount(1);
-  await expect(refundedItems).toHaveText('Packing fixture B · 1 件 · 退回 30 共享點');
+  await expect(refundedItems).toHaveText('Packing fixture A · 1 件 · 退回 30 共享點');
+  await partialHistory.getByText('已退回與剩餘可退件數',{exact:true}).click();
+  await expect(partialHistory.getByRole('list',{name:'商品退件件數'})).toContainText(
+    'Packing fixture A · 原兌換 2 件 · 已退回 1 件 · 剩餘可退 1 件');
+
+  await batchA.getByLabel('本次收回件數',{exact:true}).fill('1');
+  await batchB.getByLabel('本次收回件數',{exact:true}).fill('1');
+  await batchB.getByLabel('其中合格回補件數',{exact:true}).fill('1');
+  await installment.getByLabel('本次驗收紀錄',{exact:true}).fill('A 第二件留待處置，B 合格');
+  historyAdminPage.once('dialog',dialog=>dialog.accept());
+  await installment.getByRole('button',{name:'登錄本次退件',exact:true}).click();
+  await expect(partialCard).toContainText('退件全部結案');
+  await expect(batchA).toContainText('已退回 2 件 · 剩餘可退 0 件 · 已回補 1 件');
+  await expect(batchB).toContainText('已退回 1 件 · 剩餘可退 0 件 · 已回補 1 件');
+  expect(packingBalance()).toBe(300);
+  expect(sql(`select available_quantity from public.enterprise_reward_stock_v2
+    where receipt_id in ('${packingItems[0].receipt}','${packingItems[1].receipt}') order by available_quantity`)).toBe('1\n4');
+
+  await packingPage.getByRole('button',{name:'查詢兌換紀錄',exact:true}).click();
+  await expect(partialHistory).toContainText('退件已結案，共享點已按原效期退回');
+  await expect(partialHistory).toContainText('已退回 90 共享點');
+  await expect(refundedItems).toContainText('Packing fixture A · 2 件 · 退回 60 共享點');
+  await expect(refundedItems).toContainText('Packing fixture B · 1 件 · 退回 30 共享點');
   await partialHistory.getByText('配送與退件紀錄',{exact:true}).click();
   const timeline=partialHistory.getByRole('list',{name:'配送與退件時間軸',exact:true});
-  await expect(timeline.getByRole('listitem')).toHaveCount(5);
-  await expect(timeline.getByRole('listitem').first()).toContainText('部分退件已結案');
+  await expect(timeline.getByRole('listitem')).toHaveCount(6);
+  await expect(timeline.getByRole('listitem').first()).toContainText('退件已結案');
+  await expect(timeline).toContainText('協會已驗收本次退件');
   await expect(timeline).toContainText('已收到你的配送問題回報');
   await expect(timeline).toContainText('協會已受理配送異常');
   await expect(timeline).toContainText('已確認送達');

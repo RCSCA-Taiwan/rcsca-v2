@@ -24,6 +24,8 @@ const statusLabels: Record<string, string> = {
   return_received: '協會已收回退件，待驗收',
   return_restocked: '退件已結案，共享點已按原效期退回',
   return_partial: '部分退件已結案',
+  return_installment: '分次退件處理中',
+  return_complete: '退件已結案，共享點已按原效期退回',
   return_inspected: '退件已結案，共享點已按原效期退回',
   return_refunded: '退件已結案，共享點已按原效期退回',
 };
@@ -42,6 +44,7 @@ const deliveryEventLabels: Record<string, string> = {
   delivered: '已確認送達',
   return_received: '已收回退件，待驗收',
   return_partial: '部分退件已結案',
+  return_installment: '協會已驗收本次退件',
   return_completed: '退件已結案',
 };
 
@@ -81,6 +84,42 @@ function DeliveryTimeline({orderId}: {orderId: string}) {
             </li>
           ))}
         </ol>
+      )}
+    </details>
+  );
+}
+
+function ReturnQuantities({orderId}: {orderId: string}) {
+  const [items, setItems] = useState<{title: string; quantity: number; returned: number; remaining: number}[]>();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function load() {
+    if (busy) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const {data, error} = await getFulfillmentClient().rpc('member_product_return_quantities_v2', {p_order: orderId});
+      if (error) throw error;
+      setItems(data ?? []);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <details onToggle={event => { if (event.currentTarget.open && !items && !failed) void load(); }}>
+      <summary>已退回與剩餘可退件數</summary>
+      {busy && <p role="status">讀取件數中</p>}
+      {failed && <button type="button" onClick={() => void load()}>重新讀取退件件數</button>}
+      {!!items?.length && (
+        <ul aria-label="商品退件件數">
+          {items.map((item, index) => (
+            <li key={index}>{item.title} · 原兌換 {item.quantity} 件 · 已退回 {item.returned} 件 · 剩餘可退 {item.remaining} 件</li>
+          ))}
+        </ul>
       )}
     </details>
   );
@@ -187,6 +226,10 @@ export default function ProductOrderHistory() {
                 ))}
                 <p>訂單編號 {order.order_id}</p>
                 {order.tracking_reference && <p>物流單號 {order.tracking_reference}</p>}
+                {['delivery_exception', 'return_received', 'return_partial', 'return_installment',
+                  'return_complete', 'return_restocked', 'return_refunded', 'return_inspected'].includes(order.status) && (
+                  <ReturnQuantities orderId={order.order_id} />
+                )}
                 {order.tracking_reference && <DeliveryTimeline orderId={order.order_id} />}
                 {['dispatched', 'delivered'].includes(order.status) && (
                   <DeliveryIssueForm orderId={order.order_id} refresh={loadOrders} />

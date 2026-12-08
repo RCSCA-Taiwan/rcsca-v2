@@ -114,6 +114,9 @@ type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Fun
  admin_cancel_enterprise_service_issuance_v2:{Args:{p_issuance:string};Returns:undefined};
  admin_complete_partial_product_return_v2:{Args:{p_order:string;p_operation:string;p_returned:string[];p_restocked:string[];p_note:string;p_expected_event:string|null};Returns:undefined};
  admin_complete_product_return_lines_v2:{Args:{p_order:string;p_operation:string;p_restocked:string[];p_note:string;p_expected_event:string|null};Returns:undefined};
+ admin_product_return_quantities_v2:{Args:{p_order:string};Returns:{reservation_id:string;batch_source:string;batch_id:string;title:string;batch:string|null;expires_on:string|null;quantity:number;returned:number;restocked:number;eligible:boolean}[]};
+ admin_record_product_return_installment_v2:{Args:{p_order:string;p_operation:string;p_note:string;p_expected_event:string;p_items:Json};Returns:undefined};
+ member_product_return_quantities_v2:{Args:{p_order:string};Returns:{title:string;quantity:number;returned:number;remaining:number}[]};
  admin_product_return_batches_v2:{Args:{p_order:string};Returns:{reservation_id:string;batch_id:string;title:string;batch:string|null;quantity:number;expires_on:string|null;restocked:boolean|null}[]};
  admin_complete_product_return_v2:{Args:{p_order:string;p_operation:string;p_restock:boolean;p_note:string;p_expected_event:string|null};Returns:undefined};
  admin_record_product_delivery_event_v2:{Args:{p_order:string;p_operation:string;p_state:string;p_note:string;p_expected_event:string|null};Returns:undefined};

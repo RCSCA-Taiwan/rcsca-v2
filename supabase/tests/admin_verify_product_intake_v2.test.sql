@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(177);
+select plan(194);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('af100000-0000-4000-8000-000000000001','stock-admin@example.invalid','{}'),
@@ -585,5 +585,84 @@ select is((select count(*) from public.member_product_delivery_timeline_v2(
 select is((select tracking_reference from public.admin_enterprise_product_delivery_page_v2(
  'exceptions','GROUP-1',0,25)),'GROUP-2','previous tracking lookup shows the current tracking number');
 reset role;
+select ok(not has_function_privilege('anon','public.admin_record_product_return_installment_v2(uuid,uuid,text,text,jsonb)','EXECUTE'),
+ 'anonymous cannot record return installments');
+select set_config('test.installment_order',pg_temp.product_order(
+ 'af800000-0000-4000-8000-000000000098',2,75)::text,true);
+select public.admin_update_enterprise_product_order_v2(current_setting('test.installment_order')::uuid,'dispatch','GROUP-RETURN');
+select public.admin_record_product_delivery_event_v2(current_setting('test.installment_order')::uuid,
+ 'afb00000-0000-4000-8000-000000000098','delivery_exception','已確認可受理退件',null);
+select set_config('test.installment_event',id,true)
+ from public.admin_product_delivery_history_v2(current_setting('test.installment_order')::uuid) limit 1;
+select set_config('test.installment_items',jsonb_build_array(jsonb_build_object(
+ 'reservation_id',reservation_id,'batch_source',batch_source,'batch_id',batch_id,'quantity',1,'restocked',1))::text,true)
+ from public.admin_product_return_quantities_v2(current_setting('test.installment_order')::uuid);
+select set_config('test.installment_stock',available_quantity::text,true)
+ from public.enterprise_reward_stock_v2 where receipt_id='af400000-0000-4000-8000-000000000001';
+
+create function pg_temp.record_installment(p_operation uuid,p_expected text,p_items jsonb default null)
+returns void language sql as $$
+ select public.admin_record_product_return_installment_v2(current_setting('test.installment_order')::uuid,
+   p_operation,'實際收到並驗收',p_expected,coalesce(p_items,current_setting('test.installment_items')::jsonb))
+$$;
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+select throws_ok($q$select pg_temp.record_installment(
+ 'afb00000-0000-4000-8000-000000000021',current_setting('test.installment_event'))$q$,
+ 'P0001','admin_required','member cannot record an installment for their order');
+select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select throws_ok($q$select pg_temp.record_installment(
+ 'afb00000-0000-4000-8000-000000000021',current_setting('test.installment_event'),
+ current_setting('test.installment_items')::jsonb || jsonb_set(current_setting('test.installment_items')::jsonb,
+ '{0,batch_id}','"afb00000-0000-4000-8000-000000000099"'))$q$,
+ 'P0001','invalid_product_return_selection','foreign batch causes the entire installment to roll back');
+select is((select returned from public.admin_product_return_quantities_v2(current_setting('test.installment_order')::uuid)),
+ 0,'rollback leaves the initial batch fully returnable');
+select lives_ok($q$select pg_temp.record_installment(
+ 'afb00000-0000-4000-8000-000000000021',current_setting('test.installment_event'))$q$,
+ 'the first of two units can return to the original batch');
+select lives_ok($q$select pg_temp.record_installment(
+ 'afb00000-0000-4000-8000-000000000021',current_setting('test.installment_event'))$q$,
+ 'resending the first installment is idempotent');
+select throws_ok($q$select pg_temp.record_installment(
+ 'afb00000-0000-4000-8000-000000000022',current_setting('test.installment_event'))$q$,
+ 'P0001','product_delivery_event_changed','another operation using the same prior version is rejected');
+select is((select status from public.admin_enterprise_product_delivery_page_v2('returns','GROUP-RETURN',0,25)),
+ 'return_installment','installment still appears in the return work queue');
+select set_config('test.installment_next',id,true)
+ from public.admin_product_delivery_history_v2(current_setting('test.installment_order')::uuid) limit 1;
+select throws_ok($q$select pg_temp.record_installment(
+ 'afb00000-0000-4000-8000-000000000022',current_setting('test.installment_next'),
+ jsonb_set(current_setting('test.installment_items')::jsonb,'{0,quantity}','2'))$q$,
+ 'P0001','invalid_product_return_selection','cannot return more than the remaining original units');
+select is((select count(*) from public.member_product_return_quantities_v2(current_setting('test.installment_order')::uuid)),
+ 0::bigint,'member quantity endpoint does not expose another account order');
+select lives_ok($q$select pg_temp.record_installment(
+ 'afb00000-0000-4000-8000-000000000022',current_setting('test.installment_next'),
+ jsonb_set(current_setting('test.installment_items')::jsonb,'{0,restocked}','0'))$q$,
+ 'second installment can refund and hold the remaining unit');
+select is((select returned-restocked from public.admin_product_return_quantities_v2(current_setting('test.installment_order')::uuid)),
+ 1,'exactly one returned unit was held');
+select is((select count(*) from public.admin_enterprise_product_delivery_page_v2('returns','GROUP-RETURN',0,25)),
+ 0::bigint,'fully returned order leaves the return work queue');
+select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+select is((select remaining from public.member_product_return_quantities_v2(current_setting('test.installment_order')::uuid)),
+ 0::bigint,'owner sees zero remaining returnable units');
+select is((select point_refunds->0->'items' from public.member_enterprise_product_order_history_v2()
+ where order_id=current_setting('test.installment_order')::uuid),
+ '[{"title":"Physical intake fixture","quantity":2,"points":150}]'::jsonb,
+ 'member history combines both paid refunds into the purchased item');
+reset role;
+select is((select available_quantity from public.enterprise_reward_stock_v2
+ where receipt_id='af400000-0000-4000-8000-000000000001'),
+ current_setting('test.installment_stock')::int+1,'only the approved unit re-enters the original stock once');
+select is((select sum(t.points) from private.enterprise_product_return_items_v2 i
+ join private.enterprise_product_delivery_events_v2 e on e.id=i.event_id
+ join private.enterprise_product_points_v2 p on p.reservation_id=i.reservation_id
+ join public.point_transactions t on t.source_type='enterprise_product_installment_refund_v2'
+  and t.source_id=i.id and t.expires_at is not distinct from p.points_expires_at
+ where e.order_id=current_setting('test.installment_order')::uuid),
+ 150::bigint,'all installment points use the original expiry and exactly match the spend');
+
 select * from finish();
 rollback;

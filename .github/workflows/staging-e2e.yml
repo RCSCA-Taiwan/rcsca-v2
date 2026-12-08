@@ -51,6 +51,7 @@ jobs:
       - run: npm run verify:member-import
       - run: npm run verify:network-taxonomy
       - run: npm run verify:mail-config
+      - run: node --experimental-strip-types --test lib/product-return-quantities.test.mjs
       - run: npm run verify
       - name: Install browser dependencies
         timeout-minutes: 5
