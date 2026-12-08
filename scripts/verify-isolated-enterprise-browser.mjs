@@ -883,6 +883,11 @@ try {
       await page.getByLabel('商品規格與說明',{exact:true}).fill('Synthetic resource specifications');
       await page.getByLabel('商品提案年度',{exact:true}).fill('2027');
       await page.getByLabel('商品提案數量',{exact:true}).fill('8');
+      await page.getByLabel('商品照片（選填，最多五張）',{exact:true}).setInputFiles({
+        name:'synthetic-product.png', mimeType:'image/png',
+        buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAIAAABvFaqvAAAAIklEQVR4nGPsKXBjoAZgooopowaNGjRq0KhBowaNGkQRAABFEQFybJFhWAAAAABJRU5ErkJggg==','base64'),
+      });
+      await expect(page.getByText(/已選擇 1 張商品照片/)).toBeVisible();
       await page.getByRole('checkbox',{name:/我同意審核通過後/}).check();
       await page.getByLabel('共享專業網絡公開介紹＊',{exact:true}).fill('Synthetic public event and video service.');
       await page.getByRole('button',{name:'下一步 →',exact:true}).click();
@@ -905,6 +910,10 @@ try {
       await expect(registrationCard).toContainText('Synthetic product and event service');
       await expect(registrationCard).toContainText('Synthetic registration service');
       await expect(registrationCard).toContainText('Synthetic registration product');
+      await registrationCard.getByRole('button',{name:'查看商品照片',exact:true}).click();
+      const registrationPhoto=registrationCard.getByRole('img',{name:'商品照片 1',exact:true});
+      await expect(registrationPhoto).toBeVisible();
+      await expect.poll(()=>registrationPhoto.evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
       await registrationCard.getByPlaceholder('審核說明／需補資料').fill('Synthetic additional detail required');
       await registrationCard.getByRole('button',{name:'請補資料',exact:true}).click();
       await expect(registrationReviewer.getByText('申請狀態已更新並通知申請人。',{exact:true})).toBeVisible();
@@ -915,6 +924,7 @@ try {
       await expect(page.getByRole('spinbutton',{name:'每期提供數量',exact:true})).toHaveValue('12');
       await expect(page.getByLabel('同步提案服務名稱（選填）',{exact:true})).toHaveValue('Synthetic registration service');
       await expect(page.getByLabel('商品提案數量',{exact:true})).toHaveValue('8');
+      await expect(page.getByText(/已選擇 1 張商品照片/)).toBeVisible();
       await expect(page.getByRole('textbox',{name:'預計提供月份／季度',exact:true})).toHaveValue('每年 6 月');
       await page.getByLabel('1% 產品／服務內容＊',{exact:true}).fill('Synthetic corrected product and service description.');
       await page.getByRole('button',{name:'下一步 →',exact:true}).click();
@@ -932,6 +942,11 @@ try {
       if(sql(`select count(*) from public.enterprise_share_plans where registration_application_id='${signupApp}'
         and resource_type='product' and title='Synthetic registration product' and description='Synthetic resource specifications'
         and status='proposed' and committed_quantity=8 and approved_points is null;`)!=='1') throw new Error('Approval did not stage the product commitment');
+      expect(sql(`select count(*) from public.enterprise_share_plan_images i
+        join public.enterprise_share_plans p on p.id=i.plan_id
+        join public.enterprise_applications a on a.id=p.registration_application_id
+        where p.registration_application_id='${signupApp}' and p.resource_type='product'
+          and i.storage_path=a.product_commitment->'photos'->>0;`)).toBe('1');
       await page.goto('http://127.0.0.1:3301/1percent-network/directory');
       await page.getByRole('textbox',{name:'搜尋名稱、產業、地區或服務',exact:true}).fill(signupCompany);
       await page.getByRole('combobox').selectOption('events.planning');

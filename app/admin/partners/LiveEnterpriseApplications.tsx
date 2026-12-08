@@ -2,10 +2,11 @@
 import { useEffect, useState } from "react";
 import {getEnterpriseRegistrationClient} from "../../../lib/enterprise-registration-api";
 import {networkCategoryPath} from "../../../lib/network-taxonomy";
+import ServiceSharePhotos from "../../components/ServiceSharePhotos";
 import SharePointsReview from "../components/SharePointsReview";
 type A = {
   industry_code?:string|null;professional_codes?:string[];network_public_consent?:boolean;network_public_description?:string|null;
-  product_commitment?: {title:string;year:number;quarter:number|null;quantity:number}|null;
+  product_commitment?: {title:string;year:number;quarter:number|null;quantity:number;photos?:string[]}|null;
   service_commitment?: {title:string;year:number;quarter:number|null;quantity:number}|null;
   industry?:string|null;address?:string|null;website_url?:string|null;contact_title?:string|null;phone_extension?:string|null;mobile?:string|null;contribution_kind?:string|null;contribution_description?:string|null;
   id: string;
@@ -109,6 +110,7 @@ export default function LiveEnterpriseApplications() {
                 {a.address&&<p>企業/團體/店家地址：{a.address}</p>}
                 {a.website_url&&<p>網站：{a.website_url}</p>}
                 {a.product_commitment&&<p>同步商品提案：{a.product_commitment.title}｜{a.product_commitment.year} 年{a.product_commitment.quarter?`第 ${a.product_commitment.quarter} 季`:'度'}｜{a.product_commitment.quantity} 份</p>}
+                {!!a.product_commitment?.photos?.length&&<ServiceSharePhotos product paths={a.product_commitment.photos}/>}
                 {a.service_commitment&&<p>同步服務提案：{a.service_commitment.title}｜{a.service_commitment.year} 年{a.service_commitment.quarter?`第 ${a.service_commitment.quarter} 季`:'度'}｜{a.service_commitment.quantity} 席</p>}
                 {a.contribution_description&&<p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>1% 產品／服務內容：{a.contribution_description}</p>}
                 <details>

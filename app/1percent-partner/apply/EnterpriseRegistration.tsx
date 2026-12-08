@@ -24,6 +24,8 @@ export default function EnterpriseRegistration(){
  const [serviceTitle,setServiceTitle]=useState(''),[serviceYear,setServiceYear]=useState(''),[serviceQuarter,setServiceQuarter]=useState('');
  const photoDraft=useRef<{files:File[];paths:string[]}>({files:[],paths:[]});
  const [photoCount,setPhotoCount]=useState(0);
+ const productPhotos=useRef<{files:File[];paths:string[]}>({files:[],paths:[]});
+ const [productPhotoCount,setProductPhotoCount]=useState(0);
  const [productTitle,setProductTitle]=useState(''),[productDescription,setProductDescription]=useState(''),
    [productYear,setProductYear]=useState(''),[productQuarter,setProductQuarter]=useState(''),[productQuantity,setProductQuantity]=useState('');
  const canStageProduct=form.contribution_kind==='product'||form.contribution_kind==='both';
@@ -33,6 +35,8 @@ export default function EnterpriseRegistration(){
    setProductYear(commitment?String(commitment.year):'');
    setProductQuarter(commitment?.quarter?String(commitment.quarter):'');
    setProductQuantity(commitment?String(commitment.quantity):'');
+   productPhotos.current={files:[],paths:[...(commitment?.photos??[])]};
+   setProductPhotoCount(productPhotos.current.paths.length);
  }
  const canStageService=form.contribution_kind==='service'||form.contribution_kind==='both';
  function loadService(commitment?:RegistrationServiceCommitment|null){
@@ -47,23 +51,28 @@ export default function EnterpriseRegistration(){
  useEffect(()=>{void load();return()=>{loadVersion.current++}},[]);
  const editable=!application||application.status==='needs_info';
  function update<K extends keyof EnterpriseDetails>(key:K,value:EnterpriseDetails[K]){setForm(previous=>({...previous,[key]:value}));setConfirmed(false);setMessage('');request.current=null}
- async function submit(event:FormEvent){event.preventDefault();if(step<3){if(step===2&&(!shareQuantity.trim()||!Number.isSafeInteger(Number(shareQuantity))||Number(shareQuantity)<1)){setMessage('請填寫每季或每年預計提供的正整數數量');return}setMessage('');setStep(step+1);return}if(!confirmed||lock.current)return;if(!shareQuantity.trim()||!Number.isSafeInteger(Number(shareQuantity))||Number(shareQuantity)<1){setMessage('請填寫每季或每年預計提供的正整數數量');return;}lock.current=true;setBusy(true);setMessage('');request.current??=crypto.randomUUID();try{const s=getEnterpriseRegistrationClient();const description=form.contribution_description.trim().replace(/\n承諾週期：(季度|年度)\n每期預計數量：[^\n]*\n預計提供時間：[^\n]*$/,'').replace(/^共享內容：/,'');const contributionDescription=['共享內容：'+description,'承諾週期：'+(sharePeriod==='quarterly'?'季度':'年度'),'每期預計數量：'+shareQuantity.trim(),'預計提供時間：'+(shareTiming.trim()||'待協會協調')].join('\n');if(contributionDescription.length>3000){setMessage('共享內容與承諾資訊合計不得超過 3,000 字，請縮短說明後再送出。');return;}if(canStageService&&serviceTitle.trim()){
-   const photos=photoDraft.current;
-   if(photos.files.length>5){setMessage('最多可附五張服務照片。');return;}
-   if(photos.files.length>photos.paths.length){
-     const {data:{user},error}=await s.auth.getUser();
-     if(error||!user)throw error??Error('authentication_required');
+ async function submit(event:FormEvent){event.preventDefault();if(step<3){if(step===2&&(!shareQuantity.trim()||!Number.isSafeInteger(Number(shareQuantity))||Number(shareQuantity)<1)){setMessage('請填寫每季或每年預計提供的正整數數量');return}setMessage('');setStep(step+1);return}if(!confirmed||lock.current)return;if(!shareQuantity.trim()||!Number.isSafeInteger(Number(shareQuantity))||Number(shareQuantity)<1){setMessage('請填寫每季或每年預計提供的正整數數量');return;}lock.current=true;setBusy(true);setMessage('');request.current??=crypto.randomUUID();try{const s=getEnterpriseRegistrationClient();const description=form.contribution_description.trim().replace(/\n承諾週期：(季度|年度)\n每期預計數量：[^\n]*\n預計提供時間：[^\n]*$/,'').replace(/^共享內容：/,'');const contributionDescription=['共享內容：'+description,'承諾週期：'+(sharePeriod==='quarterly'?'季度':'年度'),'每期預計數量：'+shareQuantity.trim(),'預計提供時間：'+(shareTiming.trim()||'待協會協調')].join('\n');if(contributionDescription.length>3000){setMessage('共享內容與承諾資訊合計不得超過 3,000 字，請縮短說明後再送出。');return;}const drafts = [
+   ...(canStageService&&serviceTitle.trim() ? [{photos:photoDraft.current,folder:'registration'}] : []),
+   ...(canStageProduct&&productTitle.trim() ? [{photos:productPhotos.current,folder:'registration-product'}] : []),
+ ];
+ if(drafts.some(({photos})=>photos.files.length>5)){setMessage('每一項提案最多可附五張照片。');return;}
+ const uploads=drafts.filter(({photos})=>photos.files.length>photos.paths.length);
+ if(uploads.length){
+   const {data:{user},error}=await s.auth.getUser();
+   if(error||!user)throw error??Error('authentication_required');
+   for(const {photos,folder} of uploads){
      for(const file of photos.files.slice(photos.paths.length)){
        const prepared=await prepareCommunityImage(file);
        try{
-         const path=`${user.id}/registration/${crypto.randomUUID()}.jpg`;
+         const path=`${user.id}/${folder}/${crypto.randomUUID()}.jpg`;
          const upload=await s.storage.from('service-share-photos').upload(path,prepared.blob,{contentType:'image/jpeg'});
          if(upload.error)throw upload.error;
          photos.paths.push(path);
        }finally{URL.revokeObjectURL(prepared.url);}
      }
    }
- }const serviceCommitment=canStageService&&serviceTitle.trim()?{title:serviceTitle.trim(),description,year:Number(serviceYear),quarter:sharePeriod==='quarterly'?Number(serviceQuarter):null,quantity:Number(shareQuantity),photos:photoDraft.current.paths}:undefined;const productCommitment=canStageProduct&&productTitle.trim()?{title:productTitle.trim(),description:productDescription.trim(),year:Number(productYear),quarter:sharePeriod==='quarterly'?Number(productQuarter):null,quantity:Number(productQuantity)}:undefined;const details={...form,contribution_description:contributionDescription,...(productCommitment?{product_commitment:productCommitment}:{}),...(serviceCommitment?{service_commitment:serviceCommitment}:{})};const {data,error}=await s.rpc('submit_enterprise_registration',{p_details:details,p_request:request.current,p_application:application?.status==='needs_info'?application.id:null});if(error)throw error;setApplication({...form,contribution_description:contributionDescription,id:data,status:'submitted',review_note:null,service_commitment:serviceCommitment,product_commitment:productCommitment});setMessage(c.sent)}catch(error){const reason=error instanceof Error?error.message:String((error as {message?:string})?.message||'');setMessage(reason.includes('application_already_exists')?c.existing:reason.includes('invalid_product_commitment')?'請確認商品名稱、規格、期別與數量。':reason.includes('invalid_service_share_photos')?'照片無法附加，請重新選擇。':/request_conflict|application_not_editable/.test(reason)?c.conflict:c.error)}finally{lock.current=false;setBusy(false)}}
+ }
+ const serviceCommitment=canStageService&&serviceTitle.trim()?{title:serviceTitle.trim(),description,year:Number(serviceYear),quarter:sharePeriod==='quarterly'?Number(serviceQuarter):null,quantity:Number(shareQuantity),photos:photoDraft.current.paths}:undefined;const productCommitment=canStageProduct&&productTitle.trim()?{title:productTitle.trim(),description:productDescription.trim(),year:Number(productYear),quarter:sharePeriod==='quarterly'?Number(productQuarter):null,quantity:Number(productQuantity),photos:productPhotos.current.paths}:undefined;const details={...form,contribution_description:contributionDescription,...(productCommitment?{product_commitment:productCommitment}:{}),...(serviceCommitment?{service_commitment:serviceCommitment}:{})};const {data,error}=await s.rpc('submit_enterprise_registration',{p_details:details,p_request:request.current,p_application:application?.status==='needs_info'?application.id:null});if(error)throw error;setApplication({...form,contribution_description:contributionDescription,id:data,status:'submitted',review_note:null,service_commitment:serviceCommitment,product_commitment:productCommitment});setMessage(c.sent)}catch(error){const reason=error instanceof Error?error.message:String((error as {message?:string})?.message||'');setMessage(reason.includes('application_already_exists')?c.existing:reason.includes('invalid_product_commitment')?'請確認商品名稱、規格、期別與數量。':/invalid_(service|product)_share_photos/.test(reason)?'照片無法附加，請重新選擇。':/request_conflict|application_not_editable/.test(reason)?c.conflict:c.error)}finally{lock.current=false;setBusy(false)}}
  function input(index:number){const key=keys[index];const optional=key==='website_url'||key==='phone_extension';return <label key={key}>{c.fields[index]}{!optional?'＊':''}<input aria-label={`${c.fields[index]}${!optional?'＊':''}`} name={key} required={!optional} type={key==='contact_email'?'email':key==='website_url'?'url':/phone|mobile/.test(key)?'tel':'text'} inputMode={key==='tax_id'||key==='phone_extension'?'numeric':undefined} pattern={key==='tax_id'?'[0-9]{8}':key==='phone_extension'?'[0-9]{0,10}':undefined} maxLength={key==='tax_id'?8:key==='phone_extension'?10:key==='address'||key==='website_url'?500:key==='contact_email'?254:/phone|mobile/.test(key)?30:160} autoComplete={key==='company_name'?'organization':key==='contact_name'?'name':key==='contact_title'?'organization-title':key==='contact_email'?'email':undefined} value={form[key]} disabled={busy} onChange={event=>update(key,event.target.value)}/></label>}
  const summary=<>{canStageProduct&&productTitle.trim()&&<p>同步商品提案：{productTitle}｜{productYear} 年{sharePeriod==='quarterly'?`第 ${productQuarter} 季`:'度'}｜{productQuantity} 份</p>}{canStageService&&serviceTitle.trim()&&<p>同步服務提案：{serviceTitle}｜{serviceYear} 年{sharePeriod==='quarterly'?`第 ${serviceQuarter} 季`:'度'}</p>}<p><strong>共享週期：</strong>{sharePeriod==='quarterly'?'季度':'年度'}｜<strong>每期數量：</strong>{shareQuantity||'未填寫'}｜<strong>預計時間：</strong>{shareTiming||'待協會協調'}</p><dl className="enterpriseRegistrationSummary">{keys.map((key,index)=><div key={key}><dt>{c.fields[index]}</dt><dd>{key==='contribution_kind'?c.kinds[['','product','service','both'].indexOf(form[key])]||'—':form[key]||'—'}</dd></div>)}</dl><p><strong>其他專業／服務：</strong>{form.professional_codes.map(networkCategoryPath).join('、')||'無'}</p><p><strong>公開網絡：</strong>{form.network_public_consent?'同意於審核通過後自動公開':'僅建立分類對應，不公開'}</p>{form.network_public_consent&&<p style={{whiteSpace:'pre-wrap'}}>{form.network_public_description}</p>}</>;
  return <><section className="flowHero"><div className="portalWrap"><div className="eyebrow">1% PARTNER · {c.title}</div><h1>{c.title}</h1><p>{c.lead}</p></div></section><section className="portalSection"><div className="portalWrap enterpriseRegistration">
@@ -80,6 +89,9 @@ export default function EnterpriseRegistration(){
  <label>商品提案年度<input type="number" min="2026" max="2100" required value={productYear} onChange={event=>{setProductYear(event.target.value);request.current=null}}/></label>
  {sharePeriod==='quarterly'&&<label>商品提案季度<select required value={productQuarter} onChange={event=>{setProductQuarter(event.target.value);request.current=null}}><option value="">請選擇</option>{[1,2,3,4].map(quarter=><option key={quarter} value={quarter}>第 {quarter} 季</option>)}</select></label>}
  <label>商品提案數量<input type="number" min="1" max="999999999" required value={productQuantity} onChange={event=>{setProductQuantity(event.target.value);request.current=null}}/></label>
+ <label>商品照片（選填，最多五張）<input type="file" multiple disabled={busy} accept="image/jpeg,image/png,image/webp"
+   onChange={event=>{const files=Array.from(event.currentTarget.files??[]);productPhotos.current={files,paths:[]};setProductPhotoCount(files.length);request.current=null}}/></label>
+ {productPhotoCount>0&&<p>已選擇 {productPhotoCount} 張商品照片。重新選擇會替換本次附圖。</p>}
  </>}
  </>}
  {canStageService&&<>
