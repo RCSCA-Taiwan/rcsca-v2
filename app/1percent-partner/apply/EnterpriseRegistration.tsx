@@ -104,8 +104,9 @@ export default function EnterpriseRegistration(){
    onChange={event=>{const files=Array.from(event.currentTarget.files??[]);productPhotos.current={files,paths:[]};setProductPhotoCount(files.length);request.current=null}}/></label>
  <label>商品參考市價（NT$／件）<input type="number" min="1" max="9999999999" step="1" value={productReferenceValue}
    required={Boolean(productReferenceEvidence.trim())} disabled={busy} onChange={event=>{setProductReferenceValue(event.target.value);request.current=null}}/></label>
- <label>商品參考市價佐證<textarea maxLength={2000} value={productReferenceEvidence} required={Boolean(productReferenceValue)}
-   disabled={busy} onChange={event=>{setProductReferenceEvidence(event.target.value);request.current=null}}/></label>
+ <label htmlFor="registration-product-reference-evidence">商品參考市價佐證</label>
+ <textarea id="registration-product-reference-evidence" maxLength={2000} value={productReferenceEvidence} required={Boolean(productReferenceValue)}
+   disabled={busy} onChange={event=>{setProductReferenceEvidence(event.target.value);request.current=null}}/>
  <small>可提供同規格商品的公開售價來源或報價說明。</small>
  {productPhotoCount>0&&<p>已選擇 {productPhotoCount} 張商品照片。重新選擇會替換本次附圖。</p>}
  </>}
