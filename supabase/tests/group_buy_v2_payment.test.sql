@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(127);
+select plan(135);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -319,5 +319,28 @@ select throws_ok($q$select public.admin_capture_group_buy_settlement_snapshot_v2
 select throws_ok($q$select public.admin_group_buy_snapshot_breakdown_v2('f2000000-0000-4000-8000-000000000042',current_setting('test.formal_snapshot')::uuid)$q$,
  'P0001','group_buy_settlement_staff_required','unprivileged member cannot read saved amounts');
 reset role;
+select ok(not has_function_privilege('anon','public.admin_group_buy_formal_payment_queue_v2(text,integer)','EXECUTE'),
+ 'anonymous users cannot query the formal payment queue');
+insert into public.group_buy_v2_payment_reports(order_id,request_id,reported_amount,transferred_at,account_suffix)
+ values('f5100000-0000-4000-8000-000000000003','f4100000-0000-4000-8000-000000000097',100,now(),'77777');
+select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+set local role authenticated;
+select throws_ok($q$select * from public.admin_group_buy_formal_payment_queue_v2('all',0)$q$,
+ 'P0001','group_buy_payment_staff_required','admin without payment permission cannot list bank report details');
+select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
+select throws_ok($q$select * from public.admin_group_buy_formal_payment_queue_v2('bad',0)$q$,
+ 'P0001','group_buy_payment_invalid_page','invalid review filter is rejected');
+select is((select review_state from public.admin_group_buy_formal_payment_queue_v2('all',0)
+ where report_id=current_setting('test.formal_payment_corrected')::uuid),'exception','expired reservation remains visible for exception review');
+select is((select expected_amount from public.admin_group_buy_formal_payment_queue_v2('exception',0)
+ where report_id=current_setting('test.formal_payment_corrected')::uuid),100::numeric,'trusted amount includes the original shipping fee');
+select is((select count(*) from public.admin_group_buy_formal_payment_queue_v2('pending',0)
+ where report_id=current_setting('test.formal_payment_corrected')::uuid),0::bigint,'expired report is excluded from routine review');
+select is((select count(*) from public.admin_group_buy_formal_payment_queue_v2('all',0)
+ where report_id=current_setting('test.formal_payment_report')::uuid or account_suffix='77777'),
+ 0::bigint,'decided and preview reports are excluded');
+reset role;
+select is((select status from public.group_buy_v2_orders where id='f5100000-0000-4000-8000-000000000002'),
+ 'reserved','queue reads do not post payment or change the order');
 select * from finish();
 rollback;

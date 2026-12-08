@@ -517,6 +517,35 @@ try {
     now()+interval '1 hour','delivered',now()-interval '4 days','${historyAdmin.id}',
     'fixture-bank-${settlementOrder}',now()-interval '3 days',now()-interval '1 day');`);
   await historyAdminPage.goto('http://127.0.0.1:3301/admin/group-buy/review-v2');
+  const paymentOrders = [randomUUID(),randomUUID(),randomUUID()];
+  sql(paymentOrders.map((order,index)=>`insert into public.group_buy_v2_orders(
+      id,proposal_id,buyer_id,request_id,quantity,unit_price,shipping_fee,expires_at,is_preview
+    ) values ('${order}','${settlementCampaign}','${historyMember.id}','${randomUUID()}',1,80,20,
+      now()+interval '${index===1?-1:1} hour',${index===2});
+    insert into public.group_buy_v2_payment_reports(order_id,request_id,reported_amount,transferred_at,account_suffix)
+    values ('${order}','${randomUUID()}',100,now()-interval '5 minutes','${['00123','00456','00789'][index]}');`).join('\n'));
+  await historyAdminPage.getByRole('link',{name:/正式匯款回報/}).click();
+  const loadFormalPayments=historyAdminPage.getByRole('button',{name:'查詢匯款回報',exact:true});
+  await expect(loadFormalPayments).toBeEnabled();
+  await loadFormalPayments.click();
+  await expect(historyAdminPage.getByRole('status')).toContainText('請確認團購核帳權限');
+  sql(`insert into public.group_buy_v2_staff_permissions(user_id,permission) values ('${historyAdmin.id}','verify_payment');`);
+  await loadFormalPayments.click();
+  const pendingPayment=historyAdminPage.locator('article').filter({hasText:paymentOrders[0]});
+  const exceptionPayment=historyAdminPage.locator('article').filter({hasText:paymentOrders[1]});
+  await expect(pendingPayment).toContainText('00123');
+  await expect(exceptionPayment).toContainText('待例外查核');
+  await expect(historyAdminPage.getByText(paymentOrders[2],{exact:true})).toHaveCount(0);
+  await historyAdminPage.getByLabel('待處理類型',{exact:true}).selectOption('exception');
+  await loadFormalPayments.click();
+  await expect(exceptionPayment).toContainText('00456');
+  await expect(pendingPayment).toHaveCount(0);
+  expect(sql(`select count(*) from public.group_buy_v2_orders
+    where id in ('${paymentOrders.join("','")}') and status='reserved' and paid_at is null;`)).toBe('3');
+  sql(`delete from public.group_buy_v2_payment_reports where order_id in ('${paymentOrders.join("','")}');
+    delete from public.group_buy_v2_orders where id in ('${paymentOrders.join("','")}');
+    delete from public.group_buy_v2_staff_permissions where user_id='${historyAdmin.id}' and permission='verify_payment';`);
+  await historyAdminPage.getByRole('link',{name:'返回新制團購後台',exact:true}).click();
   await historyAdminPage.getByRole('link',{name:/正式團購結算查核/}).click();
   const loadSettlementCampaigns=historyAdminPage.getByRole('button',{name:'查詢檔次',exact:true});
   const settlementCampaignButton=historyAdminPage.getByRole('button',{name:settlementTitle,exact:true});
