@@ -54,7 +54,8 @@ export default function GroupBuyPaymentReview() {
       <section className="portalSection"><div className="portalWrap">
         <h1>正式團購匯款回報</h1>
         <p><a className="textRoute" href="/admin/group-buy/review-v2">返回新制團購後台</a></p>
-        <label>待處理類型 <select value={filter} disabled={loading} onChange={event => {
+        <label htmlFor="formal-payment-filter">待處理類型</label>
+        <select id="formal-payment-filter" value={filter} disabled={loading} onChange={event => {
           setFilter(event.target.value);
           setReports(undefined);
           setError('');
@@ -62,7 +63,7 @@ export default function GroupBuyPaymentReview() {
           <option value="all">全部待處理</option>
           <option value="pending">待核對</option>
           <option value="exception">待例外查核</option>
-        </select></label>
+        </select>
         <button type="button" disabled={!ready || loading} onClick={() => void load(0)}>
           {loading ? '查詢中' : '查詢匯款回報'}
         </button>
