@@ -1502,6 +1502,7 @@ try {
   sql(`update private.reward_slots set starts_at=now()-interval '1 hour',ends_at=now()+interval '1 hour' where id='${alternateSlot}';`);
   await ownerPage.reload();
   await managedService.getByRole('button',{name:'記錄服務已提供',exact:true}).click();
+  await expect(managedService.getByText('服務已提供，等待你確認',{exact:true})).toBeVisible();
   await membershipPage.getByRole('button',{name:'重新讀取預約與配送',exact:true}).click();
   await memberService.getByRole('button',{name:'確認已收到商品／服務',exact:true}).click();
   await expect(memberService.getByText('已完成',{exact:true})).toBeVisible();
@@ -1531,6 +1532,7 @@ try {
   await managedDelivery.getByLabel('物流名稱',{exact:true}).fill('Synthetic carrier');
   await managedDelivery.getByLabel('物流單號',{exact:true}).fill('TEST-ONLY-BROWSER');
   await managedDelivery.getByRole('button',{name:'記錄已出貨',exact:true}).click();
+  await expect(managedDelivery.getByText('已出貨',{exact:true})).toBeVisible();
   await membershipPage.goto("http://127.0.0.1:3301/account/redemptions");
   const memberDelivery=membershipPage.locator('article').filter({has:membershipPage.getByRole('heading',{name:deliveryTitle,exact:true})});
   await expect(memberDelivery).toContainText('TEST-ONLY-BROWSER');
