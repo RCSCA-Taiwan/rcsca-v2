@@ -1040,6 +1040,18 @@ try {
       await commitmentReview.getByRole('combobox',{name:'待審承諾',exact:true}).selectOption(renewedProduct);
       await expect(commitmentReview).toContainText('2028 年第 1 季 · 承諾 3 份');
       await expect(commitmentReview).toContainText('其他商品佐證：Synthetic 2028 QC record');
+      await commitmentReview.getByLabel('核定點數',{exact:true}).fill('55');
+      await commitmentReview.getByRole('textbox',{name:'審核原因',exact:true}).fill('Synthetic new period points');
+      await commitmentReview.getByRole('button',{name:'儲存審核結果',exact:true}).click();
+      await expect(commitmentReview.getByRole('status')).toHaveText('商品承諾已核准，待實體驗收。');
+      const periodIntake=supplementReviewPage.getByRole('region',{name:'企業商品實體驗收入庫',exact:true});
+      await periodIntake.getByRole('button',{name:'讀取商品承諾及批次',exact:true}).click();
+      const periodSelect=periodIntake.getByRole('combobox',{name:'商品承諾',exact:true});
+      await periodSelect.selectOption({label:`${signupCompany}｜Synthetic registration product｜2027 年度`});
+      await expect(periodSelect).toHaveValue(productPlan);
+      await periodSelect.selectOption({label:`${signupCompany}｜Synthetic registration product｜2028 年第 1 季`});
+      await expect(periodSelect).toHaveValue(renewedProduct);
+      await expect(periodIntake).toContainText('承諾 3 份｜已驗收 0 份｜每份核定 55 點');
       await supplementReviewPage.close();
       await page.goto('http://127.0.0.1:3301/1percent-network/directory');
       await page.getByRole('textbox',{name:'搜尋名稱、產業、地區或服務',exact:true}).fill(signupCompany);

@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(194);
+select plan(196);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('af100000-0000-4000-8000-000000000001','stock-admin@example.invalid','{}'),
@@ -32,6 +32,8 @@ select set_config('request.jwt.claims','{"sub":"af100000-0000-4000-8000-00000000
 set local role authenticated;
 select is((select count(*) from jsonb_array_elements(public.admin_product_intake_workspace_v2()->'plans') item
  where item->>'title'='Physical intake fixture'),1::bigint,'only accepted physical plan appears');
+select is((select item->>'period_year' from jsonb_array_elements(public.admin_product_intake_workspace_v2()->'plans') item
+ where item->>'id'='af300000-0000-4000-8000-000000000001'),'2026','intake workspace shows the commitment year');
 select throws_ok($q$select pg_temp.product_intake('af300000-0000-4000-8000-000000000002')$q$,
  'P0001','product_plan_not_eligible','unapproved plan rejected');
 select throws_ok($q$select pg_temp.product_intake('af300000-0000-4000-8000-000000000003')$q$,
@@ -40,6 +42,9 @@ select throws_ok($q$select pg_temp.product_intake(p_expires=>'2001-01-01')$q$,
  'P0001','product_batch_expired','expired batch rejected');
 select is(pg_temp.product_intake(),'af400000-0000-4000-8000-000000000001'::uuid,'eligible batch enters stock');
 select is(pg_temp.product_intake(),'af400000-0000-4000-8000-000000000001'::uuid,'retry reuses receipt');
+select is((select item->>'period_year' from jsonb_array_elements(public.admin_product_intake_receipt_page_v2(
+ 'af300000-0000-4000-8000-000000000001',0)->'receipts') item
+ where item->>'id'='af400000-0000-4000-8000-000000000001'),'2026','receipt page preserves the source commitment year');
 select throws_ok($q$select pg_temp.product_intake(p_quantity=>9)$q$,
  'P0001','product_intake_request_mismatch','retry cannot change count');
 reset role;

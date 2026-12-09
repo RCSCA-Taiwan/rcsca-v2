@@ -3,11 +3,17 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { getFulfillmentClient } from '../../../lib/reward-fulfillment-api';
 
+type ProductPeriod = { period_year: number; period_quarter: number | null };
+
+function formatPeriod({period_year, period_quarter}: ProductPeriod) {
+  return `${period_year} 年${period_quarter ? `第 ${period_quarter} 季` : '度'}`;
+}
+
 type Workspace = {
-  plans: { id: string; title: string; enterprise_name: string; committed_quantity: number;
-    approved_points: number; received_quantity: number }[];
-  receipts: { id: string; title: string; enterprise_name: string; quantity: number; available_quantity: number; reference_note: string | null; physical_batch_label: string | null;
-    physical_expires_on: string | null; verified_at: string; catalog_draft_id: string | null; expired: boolean }[];
+  plans: (ProductPeriod & { id: string; title: string; enterprise_name: string; committed_quantity: number;
+    approved_points: number; received_quantity: number })[];
+  receipts: (ProductPeriod & { id: string; title: string; enterprise_name: string; quantity: number; available_quantity: number; reference_note: string | null; physical_batch_label: string | null;
+    physical_expires_on: string | null; verified_at: string; catalog_draft_id: string | null; expired: boolean })[];
 };
 
 type ReceiptPage = {receipts: Workspace['receipts']; has_more: boolean};
@@ -139,7 +145,7 @@ export default function ProductIntake() {
     {workspace?.plans.length === 0 && <p>目前沒有可驗收的商品承諾。</p>}
     {!!workspace?.plans.length && <label><span id="product-intake-plan-label">商品承諾</span><select aria-labelledby="product-intake-plan-label" value={planId} disabled={busy} onChange={event => selectPlan(event.target.value)}>
       <option value="">全部批次／請選擇驗收承諾</option>
-      {workspace.plans.map(item => <option key={item.id} value={item.id}>{item.enterprise_name}｜{item.title}</option>)}
+      {workspace.plans.map(item => <option key={item.id} value={item.id}>{item.enterprise_name}｜{item.title}｜{formatPeriod(item)}</option>)}
     </select></label>}
     {plan && <>
       <p>承諾 {plan.committed_quantity} 份｜已驗收 {plan.received_quantity} 份｜每份核定 {plan.approved_points} 點</p>
@@ -156,7 +162,7 @@ export default function ProductIntake() {
       <h3>{plan ? '此承諾的驗收批次' : '全部驗收批次'}</h3>
       {receiptPage.receipts.length === 0 && <p>這一頁沒有驗收批次。</p>}
       <ul>{receiptPage.receipts.map(receipt => <li key={receipt.id}>
-        {receipt.enterprise_name}｜{receipt.title}｜{receipt.physical_batch_label ?? '批次未標記'}｜驗收 {receipt.quantity} 份｜未分配 {receipt.available_quantity} 份
+        {receipt.enterprise_name}｜{receipt.title}｜{formatPeriod(receipt)}｜{receipt.physical_batch_label ?? '批次未標記'}｜驗收 {receipt.quantity} 份｜未分配 {receipt.available_quantity} 份
         {receipt.physical_expires_on && `｜效期 ${receipt.physical_expires_on}`}
         {'｜'}{new Date(receipt.verified_at).toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei' })}
         {receipt.expired && <span>｜已過期</span>}
