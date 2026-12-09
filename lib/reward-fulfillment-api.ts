@@ -98,7 +98,9 @@ type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Fun
  member_issue_enterprise_service_offer_v2:{Args:{p_request:string;p_reward:string;p_points:number;p_terms_version:string};Returns:string};
  member_enterprise_service_offers_v2:{Args:Record<PropertyKey,never>;Returns:{reward_id:string;title:string;points:number;available_quantity:number;checkout_enabled:boolean;service_kind:string;booking_conditions:string|null;included_services:string|null;valid_from:string|null;valid_until:string|null;terms_version:string}[]};
  member_enterprise_service_vouchers_v2:{Args:Record<PropertyKey,never>;Returns:{issuance_id:string;title:string;points:number;status:string;valid_until:string|null;serial_number:string|null;booking_conditions:string|null;included_services:string|null}[]};
- member_enterprise_service_voucher_details_v3:{Args:Record<PropertyKey,never>;Returns:{issuance_id:string;title:string;points:number;status:string;valid_until:string|null;serial_number:string|null;booking_conditions:string|null;included_services:string|null;valid_from:string|null;booking_enabled:boolean;preissued:boolean}[]};
+ member_enterprise_service_voucher_details_v4:{Args:Record<PropertyKey,never>;Returns:{issuance_id:string;title:string;points:number;status:string;valid_until:string|null;serial_number:string|null;booking_conditions:string|null;included_services:string|null;valid_from:string|null;booking_enabled:boolean;preissued:boolean;delivery_status:string|null;resolution_note:string|null}[]};
+ member_record_service_delivery_v2:{Args:{p_issuance:string;p_dispute_note:string|null};Returns:undefined};
+ admin_resolve_service_delivery_dispute_v2:{Args:{p_issuance:string;p_resolution:string};Returns:undefined};
  member_reveal_preissued_service_credential_v2:{Args:{p_issuance:string};Returns:string};
  admin_acknowledge_product_delivery_issue_v2:{Args:{p_order:string;p_event:string};Returns:string};
  admin_product_delivery_history_v2:{Args:{p_order:string};Returns:{id:string;state:string;note:string;created_at:string;acknowledged_at:string|null}[]};
@@ -113,7 +115,7 @@ type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Fun
  admin_service_redemption_staff_v2:{Args:{p_tax_id:string};Returns:{enterprise_id:string;enterprise_name:string;user_id:string|null;member_name:string|null;role:string|null;eligible:boolean;authorized:boolean}[]};
  admin_set_service_redemption_staff_v2:{Args:{p_enterprise:string;p_user:string;p_authorized:boolean};Returns:undefined};
  admin_enterprise_service_issuances_v2:{Args:Record<PropertyKey,never>;Returns:{issuance_id:string;title:string;points:number;status:string;valid_until:string|null}[]};
- admin_enterprise_service_issuance_details_v3:{Args:Record<PropertyKey,never>;Returns:{issuance_id:string;title:string;points:number;status:string;valid_until:string|null;refunded_points:number|null;points_expires_at:string|null;cancelled_at:string|null;provider_check_required:boolean;provider_reference:string|null;provider_verified_at:string|null}[]};
+ admin_enterprise_service_issuance_details_v4:{Args:Record<PropertyKey,never>;Returns:{issuance_id:string;title:string;points:number;status:string;valid_until:string|null;refunded_points:number|null;points_expires_at:string|null;cancelled_at:string|null;provider_check_required:boolean;provider_reference:string|null;provider_verified_at:string|null;delivery_status:string|null;dispute_note:string|null;resolution_note:string|null}[]};
  admin_refund_verified_preissued_service_v2:{Args:{p_issuance:string;p_reference:string;p_confirmed_unused_and_voided:boolean};Returns:{issuance_id:string;refunded_points:number;points_expires_at:string;cancelled_at:string}[]};
  admin_cancel_service_issuance_receipt_v2:{Args:{p_issuance:string};Returns:{issuance_id:string;refunded_points:number;points_expires_at:string;cancelled_at:string}[]};
  admin_cancel_enterprise_service_issuance_v2:{Args:{p_issuance:string};Returns:undefined};

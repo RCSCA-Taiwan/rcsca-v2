@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(45);
+select plan(62);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('ac100000-0000-4000-8000-000000000001','capacity-admin@example.invalid','{}'),
@@ -156,5 +156,57 @@ select is((select count(*) from public.point_transactions t
  join private.enterprise_service_issuances_v2 i on i.id=t.source_id
  where i.id='ac600000-0000-4000-8000-000000000001' and t.source_type='enterprise_service_refund_v2'
    and t.points=50 and t.expires_at=i.points_expires_at),1::bigint,'refund preserves original expiry and is recorded once');
+select ok(not has_function_privilege('anon','public.member_record_service_delivery_v2(uuid,text)','EXECUTE'),
+ 'anonymous accounts cannot report delivery');
+select ok(not has_table_privilege('authenticated','private.enterprise_service_delivery_reviews_v2','SELECT'),
+ 'delivery evidence cannot be read directly');
+
+select set_config('request.jwt.claims','{"sub":"ac100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select public.admin_confirmed_service_intake_v2(
+ 'ac400000-0000-4000-8000-000000000001','ac500000-0000-4000-8000-000000000002','appointment','Book first','Second appointment');
+insert into private.enterprise_service_issuances_v2(id,user_id,request_id,reward_id,points,points_expires_at)
+select 'ac600000-0000-4000-8000-000000000003','ac100000-0000-4000-8000-000000000002',
+ 'ac600000-0000-4000-8000-000000000004',reward_id,50,now()+interval '1 day'
+from public.enterprise_service_catalog_v2 where receipt_id='ac400000-0000-4000-8000-000000000001';
+insert into public.enterprise_service_assignments_v2(voucher_id,issuance_id)
+values ('ac500000-0000-4000-8000-000000000002','ac600000-0000-4000-8000-000000000003');
+update public.enterprise_service_vouchers set status='reserved' where id='ac500000-0000-4000-8000-000000000002';
+update public.enterprise_service_vouchers set status='issued' where id='ac500000-0000-4000-8000-000000000002';
+
+create function pg_temp.record_delivery(p_note text default null) returns void language sql as $$
+  select public.member_record_service_delivery_v2('ac600000-0000-4000-8000-000000000003',p_note);
+$$;
+create function pg_temp.resolve_delivery(p_note text default 'Agreed replacement') returns void language sql as $$
+  select public.admin_resolve_service_delivery_dispute_v2('ac600000-0000-4000-8000-000000000003',p_note);
+$$;
+select set_config('request.jwt.claims','{"sub":"ac100000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+set local role authenticated;
+select throws_ok('select pg_temp.record_delivery()','P0001','service_delivery_unavailable','issued voucher is not yet eligible');
+reset role;
+update public.enterprise_service_vouchers set status='redeemed' where id='ac500000-0000-4000-8000-000000000002';
+set local role authenticated;
+select is((select delivery_status from public.member_enterprise_service_voucher_details_v4()
+ where issuance_id='ac600000-0000-4000-8000-000000000003'),'pending','redemption alone leaves delivery pending');
+select lives_ok('select pg_temp.record_delivery()','owner can confirm delivery');
+select lives_ok('select pg_temp.record_delivery()','confirmation retries safely');
+select lives_ok($q$select pg_temp.record_delivery('Service was incomplete')$q$,'owner can later raise a delivery dispute');
+select lives_ok($q$select pg_temp.record_delivery('Service was incomplete')$q$,'identical dispute retry succeeds');
+select throws_ok('select pg_temp.resolve_delivery()','P0001','admin_required','member cannot resolve own dispute');
+select throws_ok('select public.admin_enterprise_service_issuance_details_v4()','P0001','admin_required','member cannot read admin queue');
+select set_config('request.jwt.claims','{"sub":"ac100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select throws_ok('select pg_temp.record_delivery()','P0001','service_delivery_unavailable','non-owner cannot confirm delivery');
+select is((select dispute_note from public.admin_enterprise_service_issuance_details_v4()
+ where issuance_id='ac600000-0000-4000-8000-000000000003'),'Service was incomplete','admin sees dispute evidence');
+select lives_ok('select pg_temp.resolve_delivery()','admin records outcome');
+select lives_ok('select pg_temp.resolve_delivery()','identical outcome retry succeeds');
+select throws_ok($q$select pg_temp.resolve_delivery('Changed outcome')$q$,'P0001',
+ 'service_delivery_dispute_already_resolved','case result cannot be overwritten');
+select set_config('request.jwt.claims','{"sub":"ac100000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+select is((select resolution_note from public.member_enterprise_service_voucher_details_v4()
+ where issuance_id='ac600000-0000-4000-8000-000000000003'),'Agreed replacement','owner sees resolution');
+reset role;
+select is((select count(*) from public.audit_logs where subject_id='ac600000-0000-4000-8000-000000000003'
+ and action in ('enterprise_service_delivery_confirmed_v2','enterprise_service_delivery_disputed_v2','enterprise_service_delivery_dispute_resolved_v2')),
+ 3::bigint,'duplicate actions do not create additional audit events');
 select * from finish();
 rollback;
