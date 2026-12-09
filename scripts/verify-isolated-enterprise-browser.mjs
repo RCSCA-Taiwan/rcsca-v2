@@ -470,6 +470,23 @@ try {
   console.log('PASS: mobile service booking withdrawal and a new request preserve voucher and points');
 
   await historyAdminPage.goto('http://127.0.0.1:3301/admin/rewards');
+  const capacityVerification=historyAdminPage.getByRole('region',{name:'服務批次驗收',exact:true});
+  await capacityVerification.getByRole('button',{name:'讀取可驗收的服務承諾',exact:true}).click();
+  await capacityVerification.getByLabel('服務承諾',{exact:true}).selectOption(servicePlan);
+  await capacityVerification.getByLabel('驗收種類',{exact:true}).selectOption('preissued');
+  const providerCode='Synthetic-'+randomUUID();
+  await capacityVerification.getByLabel('業者憑證',{exact:true}).fill(providerCode);
+  await capacityVerification.getByLabel('憑證到期日',{exact:true}).fill('2099-12-31');
+  await capacityVerification.getByLabel('確認依據',{exact:true}).fill('Synthetic provider confirmation');
+  await capacityVerification.getByRole('button',{name:'登錄驗收',exact:true}).click();
+  await expect(capacityVerification.getByRole('status')).toHaveText('已驗收並登錄 1 張預供電子憑證。');
+  await expect(capacityVerification.getByLabel('業者憑證',{exact:true})).toHaveValue('');
+  expect(sql(`select count(*) from private.enterprise_preissued_service_credentials_v2 c
+    join public.enterprise_share_receipts r on r.id=c.receipt_id
+    where r.plan_id='${servicePlan}' and r.kind='preissued_voucher' and c.provider_code='${providerCode}'
+      and not exists(select 1 from public.enterprise_service_vouchers v where v.receipt_id=r.id);`)).toBe('1');
+  await expect(packingPage.getByText(providerCode,{exact:true})).toHaveCount(0);
+  console.log('PASS: mobile administrator verifies an operator credential privately without creating an issuable voucher');
   const issuancePanel=historyAdminPage.getByRole('region',{name:'服務券發券紀錄',exact:true});
   await issuancePanel.getByRole('button',{name:'查詢發券紀錄',exact:true}).click();
   const voidAdminCard=issuancePanel.locator('article').filter({hasText:voidIssuance});

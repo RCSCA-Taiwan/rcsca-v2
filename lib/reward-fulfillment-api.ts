@@ -140,6 +140,7 @@ type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Fun
  admin_confirmable_service_plans_v2:{Args:Record<PropertyKey,never>;Returns:{plan_id:string;title:string;enterprise_name:string;period_year:number;period_quarter:number|null;approved_points:number}[]};
  admin_verify_service_capacity_v2:{Args:{p_plan:string;p_operation:string;p_quantity:number;p_reference:string};Returns:string};
  admin_confirmed_service_receipts_v2:{Args:Record<PropertyKey,never>;Returns:{receipt_id:string;title:string;enterprise_name:string;verified_quantity:number;entered_quantity:number}[]};
+ admin_verify_preissued_service_voucher_v2:{Args:{p_plan:string;p_operation:string;p_provider_code:string;p_expires_on:string;p_reference:string};Returns:string};
  admin_confirmed_service_intake_v2:{Args:{p_receipt:string;p_operation:string;p_service_kind:string;p_booking_conditions:string;p_included_services:string};Returns:undefined};
  admin_reward_slot_add:{Args:{p_reward:string;p_starts:string;p_ends:string;p_capacity:number};Returns:string};
 }}};

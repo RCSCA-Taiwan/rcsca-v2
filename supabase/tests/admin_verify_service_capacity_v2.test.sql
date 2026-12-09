@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(13);
+select plan(25);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('ac100000-0000-4000-8000-000000000001','capacity-admin@example.invalid','{}'),
@@ -54,5 +54,38 @@ select is((select count(*) from public.audit_logs where action='service_capacity
  and actor_user_id='ac100000-0000-4000-8000-000000000001'),1::bigint,'single attributed audit entry');
 select is((select count(*) from public.enterprise_service_vouchers
  where receipt_id='ac400000-0000-4000-8000-000000000001'),0::bigint,'verification alone does not create vouchers');
+create function pg_temp.verify_preissued(
+  p_plan uuid default 'ac300000-0000-4000-8000-000000000001',
+  p_operation uuid default 'ac400000-0000-4000-8000-000000000002',
+  p_code text default 'Synthetic-provider-code',
+  p_expires date default '2099-12-31'
+) returns uuid language sql as $$
+  select public.admin_verify_preissued_service_voucher_v2(p_plan,p_operation,p_code,p_expires,'Provider verification');
+$$;
+select ok(not has_function_privilege('anon','public.admin_verify_preissued_service_voucher_v2(uuid,uuid,text,date,text)','EXECUTE'),'anon cannot verify preissued credentials');
+select ok(not has_table_privilege('authenticated','private.enterprise_preissued_service_credentials_v2','SELECT'),'authenticated cannot read provider credentials directly');
+select set_config('request.jwt.claims','{"sub":"ac100000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+set local role authenticated;
+select throws_ok('select pg_temp.verify_preissued()','P0001','admin_required','member cannot verify preissued credentials');
+select set_config('request.jwt.claims','{"sub":"ac100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select throws_ok($q$select pg_temp.verify_preissued(p_expires=>'2000-01-01')$q$,
+ 'P0001','preissued_service_voucher_expired','expired preissued credential denied');
+select throws_ok($q$select pg_temp.verify_preissued(p_plan=>'ac300000-0000-4000-8000-000000000002')$q$,
+ 'P0001','service_plan_not_eligible','unapproved commitment cannot accept provider credentials');
+select is(pg_temp.verify_preissued(),'ac400000-0000-4000-8000-000000000002'::uuid,'admin registers one preissued credential');
+select is(pg_temp.verify_preissued(),'ac400000-0000-4000-8000-000000000002'::uuid,'identical request can retry');
+select throws_ok($q$select pg_temp.verify_preissued(p_code=>'Changed')$q$,'P0001',
+ 'service_verification_request_mismatch','changed retry denied');
+select throws_ok($q$select pg_temp.verify_preissued(p_operation=>'ac400000-0000-4000-8000-000000000003')$q$,
+ 'P0001','preissued_service_voucher_duplicate','another request cannot register the same provider code');
+select is((select count(*) from public.admin_confirmed_service_receipts_v2() where receipt_id='ac400000-0000-4000-8000-000000000002'),
+ 0::bigint,'preissued credential is excluded from ordinary capacity intake');
+reset role;
+select is((select count(*) from public.enterprise_share_receipts
+ where id in ('ac400000-0000-4000-8000-000000000002','ac400000-0000-4000-8000-000000000003')
+   and kind='preissued_voucher' and quantity=1 and reference_note is null),1::bigint,'only one verified receipt exists without secret metadata');
+select is((select note from public.audit_logs where action='preissued_service_voucher_verified_v2'
+   and subject_id='ac400000-0000-4000-8000-000000000002'),
+ 'ac300000-0000-4000-8000-000000000001','audit records the commitment without provider code');
 select * from finish();
 rollback;
