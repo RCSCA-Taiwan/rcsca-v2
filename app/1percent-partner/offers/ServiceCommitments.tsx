@@ -14,6 +14,14 @@ type Workspace = {
 
 type PhotoUploads = { files: File[]; paths: string[] };
 
+const renewalErrors: Record<string, string> = {
+  invalid_product_share_renewal: '請核對年度、季度、數量及市價佐證。',
+  product_share_renewal_period_not_later: '新承諾週期須在原週期結束後開始。',
+  product_share_renewal_source_not_approved: '原承諾尚未核准，請重新讀取共享承諾。',
+  product_share_renewal_already_submitted: '這筆商品承諾已有相同期別的提案。',
+  product_share_renewal_request_mismatch: '送審資料已變更，請重新讀取後再確認。',
+};
+
 const statuses: Record<string, string> = {
   needs_info: '待補件', proposed: '待審核', accepted: '已核准，待驗收', completed: '已完成', withdrawn: '已退回或撤回',
 };
@@ -24,6 +32,7 @@ export default function ServiceCommitments() {
   const [ready, setReady] = useState(false);
   useEffect(() => { setReady(true); }, []);
   const [notice, setNotice] = useState('');
+  const [renewalPlan, setRenewalPlan] = useState<string | null>(null);
   const running = useRef(false);
   const photoUploads = useRef<PhotoUploads>({ files: [], paths: [] });
   const supplementUploads = useRef(new WeakMap<HTMLFormElement, PhotoUploads>());
@@ -49,7 +58,8 @@ export default function ServiceCommitments() {
         : code === 'invalid_service_share_photos' ? '照片無法附加，請重新選擇照片。'
         : code === 'invalid_product_share_evidence' ? '其他商品佐證最多 2,000 字。'
         : code === 'product_share_evidence_mismatch' ? '補件已送出，請重新讀取承諾確認已送出的佐證。'
-        : code === 'invalid_service_share_plan' ? '請核對服務說明、規格、期別、名額與市價佐證。' : fallback);
+        : code === 'invalid_service_share_plan' ? '請核對服務說明、規格、期別、名額與市價佐證。'
+        : (code && renewalErrors[code]) || fallback);
     } finally {
       running.current = false;
       setBusy(false);
@@ -153,11 +163,44 @@ export default function ServiceCommitments() {
     }, '補件結果尚未確認。保留原欄位重送會沿用同一筆請求。');
   }
 
+  function renew(event: FormEvent<HTMLFormElement>, planId: string) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const field = (key: string) => String(fields.get(key) ?? '').trim();
+    const value = field('value');
+    const evidence = field('referenceEvidence');
+    if (Boolean(value) !== Boolean(evidence)) {
+      setNotice('參考市價與市價佐證需一起填寫。');
+      return;
+    }
+    const args = {
+      p_source_plan: planId, p_year: Number(field('year')), p_quarter: Number(field('quarter')) || null,
+      p_quantity: Number(field('quantity')), p_reference_value: value ? Number(value) : null,
+      p_reference_evidence: evidence, p_evidence: field('productEvidence'),
+    };
+    void run(async () => {
+      const payload = JSON.stringify(args);
+      if (request.current?.payload !== payload) request.current = { payload, id: crypto.randomUUID() };
+      const { error } = await getFulfillmentClient().rpc('partner_renew_product_share_v2', {
+        ...args, p_operation: request.current.id,
+      });
+      if (error) throw error;
+      request.current = null;
+      setRenewalPlan(null);
+      try {
+        await load();
+        setNotice('新一期商品承諾已送交協會審核。');
+      } catch {
+        setNotice('新一期商品承諾已送審。清單更新失敗，請重新讀取。');
+      }
+    }, '送審結果尚未確認。保留原欄位重送會沿用同一筆請求。');
+  }
+
   const companies = data?.enterprises.filter(company => company.can_submit) ?? [];
 
   return <section className="panel" aria-labelledby="partner-share-plan-heading">
     <h2 id="partner-share-plan-heading">企業共享承諾</h2>
-    <p>依季度或年度提交服務內容，由協會審核點數與確認可履行名額。</p>
+    <p>依季度或年度提交服務承諾，或從已核准商品承諾提出新一期承諾，由協會審核。</p>
     <button type="button" disabled={!ready || busy} onClick={() => void run(async () => {
       await load();
       setNotice('');
@@ -193,6 +236,31 @@ export default function ServiceCommitments() {
         <p>{data.enterprises.find(company => company.id === plan.enterprise_id)?.name} · {plan.period_year} 年{plan.period_quarter ? `第 ${plan.period_quarter} 季` : '度'} · {plan.committed_quantity} {plan.resource_type === 'product' ? '份' : '席'} · {statuses[plan.status]}</p>
         {plan.approved_points != null && <p>核定 {plan.approved_points} 點</p>}
         {plan.points_review_note && <p>審核說明：{plan.points_review_note}</p>}
+        {plan.resource_type === 'product' && ['accepted', 'completed'].includes(plan.status)
+          && (plan.period_year < 2100 || (plan.period_quarter ?? 4) < 4)
+          && companies.some(company => company.id === plan.enterprise_id) && (
+          <>
+            <button type="button" disabled={busy} aria-expanded={renewalPlan === plan.id}
+              onClick={() => setRenewalPlan(current => current === plan.id ? null : plan.id)}>填寫新一期商品承諾</button>
+            {renewalPlan === plan.id && (
+              <form className="partnerComposerGrid" onSubmit={event => renew(event, plan.id)}>
+                <label>新一期年度<input name="year" type="number" min={plan.period_year} max="2100"
+                  defaultValue={plan.period_quarter && plan.period_quarter < 4 ? plan.period_year : plan.period_year + 1}
+                  required disabled={busy}/></label>
+                <label>新一期週期<select name="quarter" aria-label="新一期週期" disabled={busy}
+                  defaultValue={plan.period_quarter && plan.period_quarter < 4 ? plan.period_quarter + 1 : ''}>
+                  <option value="">整年度</option>
+                  {[1, 2, 3, 4].map(quarter => <option key={quarter} value={quarter}>第 {quarter} 季</option>)}
+                </select></label>
+                <label>新一期承諾數量<input name="quantity" type="number" min="1" max="2147483647" required disabled={busy}/></label>
+                <label>新一期參考市價（新台幣）<input name="value" type="number" min="1" max="9999999999" disabled={busy}/></label>
+                <label>新一期市價佐證<textarea name="referenceEvidence" maxLength={2000} disabled={busy}/></label>
+                <label>新一期其他商品佐證<textarea name="productEvidence" maxLength={2000} disabled={busy}/></label>
+                <button disabled={busy}>送出新一期商品承諾</button>
+              </form>
+            )}
+          </>
+        )}
         {plan.status === 'needs_info' && plan.supplement_request_id && companies.some(company => company.id === plan.enterprise_id) && (
           <form key={plan.supplement_request_id} className="partnerComposerGrid" onSubmit={event => {
             if (plan.supplement_request_id) resubmit(event, plan.id, plan.supplement_request_id, plan.resource_type === 'product');

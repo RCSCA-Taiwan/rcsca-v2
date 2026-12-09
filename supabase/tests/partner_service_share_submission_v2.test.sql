@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(35);
+select plan(49);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('ae100000-0000-4000-8000-000000000001','share-editor@example.invalid','{}'),
@@ -161,5 +161,66 @@ select is((select product_evidence from private.service_share_supplement_history
 select ok(exists(select 1 from public.enterprise_share_plans
  where id='ae300000-0000-4000-8000-000000000002' and status='proposed' and supplement_text='Paper packaging'
    and reference_value_twd=500 and approved_points is null),'resubmission preserves reference value and requires manual review');
+create function pg_temp.renew_product(
+  p_source uuid default 'ae300000-0000-4000-8000-000000000002',
+  p_operation uuid default 'ae300000-0000-4000-8000-000000000004',
+  p_year integer default 2028, p_quarter integer default 1, p_quantity integer default 7,
+  p_reference numeric default 600, p_reference_evidence text default 'New quote',
+  p_evidence text default 'New QC'
+) returns uuid language sql as $$
+  select public.partner_renew_product_share_v2(p_source,p_operation,p_year,p_quarter,p_quantity,
+    p_reference,p_reference_evidence,p_evidence);
+$$;
+
+insert into public.enterprise_share_plans(id,enterprise_id,resource_type,title,period_year,committed_quantity,status,approved_points)
+values ('ae300000-0000-4000-8000-000000000003','ae200000-0000-4000-8000-000000000002',
+  'product','Other company product',2027,1,'accepted',1);
+select set_config('request.jwt.claims','{"sub":"ae100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+set local role authenticated;
+select throws_ok('select pg_temp.renew_product()','P0001','product_share_renewal_source_not_approved',
+ 'pending product cannot be renewed');
+select throws_ok($q$select pg_temp.renew_product(p_source=>'ae300000-0000-4000-8000-000000000003')$q$,
+ 'P0001','enterprise_editor_required','cross-enterprise renewal denied');
+reset role;
+update public.enterprise_share_plans set status='accepted',approved_points=40
+ where id='ae300000-0000-4000-8000-000000000002';
+insert into public.enterprise_share_receipts(plan_id,quantity,kind)
+values ('ae300000-0000-4000-8000-000000000002',3,'physical_stock');
+
+select set_config('request.jwt.claims','{"sub":"ae100000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+set local role authenticated;
+select throws_ok('select pg_temp.renew_product()','P0001','enterprise_editor_required','viewer cannot renew approved product');
+select set_config('request.jwt.claims','{"sub":"ae100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select throws_ok('select pg_temp.renew_product(p_year=>2027,p_quarter=>4)','P0001',
+ 'product_share_renewal_period_not_later','cannot renew within source annual period');
+select throws_ok('select pg_temp.renew_product(p_reference=>null)','P0001',
+ 'invalid_product_share_renewal','reference value and evidence must be paired');
+select is(pg_temp.renew_product(),'ae300000-0000-4000-8000-000000000004'::uuid,'editor proposes following quarter');
+select is(pg_temp.renew_product(),'ae300000-0000-4000-8000-000000000004'::uuid,'retry returns original proposal');
+select throws_ok($q$select pg_temp.renew_product(p_evidence=>'Changed')$q$,'P0001',
+ 'product_share_renewal_request_mismatch','retry cannot modify evidence');
+select throws_ok($q$select pg_temp.renew_product(p_operation=>'ae300000-0000-4000-8000-000000000005')$q$,
+ 'P0001','product_share_renewal_already_submitted','another operation cannot duplicate the period');
+select is(pg_temp.renew_product(p_operation=>'ae300000-0000-4000-8000-000000000005',p_year=>2029,p_quarter=>null,
+ p_reference=>null,p_reference_evidence=>'',p_evidence=>''),
+ 'ae300000-0000-4000-8000-000000000005'::uuid,'editor can submit a later annual commitment without valuation');
+reset role;
+select ok(exists(select 1 from public.enterprise_share_plans
+ where id='ae300000-0000-4000-8000-000000000005' and period_quarter is null
+   and reference_value_twd is null and reference_value_evidence is null and product_evidence is null),
+ 'annual renewal never copies old valuation or evidence implicitly');
+select ok(exists(select 1 from public.enterprise_share_plans
+ where id='ae300000-0000-4000-8000-000000000004' and renewed_from_plan_id='ae300000-0000-4000-8000-000000000002'
+   and title='Product fixture' and status='proposed' and committed_quantity=7 and approved_points is null
+   and reference_value_twd=600 and reference_value_evidence='New quote' and product_evidence='New QC'),
+ 'new commitment retains product description, new evidence and no approval');
+select ok(exists(select 1 from public.enterprise_share_plans
+ where id='ae300000-0000-4000-8000-000000000002' and status='accepted' and committed_quantity=4
+   and approved_points=40 and reference_value_twd=500 and product_evidence='QC-2027-01'),
+ 'previous quantity, points and evidence are preserved');
+select is((select array_agg(plan_id order by plan_id) from public.enterprise_share_receipts
+ where plan_id in ('ae300000-0000-4000-8000-000000000002','ae300000-0000-4000-8000-000000000004')),
+ array['ae300000-0000-4000-8000-000000000002'::uuid],'inbound stock remains with the source commitment');
+
 select * from finish();
 rollback;

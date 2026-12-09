@@ -181,11 +181,11 @@ export default function ServiceSharePlans() {
             </form>
           )}
           <h3>審核待審承諾</h3>
-          {queue.plans.length === 0 && <p>目前沒有待審的服務承諾。</p>}
+          {queue.plans.length === 0 && <p>目前沒有待審的共享承諾。</p>}
           {queue.plans.length > 0 && (
             <label>待審承諾<select value={planId} onChange={event => setPlanId(event.target.value)} disabled={busy}>
               <option value="">請選擇</option>
-              {queue.plans.map(item => <option key={item.id} value={item.id}>{item.enterprise_name}｜{item.resource_type==='product'?'商品':'服務'}｜{item.title}</option>)}
+              {queue.plans.map(item => <option key={item.id} value={item.id}>{item.enterprise_name}｜{item.resource_type==='product'?'商品':'服務'}｜{item.title}｜{item.period_year} 年{item.period_quarter ? `第 ${item.period_quarter} 季` : '度'}</option>)}
             </select></label>
           )}
           {plan && (
@@ -193,7 +193,7 @@ export default function ServiceSharePlans() {
               <p>{plan.period_year} 年{plan.period_quarter ? `第 ${plan.period_quarter} 季` : '度'} · 承諾 {plan.committed_quantity} {plan.resource_type==='product'?'份':'席'}</p>
               <p>{plan.description}</p>
               <ServiceSharePhotos key={plan.id} planId={plan.id} product={plan.resource_type==='product'}/>
-              {plan.specification && <p>服務規格：{plan.specification}</p>}
+              {plan.specification && <p>{plan.resource_type === 'product' ? '商品規格' : '服務規格'}：{plan.specification}</p>}
               {plan.supplement_text && <p style={{whiteSpace:"pre-wrap"}}>企業最新補件：{plan.supplement_text}</p>}
               {plan.product_evidence && <p style={{whiteSpace:"pre-wrap"}}>其他商品佐證：{plan.product_evidence}</p>}
               <p>參考市價 {plan.reference_value_twd == null ? '未提供' : `NT$ ${plan.reference_value_twd}`} · {plan.reference_value_evidence || '未提供佐證'}</p>
