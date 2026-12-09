@@ -533,7 +533,7 @@ try {
   packingPage.once('dialog',dialog=>dialog.accept());
   await preissuedOffer.getByRole('button',{name:'兌換服務券',exact:true}).click();
   const preissuedMemberCard=packingPage.getByRole('listitem').filter({hasText:'One synthetic preissued appointment.'})
-    .filter({has:packingPage.getByRole('button',{name:'顯示業者憑證',exact:true})});
+    .filter({has:packingPage.getByRole('heading',{name:'Browser service receipt fixture',exact:true,level:3})});
   await expect(preissuedMemberCard.getByText(providerCode,{exact:true})).toHaveCount(0);
   await expect(preissuedMemberCard).toBeVisible();
   packingPage.once('dialog',dialog=>dialog.accept());
