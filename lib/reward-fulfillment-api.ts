@@ -5,7 +5,8 @@ type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Fun
  admin_record_group_buy_preview_refund_v2:{Args:{p_order:string;p_product:number;p_shipping:number;p_reference:string};Returns:undefined};
  my_group_buy_preview_refunds_v2:{Args:Record<PropertyKey,never>;Returns:{order_id:string;product_amount:number;shipping_amount:number}[]};
  admin_group_buy_preview_refunds_v2:{Args:Record<PropertyKey,never>;Returns:{order_id:string;product_amount:number;shipping_amount:number}[]};
- admin_group_buy_formal_payment_queue_v2:{Args:{p_filter:string;p_offset:number};Returns:{report_id:string;order_id:string;title:string;expected_amount:number;reported_amount:number;transferred_at:string;account_suffix:string|null;expires_at:string;review_state:string}[]};
+ admin_group_buy_formal_payment_queue_v3:{Args:{p_filter:string;p_offset:number};Returns:{report_id:string;order_id:string;title:string;expected_amount:number;reported_amount:number;transferred_at:string;account_suffix:string|null;expires_at:string;review_state:string;review_enabled:boolean}[]};
+ admin_review_group_buy_formal_payment_preview_v2:{Args:{p_report:string;p_request:string;p_decision:string;p_bank_amount:number|null;p_bank_reference:string|null;p_note:string|null;p_confirmed_bank_record:boolean};Returns:string};
  admin_group_buy_formal_settlement_campaigns_v2:{Args:{p_offset:number};Returns:{id:string;title:string;status:string;scheduled_week:string|null;weekly_slot:number|null}[]};
  admin_record_group_buy_shipping_reconciliation_v2:{Args:{p_proposal:string;p_request:string;p_received:number;p_refunded:number;p_evidence:string};Returns:string};
  admin_group_buy_shipping_orders_v2:{Args:{p_proposal:string;p_offset:number};Returns:{order_id:string;received:number;refunded:number;balance:number}[]};

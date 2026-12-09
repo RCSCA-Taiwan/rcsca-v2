@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(135);
+select plan(149);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -342,5 +342,57 @@ select is((select count(*) from public.admin_group_buy_formal_payment_queue_v2('
 reset role;
 select is((select status from public.group_buy_v2_orders where id='f5100000-0000-4000-8000-000000000002'),
  'reserved','queue reads do not post payment or change the order');
+insert into public.group_buy_v2_orders(id,proposal_id,buyer_id,request_id,quantity,unit_price,shipping_fee,expires_at)
+values ('f5100000-0000-4000-8000-000000000004','f2000000-0000-4000-8000-000000000002',
+ 'f1000000-0000-4000-8000-000000000002','f3100000-0000-4000-8000-000000000004',1,80,20,now()+interval '1 hour');
+insert into public.group_buy_v2_payment_reports(id,order_id,request_id,reported_amount,transferred_at,account_suffix)
+values ('f4100000-0000-4000-8000-000000000098','f5100000-0000-4000-8000-000000000004',
+ 'f4100000-0000-4000-8000-000000000099',100,now(),'55555');
+create function pg_temp.review_formal_report(
+ p_report uuid default 'f4100000-0000-4000-8000-000000000098',
+ p_amount numeric default 100,p_reference text default 'isolated-bank-verified',
+ p_confirmed boolean default true,p_decision text default 'verified',p_note text default null
+) returns text language sql as $$
+ select public.admin_review_group_buy_formal_payment_preview_v2(
+   p_report,'f4100000-0000-4000-8000-000000000100',p_decision,p_amount,p_reference,p_note,p_confirmed);
+$$;
+select ok(not has_function_privilege('anon','public.admin_review_group_buy_formal_payment_preview_v2(uuid,uuid,text,numeric,text,text,boolean)','EXECUTE'),
+ 'anonymous accounts cannot review formal-shaped payment reports');
+select ok(not has_table_privilege('authenticated','private.group_buy_formal_payment_preview_reports_v2','INSERT'),
+ 'authenticated accounts cannot enable payment review');
+select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
+set local role authenticated;
+select throws_ok('select pg_temp.review_formal_report()','P0001','group_buy_formal_payment_review_closed',
+ 'formal payment review is closed by default');
+select is((select review_enabled from public.admin_group_buy_formal_payment_queue_v3('pending',0) where account_suffix='55555'),
+ false,'unlisted formal report stays read-only');
+reset role;
+insert into private.group_buy_formal_payment_preview_reports_v2(report_id)
+values ('f4100000-0000-4000-8000-000000000098'),(current_setting('test.formal_payment_corrected')::uuid);
+insert into public.group_buy_v2_staff_permissions(user_id,permission)
+values ('f1000000-0000-4000-8000-000000000004','verify_payment');
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000004","role":"authenticated"}',true);
+select throws_ok('select pg_temp.review_formal_report()','P0001','group_buy_payment_staff_required','payment grant without admin role cannot review');
+select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+select throws_ok('select pg_temp.review_formal_report()','P0001','group_buy_payment_staff_required','admin without payment grant cannot review');
+select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
+select is((select review_enabled from public.admin_group_buy_formal_payment_queue_v3('pending',0) where account_suffix='55555'),
+ true,'explicit grant makes the pending fixture operable');
+select throws_ok('select pg_temp.review_formal_report(p_confirmed=>false)','P0001','group_buy_payment_bank_confirmation_required',
+ 'bank confirmation is required');
+select throws_ok('select pg_temp.review_formal_report(p_amount=>80)','P0001','group_buy_payment_amount_mismatch',
+ 'bank amount must include shipping');
+select throws_ok($q$select pg_temp.review_formal_report(p_report=>current_setting('test.formal_payment_corrected')::uuid)$q$,
+ 'P0001','group_buy_payment_requires_exception_review','expired report cannot confirm payment');
+select is(pg_temp.review_formal_report(),'verified','authorized reviewer records bank payment');
+select is(pg_temp.review_formal_report(),'verified','same decision can safely retry');
+select is(pg_temp.review_formal_report(p_report=>current_setting('test.formal_payment_corrected')::uuid,
+ p_decision=>'rejected',p_amount=>null,p_reference=>null,p_note=>'Confirmed incorrect report'),'rejected',
+ 'authorized reviewer can return an incorrect exception report');
+reset role;
+select is((select count(*) from public.group_buy_v2_order_events
+ where order_id='f5100000-0000-4000-8000-000000000004' and event='bank_verified'),1::bigint,
+ 'bank verification marks payment once');
 select * from finish();
 rollback;

@@ -623,7 +623,38 @@ try {
   await expect(pendingPayment).toHaveCount(0);
   expect(sql(`select count(*) from public.group_buy_v2_orders
     where id in ('${paymentOrders.join("','")}') and status='reserved' and paid_at is null;`)).toBe('3');
-  sql(`delete from public.group_buy_v2_payment_reports where order_id in ('${paymentOrders.join("','")}');
+  await expect(exceptionPayment.getByRole('button',{name:'退回回報',exact:true})).toHaveCount(0);
+  sql(`insert into private.group_buy_formal_payment_preview_reports_v2(report_id)
+    select id from public.group_buy_v2_payment_reports where order_id in ('${paymentOrders[0]}','${paymentOrders[1]}');`);
+  await loadFormalPayments.click();
+  await expect(exceptionPayment.getByRole('button',{name:'核對銀行入帳',exact:true})).toHaveCount(0);
+  await exceptionPayment.getByRole('button',{name:'退回回報',exact:true}).click();
+  await exceptionPayment.getByLabel('退回原因',{exact:true}).fill('Synthetic report supplied wrong transfer details');
+  await exceptionPayment.getByRole('button',{name:'確認退回回報',exact:true}).click();
+  await expect(historyAdminPage.getByRole('status')).toHaveText('已退回匯款回報，未更改訂單付款狀態。');
+  await expect(exceptionPayment).toHaveCount(0);
+  await historyAdminPage.getByLabel('待處理類型',{exact:true}).selectOption('pending');
+  await loadFormalPayments.click();
+  await pendingPayment.getByRole('button',{name:'核對銀行入帳',exact:true}).click();
+  await pendingPayment.getByLabel('銀行實收金額',{exact:true}).fill('80');
+  await pendingPayment.getByLabel('銀行交易識別碼',{exact:true}).fill(`synthetic-bank-${paymentOrders[0]}`);
+  await pendingPayment.getByRole('checkbox',{name:'已比對銀行實際入帳',exact:true}).check();
+  await pendingPayment.getByRole('button',{name:'確認已付款',exact:true}).click();
+  await expect(historyAdminPage.getByRole('status')).toContainText('金額須一致');
+  await pendingPayment.getByLabel('銀行實收金額',{exact:true}).fill('100');
+  await pendingPayment.getByRole('button',{name:'確認已付款',exact:true}).click();
+  await expect(historyAdminPage.getByRole('status')).toHaveText('已核對銀行入帳，訂單已記錄為已付款。');
+  await expect(pendingPayment).toHaveCount(0);
+  expect(sql(`select count(*) from public.group_buy_v2_orders where id='${paymentOrders[0]}' and status='paid'
+    and payment_reference='synthetic-bank-${paymentOrders[0]}' and verified_by='${historyAdmin.id}';`)).toBe('1');
+  expect(sql(`select count(*) from public.group_buy_v2_orders where id='${paymentOrders[1]}' and status='reserved' and paid_at is null;`)).toBe('1');
+  console.log('PASS: mobile explicit bank reconciliation gate, amount validation and exception rejection');
+  sql(`delete from private.group_buy_formal_payment_preview_reports_v2 where report_id in
+      (select id from public.group_buy_v2_payment_reports where order_id in ('${paymentOrders.join("','")}'));
+    delete from private.group_buy_payment_report_decisions_v2 where report_id in
+      (select id from public.group_buy_v2_payment_reports where order_id in ('${paymentOrders.join("','")}'));
+    delete from public.group_buy_v2_order_events where order_id in ('${paymentOrders.join("','")}');
+    delete from public.group_buy_v2_payment_reports where order_id in ('${paymentOrders.join("','")}');
     delete from public.group_buy_v2_orders where id in ('${paymentOrders.join("','")}');
     delete from public.group_buy_v2_staff_permissions where user_id='${historyAdmin.id}' and permission='verify_payment';`);
   await historyAdminPage.getByRole('link',{name:'返回新制團購後台',exact:true}).click();
