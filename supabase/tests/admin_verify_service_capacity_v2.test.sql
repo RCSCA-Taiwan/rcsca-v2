@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(25);
+select plan(34);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('ac100000-0000-4000-8000-000000000001','capacity-admin@example.invalid','{}'),
@@ -79,7 +79,7 @@ select throws_ok($q$select pg_temp.verify_preissued(p_code=>'Changed')$q$,'P0001
 select throws_ok($q$select pg_temp.verify_preissued(p_operation=>'ac400000-0000-4000-8000-000000000003')$q$,
  'P0001','preissued_service_voucher_duplicate','another request cannot register the same provider code');
 select is((select count(*) from public.admin_confirmed_service_receipts_v2() where receipt_id='ac400000-0000-4000-8000-000000000002'),
- 0::bigint,'preissued credential is excluded from ordinary capacity intake');
+ 1::bigint,'verified unexpired credential is available for intake');
 reset role;
 select is((select count(*) from public.enterprise_share_receipts
  where id in ('ac400000-0000-4000-8000-000000000002','ac400000-0000-4000-8000-000000000003')
@@ -87,5 +87,39 @@ select is((select count(*) from public.enterprise_share_receipts
 select is((select note from public.audit_logs where action='preissued_service_voucher_verified_v2'
    and subject_id='ac400000-0000-4000-8000-000000000002'),
  'ac300000-0000-4000-8000-000000000001','audit records the commitment without provider code');
+select ok(not has_function_privilege('anon','public.member_reveal_preissued_service_credential_v2(uuid)','EXECUTE'),
+ 'anon cannot reveal a credential');
+set local role authenticated;
+select lives_ok($q$select public.admin_confirmed_service_intake_v2(
+ 'ac400000-0000-4000-8000-000000000002','ac500000-0000-4000-8000-000000000001','appointment','Book with provider','One appointment')$q$,
+ 'admin intakes the verified credential');
+select lives_ok($q$select public.admin_confirmed_service_intake_v2(
+ 'ac400000-0000-4000-8000-000000000002','ac500000-0000-4000-8000-000000000001','appointment','Book with provider','One appointment')$q$,
+ 'admin intake retry reuses the voucher');
+reset role;
+select is((select valid_until from public.enterprise_service_vouchers
+ where id='ac500000-0000-4000-8000-000000000001'),'2099-12-31'::date,'voucher uses provider expiry');
+select is((select count(*) from private.enterprise_service_available_vouchers_v2
+ where voucher_id='ac500000-0000-4000-8000-000000000001'),1::bigint,'verified draft appears in controlled availability');
+
+insert into private.enterprise_service_issuances_v2(id,user_id,request_id,reward_id,points,points_expires_at)
+select 'ac600000-0000-4000-8000-000000000001','ac100000-0000-4000-8000-000000000002',
+ 'ac600000-0000-4000-8000-000000000002',reward_id,50,now()+interval '1 day'
+from public.enterprise_service_catalog_v2 where receipt_id='ac400000-0000-4000-8000-000000000002';
+insert into public.enterprise_service_assignments_v2(voucher_id,issuance_id)
+values ('ac500000-0000-4000-8000-000000000001','ac600000-0000-4000-8000-000000000001');
+update public.enterprise_service_vouchers set status='reserved' where id='ac500000-0000-4000-8000-000000000001';
+update public.enterprise_service_vouchers set status='issued' where id='ac500000-0000-4000-8000-000000000001';
+set local role authenticated;
+select throws_ok($q$select public.member_reveal_preissued_service_credential_v2('ac600000-0000-4000-8000-000000000001')$q$,
+ 'P0001','preissued_service_credential_unavailable','administrator without ownership cannot reveal code');
+select set_config('request.jwt.claims','{"sub":"ac100000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+select ok((select preissued from public.member_enterprise_service_voucher_details_v3()),'member sees the preissued flag');
+select is(public.member_reveal_preissued_service_credential_v2('ac600000-0000-4000-8000-000000000001'),
+ 'Synthetic-provider-code','owner can explicitly reveal usable credential');
+reset role;
+select throws_ok($q$update public.enterprise_service_vouchers set status='cancelled'
+ where id='ac500000-0000-4000-8000-000000000001'$q$,
+ 'P0001','preissued_service_credential_already_revealed','disclosed provider credential cannot be blindly cancelled');
 select * from finish();
 rollback;

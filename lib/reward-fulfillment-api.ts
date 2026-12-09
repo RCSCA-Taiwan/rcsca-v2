@@ -98,7 +98,8 @@ type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Fun
  member_issue_enterprise_service_offer_v2:{Args:{p_request:string;p_reward:string;p_points:number;p_terms_version:string};Returns:string};
  member_enterprise_service_offers_v2:{Args:Record<PropertyKey,never>;Returns:{reward_id:string;title:string;points:number;available_quantity:number;checkout_enabled:boolean;service_kind:string;booking_conditions:string|null;included_services:string|null;valid_from:string|null;valid_until:string|null;terms_version:string}[]};
  member_enterprise_service_vouchers_v2:{Args:Record<PropertyKey,never>;Returns:{issuance_id:string;title:string;points:number;status:string;valid_until:string|null;serial_number:string|null;booking_conditions:string|null;included_services:string|null}[]};
- member_enterprise_service_voucher_details_v2:{Args:Record<PropertyKey,never>;Returns:{issuance_id:string;title:string;points:number;status:string;valid_until:string|null;serial_number:string|null;booking_conditions:string|null;included_services:string|null;valid_from:string|null;booking_enabled:boolean}[]};
+ member_enterprise_service_voucher_details_v3:{Args:Record<PropertyKey,never>;Returns:{issuance_id:string;title:string;points:number;status:string;valid_until:string|null;serial_number:string|null;booking_conditions:string|null;included_services:string|null;valid_from:string|null;booking_enabled:boolean;preissued:boolean}[]};
+ member_reveal_preissued_service_credential_v2:{Args:{p_issuance:string};Returns:string};
  admin_acknowledge_product_delivery_issue_v2:{Args:{p_order:string;p_event:string};Returns:string};
  admin_product_delivery_history_v2:{Args:{p_order:string};Returns:{id:string;state:string;note:string;created_at:string;acknowledged_at:string|null}[]};
  member_product_delivery_timeline_v2:{Args:{p_order:string};Returns:{event_type:string;occurred_at:string}[]};

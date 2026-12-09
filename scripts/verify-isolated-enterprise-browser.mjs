@@ -516,6 +516,42 @@ try {
   await expect(voidAdminCard.locator('dl')).toContainText('作廢時間');
   expect(packingBalance()).toBe(balanceBeforeVoid);
   console.log('PASS: mobile admin voucher cancellation restores original-expiry points and updates the member voucher');
+  const preissuedReceipt=sql(`select c.receipt_id from private.enterprise_preissued_service_credentials_v2 c
+    where c.provider_code='${providerCode}';`);
+  const preissuedIntake=historyAdminPage.getByRole('region',{name:'已驗收服務名額與憑證入庫',exact:true});
+  await preissuedIntake.getByRole('button',{name:'讀取已驗收名額',exact:true}).click();
+  await preissuedIntake.getByLabel('驗收批次',{exact:true}).selectOption(preissuedReceipt);
+  await preissuedIntake.getByLabel('預約條件',{exact:true}).fill('Provide the provider credential when booking.');
+  await preissuedIntake.getByLabel('包含內容',{exact:true}).fill('One synthetic preissued appointment.');
+  await preissuedIntake.getByRole('button',{name:'入庫 1 筆',exact:true}).click();
+  await expect(preissuedIntake.getByRole('status')).toContainText('已入庫');
+  const balanceBeforePreissued=packingBalance();
+  await packingPage.reload();
+  const preissuedOffer=packingPage.getByRole('listitem').filter({
+    has:packingPage.getByRole('heading',{name:'Browser service receipt fixture',exact:true,level:2}),
+  });
+  packingPage.once('dialog',dialog=>dialog.accept());
+  await preissuedOffer.getByRole('button',{name:'兌換服務券',exact:true}).click();
+  const preissuedMemberCard=packingPage.getByRole('listitem').filter({hasText:'One synthetic preissued appointment.'})
+    .filter({has:packingPage.getByRole('button',{name:'顯示業者憑證',exact:true})});
+  await expect(preissuedMemberCard.getByText(providerCode,{exact:true})).toHaveCount(0);
+  await expect(preissuedMemberCard).toBeVisible();
+  packingPage.once('dialog',dialog=>dialog.accept());
+  await preissuedMemberCard.getByRole('button',{name:'顯示業者憑證',exact:true}).click();
+  await expect(preissuedMemberCard.getByText(providerCode,{exact:true})).toBeVisible();
+  await preissuedMemberCard.getByRole('button',{name:'隱藏業者憑證',exact:true}).click();
+  await expect(preissuedMemberCard.getByText(providerCode,{exact:true})).toHaveCount(0);
+  expect(packingBalance()).toBe(balanceBeforePreissued-50);
+  const preissuedIssuance=sql(`select a.issuance_id from public.enterprise_service_assignments_v2 a
+    join public.enterprise_service_vouchers v on v.id=a.voucher_id where v.receipt_id='${preissuedReceipt}';`);
+  await issuancePanel.getByRole('button',{name:'查詢發券紀錄',exact:true}).click();
+  const preissuedAdminCard=issuancePanel.locator('article').filter({hasText:preissuedIssuance});
+  historyAdminPage.once('dialog',dialog=>dialog.accept());
+  await preissuedAdminCard.getByRole('button',{name:'取消服務券',exact:true}).click();
+  await expect(issuancePanel.getByRole('status')).toHaveText('會員已查看業者憑證，請先向業者查核憑證狀態。');
+  expect(packingBalance()).toBe(balanceBeforePreissued-50);
+  await expect(issuancePanel.getByText(providerCode,{exact:true})).toHaveCount(0);
+  console.log('PASS: mobile preissued service intake, preview checkout, owner disclosure and refund guard');
   await packingPage.close();
   console.log('PASS: mobile shared product checkout, packing, dispatch, cancellation, refund, stock restoration and member history');
 

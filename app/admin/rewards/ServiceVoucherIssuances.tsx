@@ -56,8 +56,11 @@ export default function ServiceVoucherIssuances() {
       const receipt = data[0];
       setRows(current => current?.map(row => row.issuance_id === id ? {...row, ...receipt, status: 'cancelled'} : row) ?? null);
       setMessage('服務券已取消，共享點已退回。');
-    } catch {
-      setMessage('取消結果未確認，請重新查詢發券紀錄。');
+    } catch (error) {
+      const code = (error as { message?: string })?.message;
+      setMessage(code === 'preissued_service_credential_already_revealed'
+        ? '會員已查看業者憑證，請先向業者查核憑證狀態。'
+        : '取消結果未確認，請重新查詢發券紀錄。');
     } finally {
       setBusy(false);
     }

@@ -84,13 +84,13 @@ export default function ConfirmedServiceIntake() {
       if (error) throw error;
       operation.current = null;
       form.reset();
-      setNotice('已入庫 1 席服務名額。');
+      setNotice('已入庫 1 筆服務供應。');
       try {
         await loadReceipts();
       } catch {
         setReceipts(null);
         setReceiptId('');
-        setNotice('已入庫 1 席服務名額。清單更新失敗，請重新讀取。');
+        setNotice('已入庫 1 筆服務供應。清單更新失敗，請重新讀取。');
       }
     } catch (error) {
       setNotice(intakeError((error as { message?: string })?.message ?? ''));
@@ -103,14 +103,14 @@ export default function ConfirmedServiceIntake() {
   return (
     <>
     <ServiceCapacityVerification onVerified={refresh}/>
-    <section className="panel">
-      <h2>已驗收服務名額入庫</h2>
-      <p>每次入庫 1 席已驗收名額。入庫後保留為目錄草稿，供後續發券流程使用。</p>
+    <section className="panel" aria-labelledby="confirmed-service-intake">
+      <h2 id="confirmed-service-intake">已驗收服務名額與憑證入庫</h2>
+      <p>每次入庫一席已驗收名額或一張預供電子憑證。入庫後保留為目錄草稿。</p>
       <button type="button" disabled={busy} onClick={() => void refresh()}>讀取已驗收名額</button>
       {receipts?.length === 0 && <p>目前沒有待入庫的已驗收名額。</p>}
       {!!receipts?.length && (
         <form className="partnerComposerGrid" onSubmit={save}>
-          <label>驗收批次<select required disabled={busy} value={receiptId} onChange={event => setReceiptId(event.target.value)}>
+          <label>驗收批次<select aria-label="驗收批次" required disabled={busy} value={receiptId} onChange={event => setReceiptId(event.target.value)}>
             <option value="">請選擇</option>
             {receipts.map(receipt => (
               <option key={receipt.receipt_id} value={receipt.receipt_id}>
@@ -123,7 +123,7 @@ export default function ConfirmedServiceIntake() {
           </select></label>
           <label>預約條件<textarea name="booking" disabled={busy} required maxLength={4000}/></label>
           <label>包含內容<textarea name="included" disabled={busy} required maxLength={4000}/></label>
-          <button disabled={busy || !receiptId}>{busy ? '處理中…' : '入庫 1 席'}</button>
+          <button disabled={busy || !receiptId}>{busy ? '處理中…' : '入庫 1 筆'}</button>
         </form>
       )}
       {notice && <p role="status">{notice}</p>}
