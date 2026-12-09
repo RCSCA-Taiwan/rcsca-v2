@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(34);
+select plan(45);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('ac100000-0000-4000-8000-000000000001','capacity-admin@example.invalid','{}'),
@@ -121,5 +121,40 @@ reset role;
 select throws_ok($q$update public.enterprise_service_vouchers set status='cancelled'
  where id='ac500000-0000-4000-8000-000000000001'$q$,
  'P0001','preissued_service_credential_already_revealed','disclosed provider credential cannot be blindly cancelled');
+select ok(not has_table_privilege('authenticated','private.enterprise_service_provider_refund_checks_v2','SELECT'),
+ 'provider refund evidence is not directly readable');
+create function pg_temp.refund_preissued(p_reference text default 'Provider response A',p_confirmed boolean default true)
+returns integer language sql as $$
+  select refunded_points from public.admin_refund_verified_preissued_service_v2(
+    'ac600000-0000-4000-8000-000000000001',p_reference,p_confirmed);
+$$;
+set local role authenticated;
+select throws_ok('select pg_temp.refund_preissued()','P0001','admin_required','member cannot approve refund');
+select set_config('request.jwt.claims','{"sub":"ac100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select throws_ok('select pg_temp.refund_preissued(p_confirmed=>false)','P0001',
+ 'service_provider_refund_evidence_required','provider void confirmation is mandatory');
+select throws_ok('select pg_temp.refund_preissued()','P0001','service_spend_mismatch','refund cannot proceed without original spend');
+reset role;
+select is((select count(*) from private.enterprise_service_provider_refund_checks_v2),0::bigint,
+ 'failed refund rolls back provider check');
+
+insert into public.point_transactions(user_id,tx_type,points,source_type,source_id,expires_at)
+select i.user_id,'spend',-i.points,'enterprise_service_spend_v2',i.id,i.points_expires_at
+from private.enterprise_service_issuances_v2 i where i.id='ac600000-0000-4000-8000-000000000001';
+set local role authenticated;
+select is(pg_temp.refund_preissued(),50,'verified provider cancellation refunds original spend');
+select is(pg_temp.refund_preissued(),50,'identical request safely returns refund receipt');
+select throws_ok($q$select pg_temp.refund_preissued('Changed reference')$q$,'P0001',
+ 'service_provider_refund_evidence_mismatch','retry cannot alter verification evidence');
+select is((select provider_reference from public.admin_enterprise_service_issuance_details_v3()
+ where issuance_id='ac600000-0000-4000-8000-000000000001'),'Provider response A','admin can reload evidence');
+select set_config('request.jwt.claims','{"sub":"ac100000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+select throws_ok($q$select public.member_reveal_preissued_service_credential_v2('ac600000-0000-4000-8000-000000000001')$q$,
+ 'P0001','preissued_service_credential_unavailable','refunded owner cannot reveal credential');
+reset role;
+select is((select count(*) from public.point_transactions t
+ join private.enterprise_service_issuances_v2 i on i.id=t.source_id
+ where i.id='ac600000-0000-4000-8000-000000000001' and t.source_type='enterprise_service_refund_v2'
+   and t.points=50 and t.expires_at=i.points_expires_at),1::bigint,'refund preserves original expiry and is recorded once');
 select * from finish();
 rollback;

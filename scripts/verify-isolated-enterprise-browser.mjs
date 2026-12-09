@@ -546,12 +546,24 @@ try {
     join public.enterprise_service_vouchers v on v.id=a.voucher_id where v.receipt_id='${preissuedReceipt}';`);
   await issuancePanel.getByRole('button',{name:'查詢發券紀錄',exact:true}).click();
   const preissuedAdminCard=issuancePanel.locator('article').filter({hasText:preissuedIssuance});
-  historyAdminPage.once('dialog',dialog=>dialog.accept());
-  await preissuedAdminCard.getByRole('button',{name:'取消服務券',exact:true}).click();
-  await expect(issuancePanel.getByRole('status')).toHaveText('會員已查看業者憑證，請先向業者查核憑證狀態。');
+  await expect(preissuedAdminCard.getByRole('button',{name:'取消服務券',exact:true})).toHaveCount(0);
+  await expect(preissuedAdminCard.getByRole('button',{name:'登錄業者查核並退點',exact:true})).toBeVisible();
   expect(packingBalance()).toBe(balanceBeforePreissued-50);
   await expect(issuancePanel.getByText(providerCode,{exact:true})).toHaveCount(0);
-  console.log('PASS: mobile preissued service intake, preview checkout, owner disclosure and refund guard');
+  await preissuedAdminCard.getByLabel('業者查核依據',{exact:true}).fill('Synthetic provider confirmed void: test-001');
+  await preissuedAdminCard.getByRole('checkbox',{name:'已向業者確認憑證未使用且已作廢',exact:true}).check();
+  historyAdminPage.once('dialog',dialog=>dialog.accept());
+  await preissuedAdminCard.getByRole('button',{name:'登錄業者查核並退點',exact:true}).click();
+  await expect(preissuedAdminCard).toContainText('已取消');
+  await expect(preissuedAdminCard).toContainText('Synthetic provider confirmed void: test-001');
+  expect(packingBalance()).toBe(balanceBeforePreissued);
+  expect(sql(`select count(*) from public.point_transactions t join private.enterprise_service_issuances_v2 i on i.id=t.source_id
+    where i.id='${preissuedIssuance}' and t.source_type='enterprise_service_refund_v2'
+      and t.points=50 and t.expires_at=i.points_expires_at;`)).toBe('1');
+  await packingPage.getByRole('button',{name:'重新查詢',exact:true}).click();
+  await expect(preissuedMemberCard).toContainText('已取消');
+  await expect(preissuedMemberCard.getByRole('button',{name:'顯示業者憑證',exact:true})).toHaveCount(0);
+  console.log('PASS: mobile preissued service, owner disclosure and provider-verified refund to original expiry');
   await packingPage.close();
   console.log('PASS: mobile shared product checkout, packing, dispatch, cancellation, refund, stock restoration and member history');
 
