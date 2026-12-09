@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(30);
+select plan(35);
 
 insert into auth.users(id,email,raw_user_meta_data) values
  ('ae100000-0000-4000-8000-000000000001','share-editor@example.invalid','{}'),
@@ -120,9 +120,9 @@ select is(public.admin_request_service_share_supplement_v2(
 select set_config('request.jwt.claims','{"sub":"ae100000-0000-4000-8000-000000000002","role":"authenticated"}',true);
 select is((public.partner_service_share_workspace_v2()->'plans'->0->>'resource_type'),
  'product','workspace prioritizes the product needing information');
-select throws_ok($q$select public.partner_resubmit_service_share_with_photos_v2(
+select throws_ok($q$select public.partner_resubmit_product_share_v2(
  'ae300000-0000-4000-8000-000000000002','ae400000-0000-4000-8000-000000000002',
- 'ae500000-0000-4000-8000-000000000002','Paper packaging','{}')$q$,
+ 'ae500000-0000-4000-8000-000000000002','Paper packaging','{}','QC-2027-01')$q$,
  'P0001','enterprise_editor_required','viewer cannot update a product supplement');
 select set_config('request.jwt.claims','{"sub":"ae100000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select throws_ok($q$select public.partner_resubmit_service_share_with_photos_v2(
@@ -134,15 +134,30 @@ select throws_ok($q$select public.partner_resubmit_service_share_with_photos_v2(
  'ae500000-0000-4000-8000-000000000002','Paper packaging',
  array['ae100000-0000-4000-8000-000000000001/ae700000-0000-4000-8000-000000000001.jpg'])$q$,
  'P0001','invalid_service_share_photos','another plan photo cannot be reused');
-select is(public.partner_resubmit_service_share_with_photos_v2(
+select throws_ok($q$select public.partner_resubmit_product_share_v2(
  'ae300000-0000-4000-8000-000000000002','ae400000-0000-4000-8000-000000000002',
- 'ae500000-0000-4000-8000-000000000002','Paper packaging','{}'),
- 'ae500000-0000-4000-8000-000000000002'::uuid,'editor can resubmit the same product plan');
-select is(public.partner_resubmit_service_share_with_photos_v2(
+ 'ae500000-0000-4000-8000-000000000002','Paper packaging','{}',repeat('x',2001))$q$,
+ 'P0001','invalid_product_share_evidence','oversized evidence is rejected before resubmission');
+select is(public.partner_resubmit_product_share_v2(
  'ae300000-0000-4000-8000-000000000002','ae400000-0000-4000-8000-000000000002',
- 'ae500000-0000-4000-8000-000000000002','Paper packaging','{}'),
- 'ae500000-0000-4000-8000-000000000002'::uuid,'identical product supplement can retry');
+ 'ae500000-0000-4000-8000-000000000002','Paper packaging','{}','  QC-2027-01  '),
+ 'ae500000-0000-4000-8000-000000000002'::uuid,'editor resubmits original product plan with evidence');
+select is(public.partner_resubmit_product_share_v2(
+ 'ae300000-0000-4000-8000-000000000002','ae400000-0000-4000-8000-000000000002',
+ 'ae500000-0000-4000-8000-000000000002','Paper packaging','{}','QC-2027-01'),
+ 'ae500000-0000-4000-8000-000000000002'::uuid,'identical product evidence can retry');
+select throws_ok($q$select public.partner_resubmit_product_share_v2(
+ 'ae300000-0000-4000-8000-000000000002','ae400000-0000-4000-8000-000000000002',
+ 'ae500000-0000-4000-8000-000000000002','Paper packaging','{}','Changed evidence')$q$,
+ 'P0001','product_share_evidence_mismatch','retry cannot alter product evidence');
+select throws_ok('select public.admin_service_share_plan_queue_v2()',
+ 'P0001','admin_required','enterprise editor cannot use administrator evidence queue');
+select set_config('request.jwt.claims','{"sub":"ae100000-0000-4000-8000-000000000003","role":"authenticated"}',true);
+select is((select item->>'product_evidence' from jsonb_array_elements(public.admin_service_share_plan_queue_v2()->'plans') item
+ where item->>'id'='ae300000-0000-4000-8000-000000000002'),'QC-2027-01','reviewer sees normalized product evidence');
 reset role;
+select is((select product_evidence from private.service_share_supplement_history_v2
+ where id='ae500000-0000-4000-8000-000000000002'),'QC-2027-01','evidence remains in supplement history');
 select ok(exists(select 1 from public.enterprise_share_plans
  where id='ae300000-0000-4000-8000-000000000002' and status='proposed' and supplement_text='Paper packaging'
    and reference_value_twd=500 and approved_points is null),'resubmission preserves reference value and requires manual review');

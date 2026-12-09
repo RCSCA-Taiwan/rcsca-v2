@@ -1004,6 +1004,7 @@ try {
       await expect(productCommitment).toContainText('待補件');
       await expect(productCommitment).toContainText('請補充商品包裝規格');
       await productCommitment.getByRole('textbox',{name:'補件內容',exact:true}).fill('每件獨立紙盒包裝');
+      await productCommitment.getByRole('textbox',{name:'其他商品佐證（選填）',exact:true}).fill('Synthetic private QC record 2027-01');
       await productCommitment.getByLabel('補件照片（整筆承諾合計最多五張）',{exact:true}).setInputFiles({
         name:'synthetic-supplement.png',mimeType:'image/png',
         buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAIAAABvFaqvAAAAIklEQVR4nGPsKXBjoAZgooopowaNGjRq0KhBowaNGkQRAABFEQFybJFhWAAAAABJRU5ErkJggg==','base64'),
@@ -1013,6 +1014,7 @@ try {
       await commitmentReview.getByRole('button',{name:'查詢企業及待審承諾',exact:true}).click();
       await commitmentReview.getByRole('combobox',{name:'待審承諾',exact:true}).selectOption(productPlan);
       await expect(commitmentReview).toContainText('企業最新補件：每件獨立紙盒包裝');
+      await expect(commitmentReview).toContainText('其他商品佐證：Synthetic private QC record 2027-01');
       expect(sql(`select count(*) from public.enterprise_share_plan_images where plan_id='${productPlan}';`)).toBe('2');
       await supplementReviewPage.close();
       await page.goto('http://127.0.0.1:3301/1percent-network/directory');
@@ -1021,6 +1023,7 @@ try {
       await expect(page.getByRole('heading',{name:signupCompany,exact:true})).toBeVisible();
       await expect(page.getByText('Synthetic public event and video service.',{exact:true})).toBeVisible();
       await expect(page.getByText('Synthetic confidential retailer quote',{exact:true})).toHaveCount(0);
+      await expect(page.getByText('Synthetic private QC record 2027-01',{exact:false})).toHaveCount(0);
       if((await page.locator('.portalGrid').innerText()).includes('Synthetic registration address')) throw new Error('Private registration address leaked into network');
       await page.getByRole('combobox').selectOption('design.video');
       await expect(page.getByRole('heading',{name:signupCompany,exact:true})).toBeVisible();

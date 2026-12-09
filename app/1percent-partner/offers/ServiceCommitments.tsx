@@ -47,6 +47,8 @@ export default function ServiceCommitments() {
         ? '須由已核准企業的管理員或編輯者送審。'
         : code === 'service_share_photo_limit' ? '同一筆承諾含首次送審及補件最多五張照片，請減少本次附圖。'
         : code === 'invalid_service_share_photos' ? '照片無法附加，請重新選擇照片。'
+        : code === 'invalid_product_share_evidence' ? '其他商品佐證最多 2,000 字。'
+        : code === 'product_share_evidence_mismatch' ? '補件已送出，請重新讀取承諾確認已送出的佐證。'
         : code === 'invalid_service_share_plan' ? '請核對服務說明、規格、期別、名額與市價佐證。' : fallback);
     } finally {
       running.current = false;
@@ -109,10 +111,12 @@ export default function ServiceCommitments() {
     }, '送審結果尚未確認。保留原欄位重送會沿用同一筆請求。');
   }
 
-  function resubmit(event: FormEvent<HTMLFormElement>, planId: string, requestId: string) {
+  function resubmit(event: FormEvent<HTMLFormElement>, planId: string, requestId: string, product: boolean) {
     event.preventDefault();
     const form = event.currentTarget;
-    const content = String(new FormData(form).get('supplement') ?? '').trim();
+    const fields = new FormData(form);
+    const content = String(fields.get('supplement') ?? '').trim();
+    const evidence = String(fields.get('productEvidence') ?? '').trim();
     if (!content) {
       setNotice('請填寫補件內容。');
       return;
@@ -126,11 +130,12 @@ export default function ServiceCommitments() {
       const client = getFulfillmentClient();
       await uploadPhotos(client, uploads);
       const args = { p_plan: planId, p_request: requestId, p_content: content, p_photos: uploads.paths };
-      const payload = JSON.stringify(args);
+      const payload = JSON.stringify({ ...args, evidence });
       if (request.current?.payload !== payload) request.current = { payload, id: crypto.randomUUID() };
-      const { error } = await client.rpc('partner_resubmit_service_share_with_photos_v2', {
-        ...args, p_operation: request.current.id,
-      });
+      const submission = { ...args, p_operation: request.current.id };
+      const { error } = product
+        ? await client.rpc('partner_resubmit_product_share_v2', { ...submission, p_evidence: evidence })
+        : await client.rpc('partner_resubmit_service_share_with_photos_v2', submission);
       if (error?.message === 'service_share_plan_changed') {
         setNotice('補件狀態已變更，請重新讀取承諾。');
         return;
@@ -190,9 +195,15 @@ export default function ServiceCommitments() {
         {plan.points_review_note && <p>審核說明：{plan.points_review_note}</p>}
         {plan.status === 'needs_info' && plan.supplement_request_id && companies.some(company => company.id === plan.enterprise_id) && (
           <form key={plan.supplement_request_id} className="partnerComposerGrid" onSubmit={event => {
-            if (plan.supplement_request_id) resubmit(event, plan.id, plan.supplement_request_id);
+            if (plan.supplement_request_id) resubmit(event, plan.id, plan.supplement_request_id, plan.resource_type === 'product');
           }}>
             <label>補件內容<textarea name="supplement" required maxLength={4000} disabled={busy}/></label>
+            {plan.resource_type === 'product' && (
+              <label htmlFor={`product-evidence-${plan.id}`}>其他商品佐證（選填）
+                <textarea id={`product-evidence-${plan.id}`} name="productEvidence" maxLength={2000} disabled={busy}
+                  placeholder="例如規格文件編號、包裝標示或品管紀錄"/>
+              </label>
+            )}
             <label>補件照片（整筆承諾合計最多五張）<input type="file" multiple disabled={busy}
               accept="image/jpeg,image/png,image/webp" onChange={event => {
                 if (event.currentTarget.form) supplementUploads.current.set(event.currentTarget.form, {

@@ -11,6 +11,7 @@ type Plan = {
   description: string | null;
   specification?: string | null;
   supplement_text?: string | null;
+  product_evidence?: string | null;
   updated_at: string;
   enterprise_name: string;
   period_year: number;
@@ -194,6 +195,7 @@ export default function ServiceSharePlans() {
               <ServiceSharePhotos key={plan.id} planId={plan.id} product={plan.resource_type==='product'}/>
               {plan.specification && <p>服務規格：{plan.specification}</p>}
               {plan.supplement_text && <p style={{whiteSpace:"pre-wrap"}}>企業最新補件：{plan.supplement_text}</p>}
+              {plan.product_evidence && <p style={{whiteSpace:"pre-wrap"}}>其他商品佐證：{plan.product_evidence}</p>}
               <p>參考市價 {plan.reference_value_twd == null ? '未提供' : `NT$ ${plan.reference_value_twd}`} · {plan.reference_value_evidence || '未提供佐證'}</p>
               <p>{plan.suggested_points != null
                 ? `建議 ${plan.suggested_points} 點（每元 ${plan.points_per_twd} 點，進位至 ${plan.rounding_increment} 點的倍數）`
