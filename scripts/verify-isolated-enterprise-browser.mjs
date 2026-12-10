@@ -683,6 +683,18 @@ try {
   const groupRefund=sql(`select id from public.group_buy_v2_refunds where dispute_id='${refundDispute}'
     and status='pending' and product_amount=60 and shipping_amount=10;`);
   expect(groupRefund).toMatch(/^[a-f0-9-]{36}$/);
+  const disputeResolution=historyAdminPage.getByRole('region',{name:'團購爭議結案驗收',exact:true});
+  const loadDisputes=disputeResolution.getByRole('button',{name:'查詢待結案爭議',exact:true});
+  await loadDisputes.click();
+  await expect(disputeResolution.getByRole('status')).toContainText('爭議處理權限');
+  sql(`insert into public.group_buy_v2_staff_permissions(user_id,permission) values('${historyAdmin.id}','resolve_dispute');`);
+  await loadDisputes.click();
+  await expect(disputeResolution).toContainText('此頁沒有待結案的驗收爭議。');
+  sql(`insert into private.group_buy_formal_dispute_resolution_preview_v2 values('${refundDispute}');`);
+  await loadDisputes.click();
+  const resolutionCard=disputeResolution.locator('article').filter({hasText:'Synthetic dispute'});
+  await expect(resolutionCard).toContainText('有待審退款，須先完成退款審查。');
+  await expect(resolutionCard.getByRole('button')).toHaveCount(0);
   await loadRefunds.click();
   const refundCard=historyAdminPage.locator('article').filter({hasText:'Synthetic partial refund'});
   await refundCard.getByRole('button',{name:'登錄銀行退款',exact:true}).click();
@@ -699,11 +711,22 @@ try {
     and reviewed_by='${historyAdmin.id}' and refund_bank_reference='synthetic-refund-${groupRefund}';`)).toBe('1');
   await loadRefunds.click();
   await expect(refundCard).toHaveCount(0);
-  sql(`delete from private.group_buy_formal_refund_request_preview_v2 where dispute_id='${refundDispute}';
+  await loadDisputes.click();
+  await resolutionCard.getByLabel('爭議結案說明',{exact:true}).fill('Synthetic dispute resolved after refund');
+  await resolutionCard.getByRole('button',{name:'登錄爭議結案驗收',exact:true}).click();
+  await expect(disputeResolution.getByRole('status')).toHaveText('已登錄爭議結案驗收。');
+  await expect(resolutionCard).toHaveCount(0);
+  await loadDisputes.click();
+  await expect(disputeResolution).toContainText('此頁沒有待結案的驗收爭議。');
+  expect(sql(`select count(*) from public.group_buy_v2_disputes where id='${refundDispute}'
+    and status='resolved' and resolved_by='${historyAdmin.id}' and resolution='Synthetic dispute resolved after refund';`)).toBe('1');
+  console.log('PASS: mobile gated dispute resolution requires completed refund review');
+  sql(`delete from private.group_buy_formal_dispute_resolution_preview_v2 where dispute_id='${refundDispute}';
+    delete from private.group_buy_formal_refund_request_preview_v2 where dispute_id='${refundDispute}';
     delete from private.group_buy_formal_refund_preview_v2 where refund_id='${groupRefund}';
     delete from public.group_buy_v2_refunds where id='${groupRefund}';
     delete from public.group_buy_v2_disputes where id='${refundDispute}';
-    delete from public.group_buy_v2_staff_permissions where user_id='${historyAdmin.id}' and permission='review_refund';`);
+    delete from public.group_buy_v2_staff_permissions where user_id='${historyAdmin.id}' and permission in ('review_refund','resolve_dispute');`);
   await historyAdminPage.getByRole('link',{name:'返回新制團購後台',exact:true}).click();
   console.log('PASS: mobile gated group-buy refund request and product plus shipping refund reconciliation');
   await historyAdminPage.getByRole('link',{name:/正式團購結算查核/}).click();

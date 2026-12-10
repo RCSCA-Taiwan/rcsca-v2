@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(219);
+select plan(226);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -197,8 +197,34 @@ select is(private.group_buy_review_formal_refund_v2(current_setting('test.formal
 select is(private.group_buy_review_formal_refund_v2(current_setting('test.formal_refund')::uuid,'paid',70,'fixture-formal-refund-1','Fixture review'),'paid','repeating refund reconciliation is safe');
 select throws_ok($q$select private.group_buy_review_formal_refund_v2(current_setting('test.formal_later_refund')::uuid,'paid',11,'fixture-formal-refund-1','Fixture review')$q$,
  '23505',null,'bank evidence cannot be used for a second refund');
+insert into public.admin_roles(user_id,role_key) values ('f1000000-0000-4000-8000-000000000003','admin');
+set local role authenticated;
+select throws_ok($q$select public.admin_resolve_group_buy_formal_dispute_preview_v2(current_setting('test.formal_dispute')::uuid,'Agreed partial refund recorded')$q$,
+ 'P0001','group_buy_formal_dispute_preview_closed','dispute must be specifically enrolled for resolution preview');
+reset role;
+insert into private.group_buy_formal_dispute_resolution_preview_v2 values(current_setting('test.formal_dispute')::uuid);
+set local role authenticated;
+select is((select pending_refund from public.admin_group_buy_dispute_resolution_queue_v2(0)
+ where dispute_id=current_setting('test.formal_dispute')::uuid),true,'enrolled dispute shows its pending refund');
+select throws_ok($q$select public.admin_resolve_group_buy_formal_dispute_preview_v2(current_setting('test.formal_dispute')::uuid,'Agreed partial refund recorded')$q$,
+ 'P0001','Pending refund','server preserves pending refund hold');
+select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+select throws_ok($q$select public.admin_resolve_group_buy_formal_dispute_preview_v2(current_setting('test.formal_dispute')::uuid,'Agreed partial refund recorded')$q$,
+ 'P0001','group_buy_dispute_staff_required','buyer cannot resolve a formal dispute');
+select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
+reset role;
 select is(private.group_buy_review_formal_refund_v2(current_setting('test.formal_later_refund')::uuid,'rejected',null,null,'Fixture review'),'rejected','unused refund can be rejected after review');
-select lives_ok($q$select private.group_buy_resolve_formal_dispute_v2(current_setting('test.formal_dispute')::uuid,'Agreed partial refund recorded')$q$,'authorized staff resolves the dispute');
+set local role authenticated;
+select is(public.admin_resolve_group_buy_formal_dispute_preview_v2(current_setting('test.formal_dispute')::uuid,'Agreed partial refund recorded'),
+ current_setting('test.formal_dispute')::uuid,'authorized staff resolves the enrolled dispute');
+select is(public.admin_resolve_group_buy_formal_dispute_preview_v2(current_setting('test.formal_dispute')::uuid,'Agreed partial refund recorded'),
+ current_setting('test.formal_dispute')::uuid,'same staff and resolution can retry');
+select is((select count(*) from public.admin_group_buy_dispute_resolution_queue_v2(0)
+ where dispute_id=current_setting('test.formal_dispute')::uuid),0::bigint,'resolved disputes leave the queue');
+reset role;
+select is((select count(*) from public.audit_logs where action='group_buy_formal_dispute_preview_resolved_v2'
+ and subject_id=current_setting('test.formal_dispute')),1::bigint,'the retry does not duplicate the resolution audit event');
+delete from public.admin_roles where user_id='f1000000-0000-4000-8000-000000000003' and role_key='admin';
 select ok(not public.group_buy_v2_has_settlement_hold('f2000000-0000-4000-8000-000000000002'),'settlement hold clears once dispute and refunds are reviewed');
 select set_config('test.formal_clearance',private.group_buy_record_delivery_clearance_v2('f5100000-0000-4000-8000-000000000001','f4400000-0000-4000-8000-000000000008','Carrier proof checked and applicable window elapsed')::text,true);
 select is(private.group_buy_record_delivery_clearance_v2('f5100000-0000-4000-8000-000000000001','f4400000-0000-4000-8000-000000000008','Carrier proof checked and applicable window elapsed'),current_setting('test.formal_clearance')::timestamptz,'same clearance retries without changing its time');

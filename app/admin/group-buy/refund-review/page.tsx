@@ -1,6 +1,7 @@
 'use client';
 
 import {useEffect, useRef, useState, type FormEvent} from 'react';
+import DisputeResolutionPreview from './DisputeResolutionPreview';
 import RefundRequest from './RefundRequest';
 import SiteHeader from '../../../SiteHeader';
 import {getFulfillmentClient} from '../../../../lib/reward-fulfillment-api';
@@ -119,6 +120,7 @@ export default function GroupBuyRefundReview() {
       </nav>}
       </section>
       <RefundRequest ready={ready} />
+      <DisputeResolutionPreview ready={ready} />
     </div></section>
   </main>;
 }
