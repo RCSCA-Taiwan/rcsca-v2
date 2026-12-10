@@ -721,6 +721,15 @@ try {
   expect(sql(`select count(*) from public.group_buy_v2_disputes where id='${refundDispute}'
     and status='resolved' and resolved_by='${historyAdmin.id}' and resolution='Synthetic dispute resolved after refund';`)).toBe('1');
   console.log('PASS: mobile gated dispute resolution requires completed refund review');
+  await historyAdminPage.reload();
+  const disputeHistory=historyAdminPage.getByRole('region',{name:'團購爭議結案紀錄',exact:true});
+  await disputeHistory.getByRole('button',{name:'查詢已結案爭議',exact:true}).click();
+  const resolvedDispute=disputeHistory.locator('article').filter({hasText:'Synthetic dispute resolved after refund'});
+  await expect(resolvedDispute).toContainText(settlementOrder);
+  await expect(resolvedDispute.getByText('Synthetic dispute',{exact:true})).toBeVisible();
+  await expect(resolvedDispute.locator('time')).toHaveAttribute('datetime',/\d{4}-\d{2}-\d{2}T/);
+  await expect(resolvedDispute.getByRole('button')).toHaveCount(0);
+  console.log('PASS: mobile dispute resolution history preserves the original complaint and outcome after reload');
   sql(`delete from private.group_buy_formal_dispute_resolution_preview_v2 where dispute_id='${refundDispute}';
     delete from private.group_buy_formal_refund_request_preview_v2 where dispute_id='${refundDispute}';
     delete from private.group_buy_formal_refund_preview_v2 where refund_id='${groupRefund}';

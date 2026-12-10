@@ -5,6 +5,7 @@ type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Fun
  admin_record_group_buy_preview_refund_v2:{Args:{p_order:string;p_product:number;p_shipping:number;p_reference:string};Returns:undefined};
  my_group_buy_preview_refunds_v2:{Args:Record<PropertyKey,never>;Returns:{order_id:string;product_amount:number;shipping_amount:number}[]};
  admin_group_buy_preview_refunds_v2:{Args:Record<PropertyKey,never>;Returns:{order_id:string;product_amount:number;shipping_amount:number}[]};
+ admin_group_buy_dispute_resolution_history_v2:{Args:{p_offset:number};Returns:{dispute_id:string;order_id:string;title:string;reason:string;resolution:string;resolved_at:string}[]};
  admin_group_buy_dispute_resolution_queue_v2:{Args:{p_offset:number};Returns:{dispute_id:string;order_id:string;title:string;reason:string;pending_refund:boolean}[]};
  admin_resolve_group_buy_formal_dispute_preview_v2:{Args:{p_dispute:string;p_resolution:string};Returns:string};
  admin_group_buy_refund_request_candidates_v2:{Args:{p_offset:number};Returns:{dispute_id:string;order_id:string;title:string;reason:string;product_remaining:number;shipping_remaining:number}[]};

@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(226);
+select plan(231);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -211,6 +211,8 @@ select throws_ok($q$select public.admin_resolve_group_buy_formal_dispute_preview
 select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
 select throws_ok($q$select public.admin_resolve_group_buy_formal_dispute_preview_v2(current_setting('test.formal_dispute')::uuid,'Agreed partial refund recorded')$q$,
  'P0001','group_buy_dispute_staff_required','buyer cannot resolve a formal dispute');
+select throws_ok('select public.admin_group_buy_dispute_resolution_history_v2(0)','P0001',
+ 'group_buy_dispute_staff_required','buyer cannot read resolved dispute evidence');
 select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
 reset role;
 select is(private.group_buy_review_formal_refund_v2(current_setting('test.formal_later_refund')::uuid,'rejected',null,null,'Fixture review'),'rejected','unused refund can be rejected after review');
@@ -221,6 +223,13 @@ select is(public.admin_resolve_group_buy_formal_dispute_preview_v2(current_setti
  current_setting('test.formal_dispute')::uuid,'same staff and resolution can retry');
 select is((select count(*) from public.admin_group_buy_dispute_resolution_queue_v2(0)
  where dispute_id=current_setting('test.formal_dispute')::uuid),0::bigint,'resolved disputes leave the queue');
+select is((select resolution from public.admin_group_buy_dispute_resolution_history_v2(0)
+ where dispute_id=current_setting('test.formal_dispute')::uuid),'Agreed partial refund recorded','history returns original resolution');
+select ok((select resolved_at is not null from public.admin_group_buy_dispute_resolution_history_v2(0)
+ where dispute_id=current_setting('test.formal_dispute')::uuid),'history returns original resolution timestamp');
+select is((select count(*) from public.admin_group_buy_dispute_resolution_history_v2(1)),0::bigint,'history supports paging past the only enrolled case');
+select throws_ok('select public.admin_group_buy_dispute_resolution_history_v2(-1)','P0001',
+ 'group_buy_dispute_invalid_page','resolution history rejects invalid offsets');
 reset role;
 select is((select count(*) from public.audit_logs where action='group_buy_formal_dispute_preview_resolved_v2'
  and subject_id=current_setting('test.formal_dispute')),1::bigint,'the retry does not duplicate the resolution audit event');

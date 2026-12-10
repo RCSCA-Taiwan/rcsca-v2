@@ -1,6 +1,7 @@
 'use client';
 
 import {useEffect, useRef, useState, type FormEvent} from 'react';
+import DisputeResolutionHistory from './DisputeResolutionHistory';
 import DisputeResolutionPreview from './DisputeResolutionPreview';
 import RefundRequest from './RefundRequest';
 import SiteHeader from '../../../SiteHeader';
@@ -121,6 +122,7 @@ export default function GroupBuyRefundReview() {
       </section>
       <RefundRequest ready={ready} />
       <DisputeResolutionPreview ready={ready} />
+      <DisputeResolutionHistory ready={ready} />
     </div></section>
   </main>;
 }
