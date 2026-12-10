@@ -8,7 +8,7 @@ begin
     where user_id=auth.uid() and permission='approve_settlement'
   ) then raise exception 'group_buy_settlement_staff_required'; end if;
   if p_offset is null or p_offset<0 then raise exception 'group_buy_settlement_invalid_page'; end if;
-  if not exists (select 1 from public.group_buy_proposals_v2 where id=p_proposal and status in ('open','closed'))
+  if not exists (select 1 from public.group_buy_proposals_v2 p where p.id=p_proposal and p.status in ('open','closed'))
   then raise exception 'group_buy_formal_settlement_unavailable'; end if;
 
   return query
