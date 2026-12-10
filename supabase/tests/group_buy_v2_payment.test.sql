@@ -164,6 +164,7 @@ select throws_ok('select public.admin_group_buy_formal_refund_queue_v2(0)','P000
  'group_buy_refund_staff_required','seller cannot read the refund queue');
 select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
 reset role;
+delete from public.admin_roles where user_id='f1000000-0000-4000-8000-000000000003' and role_key='admin';
 select is(private.group_buy_review_formal_refund_v2(current_setting('test.formal_refund')::uuid,'paid',70,'fixture-formal-refund-1','Fixture review'),'paid','staff records a reconciled refund');
 select is(private.group_buy_review_formal_refund_v2(current_setting('test.formal_refund')::uuid,'paid',70,'fixture-formal-refund-1','Fixture review'),'paid','repeating refund reconciliation is safe');
 select throws_ok($q$select private.group_buy_review_formal_refund_v2(current_setting('test.formal_later_refund')::uuid,'paid',11,'fixture-formal-refund-1','Fixture review')$q$,
@@ -220,7 +221,7 @@ select ok(not has_function_privilege('anon','public.admin_group_buy_formal_settl
 set local role authenticated;
 select throws_ok($q$select public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')$q$,'P0001','group_buy_settlement_staff_required','settlement staff without admin role cannot query the admin endpoint');
 reset role;
-insert into public.admin_roles(user_id,role_key) values ('f1000000-0000-4000-8000-000000000003','admin'),('f1000000-0000-4000-8000-000000000002','admin') on conflict do nothing;
+insert into public.admin_roles(user_id,role_key) values ('f1000000-0000-4000-8000-000000000003','admin'),('f1000000-0000-4000-8000-000000000002','admin');
 select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
 set local role authenticated;
 select throws_ok($q$select public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')$q$,'P0001','group_buy_settlement_staff_required','admin without settlement grant cannot read the estimate');
