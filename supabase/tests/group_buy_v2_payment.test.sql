@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(184);
+select plan(190);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -506,5 +506,39 @@ select is((select payout_reference from public.admin_group_buy_settlement_approv
 reset role;
 select is((select count(*) from public.group_buy_v2_settlements where proposal_id='f2000000-0000-4000-8000-000000000042'),
  0::bigint,'confirmation stays outside operational settlement');
+insert into public.group_buy_proposals_v2(
+ id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,
+ scheduled_week,weekly_slot,status,proposer_category,required_reward_item_quantity,fee_base_snapshot,fee_per_order_snapshot
+) values ('f2000000-0000-4000-8000-000000000090','f1000000-0000-4000-8000-000000000002','Zero fixture',100,50,50,
+ 'fixture','fixture','2099-06-01',1,'closed','individual_member',2,1000,0);
+insert into public.group_buy_v2_orders(
+ id,proposal_id,buyer_id,request_id,quantity,unit_price,shipping_fee,expires_at,status,
+ paid_at,verified_by,payment_reference,shipped_at,delivered_at
+) values ('f5100000-0000-4000-8000-000000000090','f2000000-0000-4000-8000-000000000090',
+ 'f1000000-0000-4000-8000-000000000002',gen_random_uuid(),20,50,120,now()+interval '1 hour','delivered',
+ now()-interval '4 days','f1000000-0000-4000-8000-000000000003','fixture-zero-bank',now()-interval '3 days',now()-interval '1 day');
+insert into private.group_buy_settlement_approval_preview_campaigns_v2 values ('f2000000-0000-4000-8000-000000000090');
+select private.group_buy_record_delivery_clearance_v2('f5100000-0000-4000-8000-000000000090',gen_random_uuid(),'Fixture clearance');
+select private.group_buy_record_shipping_reconciliation_v2('f2000000-0000-4000-8000-000000000090',gen_random_uuid(),120,0,'Fixture shipping');
+select set_config('test.zero_snapshot',private.group_buy_capture_formal_settlement_snapshot_v2(
+ 'f2000000-0000-4000-8000-000000000090',gen_random_uuid())::text,true);
+create function pg_temp.close_zero_preview(p_reference text default null) returns uuid language sql as $$
+ select public.admin_confirm_group_buy_payout_preview_v2('f2000000-0000-4000-8000-000000000090',
+  current_setting('test.zero_snapshot')::uuid,0,p_reference);
+$$;
+set local role authenticated;
+select throws_ok('select pg_temp.close_zero_preview()','P0001','group_buy_payout_preview_requires_approval','zero merchandise requires approval');
+select public.admin_approve_group_buy_settlement_preview_v2('f2000000-0000-4000-8000-000000000090',
+ current_setting('test.zero_snapshot')::uuid,'Fixture zero approval');
+select throws_ok($q$select pg_temp.close_zero_preview('TEST-incorrect')$q$,'P0001','group_buy_payout_preview_invalid_evidence',
+ 'zero merchandise cannot carry a bank reference');
+select is(pg_temp.close_zero_preview(),current_setting('test.zero_snapshot')::uuid,'zero closes despite separate shipping balance');
+select is(pg_temp.close_zero_preview(),current_setting('test.zero_snapshot')::uuid,'zero close can retry');
+reset role;
+select is((select count(*) from private.group_buy_payout_confirmation_previews_v2
+ where snapshot_id=current_setting('test.zero_snapshot')::uuid and amount=0 and reference is null),1::bigint,
+ 'zero close records no bank reference');
+select is((select count(*) from public.group_buy_v2_settlements where proposal_id='f2000000-0000-4000-8000-000000000090'),
+ 0::bigint,'zero close stays outside operational settlement');
 select * from finish();
 rollback;

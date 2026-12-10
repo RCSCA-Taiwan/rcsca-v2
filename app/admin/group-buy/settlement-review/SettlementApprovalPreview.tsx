@@ -7,8 +7,8 @@ type Approval = {approval_enabled:boolean;approved_at:string|null;note:string|nu
   payout_confirmed_at:string|null;payout_amount:number|null;payout_reference:string|null};
 const time = new Intl.DateTimeFormat('zh-TW',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Taipei'});
 
-export default function SettlementApprovalPreview({proposalId,snapshotId,current}: {
-  proposalId:string;snapshotId:string;current:boolean;
+export default function SettlementApprovalPreview({proposalId,snapshotId,current,productNet}: {
+  proposalId:string;snapshotId:string;current:boolean;productNet:number;
 }) {
   const [approval,setApproval] = useState<Approval | null>(null);
   const [message,setMessage] = useState('');
@@ -59,7 +59,8 @@ export default function SettlementApprovalPreview({proposalId,snapshotId,current
     event.preventDefault();
     if (active.current || !current || !approval?.payout_enabled) return;
     const fields = new FormData(event.currentTarget);
-    const amount = Number(fields.get('amount'));
+    const zero = productNet === 0;
+    const amount = zero ? 0 : Number(fields.get('amount'));
     const reference = String(fields.get('reference') ?? '').trim();
     active.current = true;
     setBusy(true);
@@ -73,7 +74,7 @@ export default function SettlementApprovalPreview({proposalId,snapshotId,current
       if (error) throw error;
       const receipt = await client.rpc('admin_group_buy_settlement_approval_preview_v3',ids);
       if (!receipt.error && receipt.data?.[0]) setApproval(receipt.data[0]);
-      setMessage(receipt.error ? '已記錄撥款驗收，請重新讀取快照。' : '已記錄撥款驗收。');
+      setMessage(receipt.error ? '已記錄驗收，請重新讀取快照。' : zero ? '已記錄商品零額結案驗收。' : '已記錄撥款驗收。');
     } catch (error) {
       const code = (error as {message?:string;code?:string});
       setMessage(code.message === 'group_buy_payout_preview_amount_mismatch' ? '測試撥款金額須等於核准的商品淨額。'
@@ -100,13 +101,17 @@ export default function SettlementApprovalPreview({proposalId,snapshotId,current
     {approval.payout_confirmed_at ? <dl>
       <dt>撥款驗收時間</dt><dd>{time.format(new Date(approval.payout_confirmed_at))}</dd>
       <dt>測試商品撥款金額</dt><dd>NT$ {approval.payout_amount}</dd>
-      <dt>測試交易識別碼</dt><dd style={{overflowWrap:'anywhere'}}>{approval.payout_reference}</dd>
+      {approval.payout_reference
+        ? <><dt>測試交易識別碼</dt><dd style={{overflowWrap:'anywhere'}}>{approval.payout_reference}</dd></>
+        : <><dt>結案方式</dt><dd>商品零額，無銀行交易</dd></>}
     </dl> : current && approval.payout_enabled && (
       <form className="partnerComposerGrid" onSubmit={event => void recordPayout(event)}>
+        {productNet === 0 ? <p>商品淨額為零，運費仍獨立查核。</p> : <>
         <label>測試商品撥款金額<input name="amount" type="number" required min="0.01" step="0.01" disabled={busy}/></label>
         <label>測試交易識別碼<input name="reference" required pattern={String.raw`TEST-[A-Za-z0-9_\-]{1,64}`}
           maxLength={69} placeholder="TEST- 開頭" disabled={busy}/></label>
-        <button disabled={busy}>記錄撥款驗收</button>
+        </>}
+        <button disabled={busy}>{productNet === 0 ? '記錄商品零額結案驗收' : '記錄撥款驗收'}</button>
       </form>
     )}
     {message && <p role="status">{message}</p>}

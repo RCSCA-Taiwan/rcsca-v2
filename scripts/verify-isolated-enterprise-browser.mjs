@@ -851,6 +851,39 @@ try {
   expect(sql(`select count(*) from private.group_buy_payout_confirmation_previews_v2
     where proposal_id='${settlementCampaign}' and snapshot_id='${secondSnapshot}' and amount=600;`)).toBe('1');
   expect(sql(`select count(*) from public.group_buy_v2_settlements where proposal_id='${settlementCampaign}';`)).toBe('0');
+  const zeroCampaign=randomUUID(), zeroOrder=randomUUID(), zeroTitle='Synthetic zero merchandise payout';
+  const zeroSnapshot=sql(`insert into public.group_buy_proposals_v2(
+      id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,
+      scheduled_week,weekly_slot,status,proposer_category,required_reward_item_quantity,fee_base_snapshot,fee_per_order_snapshot
+    ) values ('${zeroCampaign}','${historyMember.id}','${zeroTitle}',100,50,50,'Fixture delivery','Fixture return',
+      '2099-03-02',2,'closed','individual_member',2,1000,0);
+    insert into public.group_buy_v2_orders(
+      id,proposal_id,buyer_id,request_id,quantity,unit_price,shipping_fee,expires_at,status,
+      paid_at,verified_by,payment_reference,shipped_at,delivered_at
+    ) values ('${zeroOrder}','${zeroCampaign}','${historyMember.id}','${randomUUID()}',20,50,120,
+      now()+interval '1 hour','delivered',now()-interval '4 days','${historyAdmin.id}',
+      'fixture-bank-${zeroOrder}',now()-interval '3 days',now()-interval '1 day');
+    insert into private.group_buy_settlement_approval_preview_campaigns_v2 values('${zeroCampaign}');
+    do $$ begin
+      perform set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
+      perform private.group_buy_record_delivery_clearance_v2('${zeroOrder}','${randomUUID()}','Synthetic clearance');
+      perform private.group_buy_record_shipping_reconciliation_v2('${zeroCampaign}','${randomUUID()}',120,0,'Synthetic shipping');
+      perform public.admin_approve_group_buy_settlement_preview_v2('${zeroCampaign}',
+        private.group_buy_capture_formal_settlement_snapshot_v2('${zeroCampaign}','${randomUUID()}'),'Synthetic zero approval');
+    end $$;
+    select id from private.group_buy_v2_formal_settlement_snapshots where proposal_id='${zeroCampaign}';`);
+  await loadSettlementCampaigns.click();
+  const zeroCampaignButton=historyAdminPage.getByRole('button',{name:zeroTitle,exact:true});
+  await zeroCampaignButton.click();
+  await expect(approvalPanel.getByLabel('測試交易識別碼',{exact:true})).toHaveCount(0);
+  await approvalPanel.getByRole('button',{name:'記錄商品零額結案驗收',exact:true}).click();
+  await expect(approvalPanel.getByRole('status')).toHaveText('已記錄商品零額結案驗收。');
+  await zeroCampaignButton.click();
+  await expect(approvalPanel).toContainText('商品零額，無銀行交易');
+  expect(sql(`select count(*) from private.group_buy_payout_confirmation_previews_v2
+    where proposal_id='${zeroCampaign}' and snapshot_id='${zeroSnapshot}' and amount=0 and reference is null;`)).toBe('1');
+  expect(sql(`select count(*) from public.group_buy_v2_settlements where proposal_id='${zeroCampaign}';`)).toBe('0');
+  console.log('PASS: mobile zero merchandise payout closure without bank reference');
   sql(`delete from public.group_buy_v2_staff_permissions where user_id='${historyAdmin.id}' and permission='confirm_payout';`);
   console.log('PASS: mobile settlement approval and payout evidence preview excluding shipping and operational settlement');
   sql(`delete from public.group_buy_v2_staff_permissions where user_id='${historyAdmin.id}' and permission='approve_settlement';`);
