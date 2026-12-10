@@ -190,7 +190,7 @@ export default function GroupBuyFormalSettlementPage() {
                 <dt>快照商品淨額</dt><dd>{currency.format(snapshot.product_net)}</dd>
                 <dt>快照運費餘額</dt><dd>{currency.format(snapshot.shipping_balance)}</dd>
               </dl>
-              <SnapshotBreakdown key={snapshot.id} proposalId={selection.campaign.id} snapshotId={snapshot.id} />
+              <SnapshotBreakdown key={snapshot.id} proposalId={selection.campaign.id} snapshot={snapshot} />
               <SettlementApprovalPreview key={`approval-${snapshot.id}`} proposalId={selection.campaign.id} snapshotId={snapshot.id}
                 current={snapshot.matches_current_review} productNet={snapshot.product_net} />
             </> : <p>目前沒有結算快照。</p>}
@@ -200,7 +200,7 @@ export default function GroupBuyFormalSettlementPage() {
                 <p style={{overflowWrap:'anywhere'}}>{item.id}</p>
                 <p><time dateTime={item.captured_at}>{taipeiTime.format(new Date(item.captured_at))}</time></p>
                 <p>商品淨額 {currency.format(item.product_net)} · 運費餘額 {currency.format(item.shipping_balance)}</p>
-                <SnapshotBreakdown proposalId={selection.campaign.id} snapshotId={item.id} />
+                <SnapshotBreakdown proposalId={selection.campaign.id} snapshot={item} />
                 <SettlementApprovalPreview proposalId={selection.campaign.id} snapshotId={item.id} current={false} productNet={item.product_net} />
               </li>)}</ul>
             </details>}

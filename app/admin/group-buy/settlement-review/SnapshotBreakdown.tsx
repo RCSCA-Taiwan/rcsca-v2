@@ -1,6 +1,7 @@
 'use client';
 
 import {useState} from 'react';
+import {csvCell} from '../../../../lib/spreadsheet-csv.mjs';
 import {getFulfillmentClient} from '../../../../lib/reward-fulfillment-api';
 
 const currency = new Intl.NumberFormat('zh-TW', {style:'currency', currency:'TWD', maximumFractionDigits:2});
@@ -20,7 +21,9 @@ type Breakdown = Record<(typeof fields)[number][0], number | null> & {
   shipping_reconciliation?: {recorded_at:string;evidence:string} | null;
 };
 
-export default function SnapshotBreakdown({proposalId, snapshotId}: {proposalId:string; snapshotId:string}) {
+type Snapshot = {id:string;captured_at:string;product_net:number;shipping_balance:number};
+
+export default function SnapshotBreakdown({proposalId, snapshot}: {proposalId:string; snapshot:Snapshot}) {
   const [breakdown, setBreakdown] = useState<Breakdown | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -30,7 +33,7 @@ export default function SnapshotBreakdown({proposalId, snapshotId}: {proposalId:
     setMessage('');
     try {
       const {data, error} = await getFulfillmentClient().rpc('admin_group_buy_snapshot_breakdown_v2', {
-        p_proposal: proposalId, p_snapshot: snapshotId,
+        p_proposal: proposalId, p_snapshot: snapshot.id,
       });
       if (error || !data) throw error ?? new Error('Snapshot unavailable');
       setBreakdown(data);
@@ -42,22 +45,52 @@ export default function SnapshotBreakdown({proposalId, snapshotId}: {proposalId:
   }
 
   const shipping = breakdown?.shipping_reconciliation;
-  return breakdown ? <dl aria-label="快照金額明細">
-    {fields.map(([key, label, isCurrency]) => {
-      const value = breakdown[key];
-      return <div key={key}>
-        <dt>{label}</dt><dd>{value == null ? '未記錄' : isCurrency ? currency.format(value) : value}</dd>
-      </div>;
-    })}
-    {shipping && <>
-      <div><dt>原運費核對時間（台灣時間）</dt>
-        <dd><time dateTime={shipping.recorded_at}>{time.format(new Date(shipping.recorded_at))}</time></dd>
-      </div>
-      <div><dt>原運費核對依據</dt>
-        <dd style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{shipping.evidence}</dd>
-      </div>
-    </>}
-  </dl> : <>
+  function downloadBreakdown() {
+    if (!breakdown) return;
+    const rows = [
+      ['項目','快照紀錄'],
+      ['檔次編號',proposalId],
+      ['快照編號',snapshot.id],
+      ['快照保存時間（ISO 8601）',snapshot.captured_at],
+      ['幣別','TWD'],
+      ...fields.map(([key,label]) => [label,breakdown[key]]),
+      ['商品淨額',snapshot.product_net],
+      ['運費餘額',snapshot.shipping_balance],
+      ['原運費核對時間（ISO 8601）',shipping?.recorded_at],
+      ['原運費核對依據',shipping?.evidence],
+    ];
+    const csv = '\uFEFF' + rows.map(row => row.map(value =>
+      typeof value === 'number' ? String(value) : csvCell(value)
+    ).join(',')).join('\r\n') + '\r\n';
+    const url = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `group-buy-settlement-snapshot-${snapshot.id}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url),1000);
+  }
+
+  return breakdown ? <>
+    <dl aria-label="快照金額明細">
+      {fields.map(([key, label, isCurrency]) => {
+        const value = breakdown[key];
+        return <div key={key}>
+          <dt>{label}</dt><dd>{value == null ? '未記錄' : isCurrency ? currency.format(value) : value}</dd>
+        </div>;
+      })}
+      {shipping && <>
+        <div><dt>原運費核對時間（台灣時間）</dt>
+          <dd><time dateTime={shipping.recorded_at}>{time.format(new Date(shipping.recorded_at))}</time></dd>
+        </div>
+        <div><dt>原運費核對依據</dt>
+          <dd style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{shipping.evidence}</dd>
+        </div>
+      </>}
+    </dl>
+    <button type="button" onClick={downloadBreakdown}>下載快照金額明細 CSV</button>
+  </> : <>
     <button type="button" disabled={busy} onClick={() => void loadBreakdown()}>查看快照金額明細</button>
     {message && <p role="status">{message}</p>}
   </>;
