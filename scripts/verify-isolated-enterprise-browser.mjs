@@ -801,6 +801,15 @@ try {
   expect(sql(`select count(*) from private.group_buy_v2_formal_settlement_snapshots where proposal_id='${settlementCampaign}'`)).toBe('1');
   expect(sql(`select count(*) from public.group_buy_v2_settlements where proposal_id='${settlementCampaign}'`)).toBe('0');
   console.log('PASS: mobile formal settlement snapshot preserves product and shipping totals and flags a newer reconciliation');
+  const shippingHistory=settlementDetails.getByRole('region',{name:'運費核對歷史',exact:true});
+  await shippingHistory.getByRole('button',{name:'查詢運費核對歷史',exact:true}).click();
+  const receipts=shippingHistory.getByRole('listitem');
+  await expect(receipts).toHaveCount(3);
+  await expect(receipts.nth(0)).toContainText('Independent second shipping check');
+  await expect(receipts.nth(2)).toContainText('Private shipping evidence fixture');
+  await expect(receipts.nth(2)).toContainText(/運費實收.*120.*已核實退款.*0/);
+  await expect(receipts.nth(2).locator('time')).toHaveAttribute('datetime',/\d{4}-\d{2}-\d{2}T/);
+  console.log('PASS: mobile shipping reconciliation history shows original evidence and totals');
 
   await saveSnapshot.click();
   await expect(historyAdminPage.getByText('結算快照已保存。',{exact:true})).toBeVisible();

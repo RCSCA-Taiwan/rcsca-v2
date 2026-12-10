@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(199);
+select plan(205);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -284,6 +284,8 @@ set local role authenticated;
 select throws_ok($q$select public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')$q$,'P0001','group_buy_settlement_staff_required','admin without settlement grant cannot read the estimate');
 select throws_ok($q$select * from public.admin_group_buy_formal_settlement_campaigns_v2(0)$q$,
  'P0001','group_buy_settlement_staff_required','admin without settlement grant cannot list campaigns');
+select throws_ok($q$select * from public.admin_group_buy_shipping_reconciliation_history_v2('f2000000-0000-4000-8000-000000000042',0)$q$,
+ 'P0001','group_buy_settlement_staff_required','admin without settlement grant cannot read shipping evidence');
 select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
 select is((select status from public.admin_group_buy_formal_settlement_campaigns_v2(0) where id='f2000000-0000-4000-8000-000000000042'),
  'closed','admin with settlement grant can find the closed campaign');
@@ -339,6 +341,8 @@ select is(public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000
 reset role;
 select ok(not has_function_privilege('anon','public.admin_record_group_buy_shipping_reconciliation_v2(uuid,uuid,numeric,numeric,text)','EXECUTE'),
  'anon cannot record shipping reconciliation');
+select ok(not has_function_privilege('anon','public.admin_group_buy_shipping_reconciliation_history_v2(uuid,integer)','EXECUTE'),
+ 'anonymous clients cannot read shipping evidence');
 select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
 set local role authenticated;
 select throws_ok($q$select public.admin_record_group_buy_shipping_reconciliation_v2('f2000000-0000-4000-8000-000000000042',
@@ -383,6 +387,14 @@ select private.group_buy_record_shipping_reconciliation_v2('f2000000-0000-4000-8
 set local role authenticated;
 select throws_ok($q$select public.admin_capture_group_buy_settlement_snapshot_v2('f2000000-0000-4000-8000-000000000042','f4700000-0000-4000-8000-000000000008',current_setting('test.previous_review')::jsonb)$q$,
  'P0001','group_buy_settlement_snapshot_review_changed','stale review cannot save after shipping reconciliation changes');
+select is((select evidence from public.admin_group_buy_shipping_reconciliation_history_v2('f2000000-0000-4000-8000-000000000042',0) limit 1),
+ 'Verified shipping again','shipping history puts the most recent evidence first');
+select is((select id from public.admin_group_buy_shipping_reconciliation_history_v2('f2000000-0000-4000-8000-000000000042',2) limit 1),
+ current_setting('test.shipping_reconciliation')::uuid,'shipping history can retrieve the original reconciliation');
+select is((select count(*) from public.admin_group_buy_shipping_reconciliation_history_v2('f2000000-0000-4000-8000-000000000002',0)),
+ 0::bigint,'shipping evidence stays scoped to the selected campaign');
+select throws_ok($q$select * from public.admin_group_buy_shipping_reconciliation_history_v2('f2000000-0000-4000-8000-000000000042',-1)$q$,
+ 'P0001','group_buy_settlement_invalid_page','shipping history rejects invalid offsets');
 select set_config('test.second_formal_snapshot',public.admin_capture_group_buy_settlement_snapshot_v2(
  'f2000000-0000-4000-8000-000000000042','f4700000-0000-4000-8000-000000000008',public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042'))::text,true);
 reset role;

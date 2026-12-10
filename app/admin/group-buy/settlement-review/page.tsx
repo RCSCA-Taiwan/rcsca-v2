@@ -6,6 +6,7 @@ import NegativeBalancePreview from './NegativeBalancePreview';
 import SettlementApprovalPreview from './SettlementApprovalPreview';
 import SnapshotBreakdown from './SnapshotBreakdown';
 import ShippingOrderBreakdown from './ShippingOrderBreakdown';
+import ShippingReconciliationHistory from './ShippingReconciliationHistory';
 import ShippingReconciliationForm from './ShippingReconciliationForm';
 import SiteHeader from '../../../SiteHeader';
 import {getFulfillmentClient} from '../../../../lib/reward-fulfillment-api';
@@ -170,6 +171,7 @@ export default function GroupBuyFormalSettlementPage() {
               <dd><time dateTime={shipping.recorded_at}>{taipeiTime.format(new Date(shipping.recorded_at))}</time></dd>
             </dl>
           </> : <p>目前沒有運費核對紀錄。</p>}
+          {shipping && <ShippingReconciliationHistory proposalId={selection.campaign.id} disabled={busy} />}
           {(review.status === 'estimated' || review.status === 'negative') && !shipping?.matches_current_review &&
             <ShippingReconciliationForm key={selection.campaign.id} proposalId={selection.campaign.id}
               disabled={busy} onRecorded={() => loadReview(selection.campaign, '運費核對已登錄。')} />}
