@@ -2,6 +2,7 @@
 
 import {useRef, useState, useSyncExternalStore} from 'react';
 import type {Json} from '../../../../lib/database.types';
+import AgreedDeductionPreview from './AgreedDeductionPreview';
 import DeliveryClearanceHistory from './DeliveryClearanceHistory';
 import DeliveryClearancePreviewForm from './DeliveryClearancePreviewForm';
 import NegativeBalancePreview from './NegativeBalancePreview';
@@ -166,6 +167,8 @@ export default function GroupBuyFormalSettlementPage() {
             <dt>服務費</dt><dd>{currency.format(review.service_fee)}（基本費 {currency.format(review.base_fee)}，每筆 {currency.format(review.per_order_fee)}）</dd>
             <dt>商品淨額試算</dt><dd>{review.estimated_product_net === null ? '未產生' : currency.format(review.estimated_product_net)}</dd>
           </dl>
+          {(review.status === 'estimated' || review.status === 'negative') &&
+            <AgreedDeductionPreview key={`deduction-${selection.campaign.id}`} proposalId={selection.campaign.id} />}
           {review.status === 'negative' && <NegativeBalancePreview proposalId={selection.campaign.id}
             review={review as unknown as Json} disabled={busy}
             onRecorded={() => loadReview(selection.campaign, '已記錄負額人工核對驗收。')} />}

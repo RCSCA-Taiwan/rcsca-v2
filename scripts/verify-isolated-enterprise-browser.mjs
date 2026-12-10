@@ -917,8 +917,22 @@ try {
 
 
   await expect(snapshotPanel.getByRole('button',{name:'記錄結算核准驗收',exact:true})).toHaveCount(0);
+  const deductionPanel=settlementDetails.getByRole('region',{name:'其他約定代扣款試算',exact:true});
+  await expect(deductionPanel).toHaveCount(0);
   sql(`insert into private.group_buy_settlement_approval_preview_campaigns_v2 values('${settlementCampaign}');`);
   await settlementCampaignButton.click();
+  const deductionAmount=deductionPanel.getByLabel('測試代扣金額',{exact:true});
+  const calculateDeduction=deductionPanel.getByRole('button',{name:'試算代扣後商品淨額',exact:true});
+  await deductionAmount.fill('60.50');
+  await calculateDeduction.click();
+  await expect(deductionPanel.getByRole('status')).toHaveText('已完成代扣款試算。');
+  await expect(deductionPanel).toContainText('539.5');
+  await expect(deductionPanel).toContainText('120');
+  await deductionAmount.fill('601');
+  await calculateDeduction.click();
+  await expect(deductionPanel.getByRole('status')).toHaveText('試算商品淨額為負，須暫停並人工核對。');
+  expect(sql(`select count(*) from public.group_buy_v2_settlements where proposal_id='${settlementCampaign}';`)).toBe('0');
+  console.log('PASS: mobile agreed deductions estimate excludes shipping and flags a negative balance without creating a settlement');
   const approvalPanel=snapshotPanel.getByRole('region',{name:'結算核准驗收',exact:true});
   await approvalPanel.getByLabel('核准驗收說明',{exact:true}).fill('Synthetic snapshot reviewed');
   await approvalPanel.getByRole('button',{name:'記錄結算核准驗收',exact:true}).click();

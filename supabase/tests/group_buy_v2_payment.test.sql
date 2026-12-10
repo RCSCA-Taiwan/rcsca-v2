@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(231);
+select plan(237);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -579,14 +579,29 @@ select ok(not has_function_privilege('anon','public.admin_approve_group_buy_sett
 set local role authenticated;
 select throws_ok('select pg_temp.approve_preview()','P0001','group_buy_settlement_approval_preview_closed',
  'approval disabled by default even for settlement staff');
+select is((select count(*) from public.admin_group_buy_agreed_deduction_preview_v2('f2000000-0000-4000-8000-000000000042',0)),
+ 0::bigint,'deduction preview is disabled by default');
 reset role;
 insert into private.group_buy_settlement_approval_preview_campaigns_v2 values ('f2000000-0000-4000-8000-000000000042');
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
 select throws_ok('select pg_temp.approve_preview()','P0001','group_buy_settlement_staff_required','admin without grant cannot approve');
+select throws_ok($q$select public.admin_group_buy_agreed_deduction_preview_v2('f2000000-0000-4000-8000-000000000042',20)$q$,
+ 'P0001','group_buy_settlement_staff_required','ordinary admins cannot read deduction estimates');
 select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
 select throws_ok($q$select pg_temp.approve_preview(current_setting('test.formal_snapshot'))$q$,
  'P0001','group_buy_settlement_approval_snapshot_stale','superseded snapshot cannot be approved');
+select results_eq(
+ $q$select net_after_deduction,shipping_balance,held from public.admin_group_buy_agreed_deduction_preview_v2('f2000000-0000-4000-8000-000000000042',20.50)$q$,
+ $expected$values (359.50::numeric,110::numeric,false)$expected$,'only the product balance is reduced');
+select results_eq(
+ $q$select net_after_deduction,held from public.admin_group_buy_agreed_deduction_preview_v2('f2000000-0000-4000-8000-000000000042',380)$q$,
+ $expected$values (0::numeric,false)$expected$,'exact deduction produces a zero estimate');
+select results_eq(
+ $q$select net_after_deduction,held from public.admin_group_buy_agreed_deduction_preview_v2('f2000000-0000-4000-8000-000000000042',380.01)$q$,
+ $expected$values (-0.01::numeric,true)$expected$,'negative balance is marked as held');
+select throws_ok($q$select public.admin_group_buy_agreed_deduction_preview_v2('f2000000-0000-4000-8000-000000000042',0.001)$q$,
+ 'P0001','group_buy_agreed_deduction_invalid_amount','deductions with fractional cents are rejected');
 select is(pg_temp.approve_preview(),current_setting('test.second_formal_snapshot')::uuid,'staff approves the current review');
 select is(pg_temp.approve_preview(),current_setting('test.second_formal_snapshot')::uuid,'identical approval retries');
 select throws_ok($q$select pg_temp.approve_preview(p_note=>'Different note')$q$,
