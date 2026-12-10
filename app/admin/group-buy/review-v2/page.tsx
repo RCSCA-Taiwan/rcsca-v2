@@ -114,6 +114,7 @@ export default function GroupBuyReviewPage() {
           <h1>新制團購審核與排程</h1>
           <a className="textRoute" href="/admin/group-buy">返回既有團購後台</a>
           <a className="textRoute" href="/admin/group-buy/payment-review">正式匯款回報 →</a>
+          <a className="textRoute" href="/admin/group-buy/refund-review">團購退款審查 →</a>
           <a className="textRoute" href="/admin/group-buy/settlement-review">正式團購結算查核 →</a>
           <button type="button" disabled={busy} onClick={() => void run()}>查詢申請</button>
           {message && <p role="status">{message}</p>}

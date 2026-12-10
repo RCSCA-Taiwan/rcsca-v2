@@ -658,6 +658,42 @@ try {
     delete from public.group_buy_v2_orders where id in ('${paymentOrders.join("','")}');
     delete from public.group_buy_v2_staff_permissions where user_id='${historyAdmin.id}' and permission='verify_payment';`);
   await historyAdminPage.getByRole('link',{name:'返回新制團購後台',exact:true}).click();
+  const refundDispute=randomUUID(), groupRefund=randomUUID();
+  sql(`insert into public.group_buy_v2_disputes(id,order_id,opened_by,request_id,reason)
+       values('${refundDispute}','${settlementOrder}','${historyMember.id}','${randomUUID()}','Synthetic dispute');
+    insert into public.group_buy_v2_refunds(id,order_id,request_id,requested_by,product_amount,shipping_amount,reason,dispute_id)
+       values('${groupRefund}','${settlementOrder}','${randomUUID()}','${historyAdmin.id}',60,10,'Synthetic partial refund','${refundDispute}');`);
+  await historyAdminPage.getByRole('link',{name:/團購退款審查/}).click();
+  const loadRefunds=historyAdminPage.getByRole('button',{name:'查詢待審退款',exact:true});
+  await loadRefunds.click();
+  await expect(historyAdminPage.getByRole('status')).toContainText('退款審查權限');
+  sql(`insert into public.group_buy_v2_staff_permissions(user_id,permission) values('${historyAdmin.id}','review_refund');`);
+  await loadRefunds.click();
+  const refundCard=historyAdminPage.locator('article').filter({hasText:'Synthetic partial refund'});
+  await expect(refundCard).toBeVisible();
+  await expect(refundCard.getByRole('button',{name:'登錄銀行退款',exact:true})).toHaveCount(0);
+  sql(`insert into private.group_buy_formal_refund_preview_v2 values('${groupRefund}');`);
+  await loadRefunds.click();
+  await refundCard.getByRole('button',{name:'登錄銀行退款',exact:true}).click();
+  await refundCard.getByLabel('銀行退款金額',{exact:true}).fill('60');
+  await refundCard.getByLabel('銀行退款交易識別碼',{exact:true}).fill(`synthetic-refund-${groupRefund}`);
+  await refundCard.getByLabel('查核說明',{exact:true}).fill('Synthetic statement verified');
+  await refundCard.getByRole('checkbox',{name:'已查核銀行退款成功',exact:true}).check();
+  await refundCard.getByRole('button',{name:'確認登錄退款',exact:true}).click();
+  await expect(historyAdminPage.getByRole('status')).toContainText('商品與運費退款的合計');
+  await refundCard.getByLabel('銀行退款金額',{exact:true}).fill('70');
+  await refundCard.getByRole('button',{name:'確認登錄退款',exact:true}).click();
+  await expect(historyAdminPage.getByRole('status')).toHaveText('已記錄銀行退款。');
+  expect(sql(`select count(*) from public.group_buy_v2_refunds where id='${groupRefund}' and status='paid'
+    and reviewed_by='${historyAdmin.id}' and refund_bank_reference='synthetic-refund-${groupRefund}';`)).toBe('1');
+  await loadRefunds.click();
+  await expect(refundCard).toHaveCount(0);
+  sql(`delete from private.group_buy_formal_refund_preview_v2 where refund_id='${groupRefund}';
+    delete from public.group_buy_v2_refunds where id='${groupRefund}';
+    delete from public.group_buy_v2_disputes where id='${refundDispute}';
+    delete from public.group_buy_v2_staff_permissions where user_id='${historyAdmin.id}' and permission='review_refund';`);
+  await historyAdminPage.getByRole('link',{name:'返回新制團購後台',exact:true}).click();
+  console.log('PASS: mobile refund reviewer gate and separate product plus shipping refund reconciliation');
   await historyAdminPage.getByRole('link',{name:/正式團購結算查核/}).click();
   const loadSettlementCampaigns=historyAdminPage.getByRole('button',{name:'查詢檔次',exact:true});
   const settlementCampaignButton=historyAdminPage.getByRole('button',{name:settlementTitle,exact:true});

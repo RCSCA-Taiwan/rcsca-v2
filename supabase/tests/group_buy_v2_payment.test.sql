@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(149);
+select plan(158);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -135,6 +135,35 @@ select throws_ok($q$select private.group_buy_request_formal_refund_v2(current_se
 select throws_ok($q$select private.group_buy_resolve_formal_dispute_v2(current_setting('test.formal_dispute')::uuid,'Agreed partial refund recorded')$q$,'P0001','Pending refund','pending refund blocks dispute resolution');
 select set_config('test.formal_later_refund',private.group_buy_request_formal_refund_v2(current_setting('test.formal_dispute')::uuid,'f4400000-0000-4000-8000-000000000004',10,1,'Fixture review')::text,true);
 select throws_ok($q$select private.group_buy_review_formal_refund_v2(current_setting('test.formal_refund')::uuid,'paid',60,'fixture-formal-refund-1','Fixture review')$q$,'P0001','group_buy_refund_amount_mismatch','recorded bank refund must match both components');
+insert into public.admin_roles(user_id,role_key) values ('f1000000-0000-4000-8000-000000000003','admin');
+select ok(not has_function_privilege('anon','public.admin_group_buy_formal_refund_queue_v2(integer)','EXECUTE'),
+ 'anonymous users cannot read refund queue');
+set local role authenticated;
+select is((select review_enabled from public.admin_group_buy_formal_refund_queue_v2(0)
+ where refund_id=current_setting('test.formal_refund')::uuid),false,'formal refund defaults to read-only');
+select throws_ok($q$select public.admin_review_group_buy_formal_refund_preview_v2(
+ current_setting('test.formal_refund')::uuid,'paid',70,'fixture-formal-refund-1','Fixture review',true)$q$,
+ 'P0001','group_buy_formal_refund_review_closed','no refund operation without explicit gate');
+reset role;
+insert into private.group_buy_formal_refund_preview_v2 values(current_setting('test.formal_refund')::uuid);
+set local role authenticated;
+select throws_ok($q$select public.admin_review_group_buy_formal_refund_preview_v2(
+ current_setting('test.formal_refund')::uuid,'paid',70,'fixture-formal-refund-1','Fixture review',false)$q$,
+ 'P0001','group_buy_refund_transfer_confirmation_required','explicit bank transfer confirmation required');
+select throws_ok($q$select public.admin_review_group_buy_formal_refund_preview_v2(
+ current_setting('test.formal_refund')::uuid,'paid',60,'fixture-formal-refund-1','Fixture review',true)$q$,
+ 'P0001','group_buy_refund_amount_mismatch','bank transfer must include agreed shipping refund');
+select is(public.admin_review_group_buy_formal_refund_preview_v2(current_setting('test.formal_refund')::uuid,
+ 'paid',70,'fixture-formal-refund-1','Fixture review',true),'paid','gated review records one verified refund');
+select is((select count(*) from public.admin_group_buy_formal_refund_queue_v2(0)
+ where refund_id=current_setting('test.formal_refund')::uuid),0::bigint,'reviewed refund leaves the pending queue');
+select is(public.admin_review_group_buy_formal_refund_preview_v2(current_setting('test.formal_refund')::uuid,
+ 'paid',70,'fixture-formal-refund-1','Fixture review',true),'paid','identical refund retry succeeds');
+select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000004","role":"authenticated"}',true);
+select throws_ok('select public.admin_group_buy_formal_refund_queue_v2(0)','P0001',
+ 'group_buy_refund_staff_required','seller cannot read the refund queue');
+select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
+reset role;
 select is(private.group_buy_review_formal_refund_v2(current_setting('test.formal_refund')::uuid,'paid',70,'fixture-formal-refund-1','Fixture review'),'paid','staff records a reconciled refund');
 select is(private.group_buy_review_formal_refund_v2(current_setting('test.formal_refund')::uuid,'paid',70,'fixture-formal-refund-1','Fixture review'),'paid','repeating refund reconciliation is safe');
 select throws_ok($q$select private.group_buy_review_formal_refund_v2(current_setting('test.formal_later_refund')::uuid,'paid',11,'fixture-formal-refund-1','Fixture review')$q$,
@@ -191,7 +220,7 @@ select ok(not has_function_privilege('anon','public.admin_group_buy_formal_settl
 set local role authenticated;
 select throws_ok($q$select public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')$q$,'P0001','group_buy_settlement_staff_required','settlement staff without admin role cannot query the admin endpoint');
 reset role;
-insert into public.admin_roles(user_id,role_key) values ('f1000000-0000-4000-8000-000000000003','admin'),('f1000000-0000-4000-8000-000000000002','admin');
+insert into public.admin_roles(user_id,role_key) values ('f1000000-0000-4000-8000-000000000003','admin'),('f1000000-0000-4000-8000-000000000002','admin') on conflict do nothing;
 select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
 set local role authenticated;
 select throws_ok($q$select public.admin_group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')$q$,'P0001','group_buy_settlement_staff_required','admin without settlement grant cannot read the estimate');
