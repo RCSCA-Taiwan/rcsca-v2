@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(237);
+select plan(243);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -602,6 +602,24 @@ select results_eq(
  $expected$values (-0.01::numeric,true)$expected$,'negative balance is marked as held');
 select throws_ok($q$select public.admin_group_buy_agreed_deduction_preview_v2('f2000000-0000-4000-8000-000000000042',0.001)$q$,
  'P0001','group_buy_agreed_deduction_invalid_amount','deductions with fractional cents are rejected');
+select throws_ok($q$select public.admin_record_group_buy_agreed_deduction_evidence_preview_v2('f2000000-0000-4000-8000-000000000042',
+ 'f4700000-0000-4000-8000-000000000079',20.50,381,110,'Fixture prior agreement')$q$,
+ 'P0001','group_buy_agreed_deduction_estimate_changed','stale product net cannot be recorded');
+select throws_ok($q$select public.admin_record_group_buy_agreed_deduction_evidence_preview_v2('f2000000-0000-4000-8000-000000000042',
+ 'f4700000-0000-4000-8000-000000000079',20.50,380,110,'  ')$q$,
+ 'P0001','group_buy_agreed_deduction_evidence_required','prior agreement evidence is required');
+select is(public.admin_record_group_buy_agreed_deduction_evidence_preview_v2('f2000000-0000-4000-8000-000000000042',
+ 'f4700000-0000-4000-8000-000000000079',20.50,380,110,'Fixture prior agreement'),
+ 'f4700000-0000-4000-8000-000000000079'::uuid,'staff can preserve the estimate and evidence');
+select is(public.admin_record_group_buy_agreed_deduction_evidence_preview_v2('f2000000-0000-4000-8000-000000000042',
+ 'f4700000-0000-4000-8000-000000000079',20.50,380,110,'Fixture prior agreement'),
+ 'f4700000-0000-4000-8000-000000000079'::uuid,'identical retry returns the same receipt');
+select throws_ok($q$select public.admin_record_group_buy_agreed_deduction_evidence_preview_v2('f2000000-0000-4000-8000-000000000042',
+ 'f4700000-0000-4000-8000-000000000079',20.50,380,110,'Changed agreement')$q$,
+ 'P0001','group_buy_agreed_deduction_request_mismatch','retry cannot modify saved evidence');
+select results_eq(
+ $q$select net_after_deduction,shipping_balance,evidence from public.admin_group_buy_agreed_deduction_evidence_preview_v2('f2000000-0000-4000-8000-000000000042')$q$,
+ $expected$values (359.50::numeric,110::numeric,'Fixture prior agreement'::text)$expected$,'stored amounts and evidence are visible in the receipt');
 select is(pg_temp.approve_preview(),current_setting('test.second_formal_snapshot')::uuid,'staff approves the current review');
 select is(pg_temp.approve_preview(),current_setting('test.second_formal_snapshot')::uuid,'identical approval retries');
 select throws_ok($q$select pg_temp.approve_preview(p_note=>'Different note')$q$,

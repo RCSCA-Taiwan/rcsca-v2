@@ -4,11 +4,14 @@ import {useEffect, useRef, useState, type FormEvent} from 'react';
 import {getFulfillmentClient} from '../../../../lib/reward-fulfillment-api';
 
 type Estimate = {product_net:number;deduction:number;net_after_deduction:number;shipping_balance:number;held:boolean};
+type Evidence = Omit<Estimate,'held'> & {recorded_at:string;evidence:string};
+const time = new Intl.DateTimeFormat('zh-TW',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Taipei'});
 const currency = new Intl.NumberFormat('zh-TW',{style:'currency',currency:'TWD',maximumFractionDigits:2});
 
 export default function AgreedDeductionPreview({proposalId}: {proposalId:string}) {
   const [enabled,setEnabled] = useState(false);
-  const [estimate,setEstimate] = useState<Estimate|null>(null);
+  const [estimate,setEstimate] = useState<(Estimate & {requestId:string})|null>(null);
+  const [evidence,setEvidence] = useState<Evidence|null>(null);
   const [message,setMessage] = useState('');
   const [busy,setBusy] = useState(false);
   const running = useRef(false);
@@ -17,9 +20,15 @@ export default function AgreedDeductionPreview({proposalId}: {proposalId:string}
     let cancelled = false;
     void (async () => {
       try {
-        const {data,error} = await getFulfillmentClient().rpc('admin_group_buy_agreed_deduction_preview_v2',
-          {p_proposal:proposalId,p_deduction:0});
-        if (!cancelled && !error) setEnabled(Boolean(data?.length));
+        const client = getFulfillmentClient();
+        const [preview,history] = await Promise.all([
+          client.rpc('admin_group_buy_agreed_deduction_preview_v2',{p_proposal:proposalId,p_deduction:0}),
+          client.rpc('admin_group_buy_agreed_deduction_evidence_preview_v2',{p_proposal:proposalId}),
+        ]);
+        if (!cancelled) {
+          if (!preview.error) setEnabled(Boolean(preview.data?.length));
+          if (!history.error) setEvidence(history.data?.[0] ?? null);
+        }
       } catch {
         if (!cancelled) setEnabled(false);
       }
@@ -39,7 +48,7 @@ export default function AgreedDeductionPreview({proposalId}: {proposalId:string}
       const {data,error} = await getFulfillmentClient().rpc('admin_group_buy_agreed_deduction_preview_v2',
         {p_proposal:proposalId,p_deduction:amount});
       if (error) throw error;
-      if (data?.[0]) setEstimate(data[0]);
+      if (data?.[0]) setEstimate({...data[0],requestId:crypto.randomUUID()});
       else setMessage('檔次目前無法試算，請重新查詢結算資料。');
     } catch (error) {
       setMessage((error as {message?:string})?.message === 'group_buy_agreed_deduction_invalid_amount'
@@ -51,15 +60,48 @@ export default function AgreedDeductionPreview({proposalId}: {proposalId:string}
     }
   }
 
-  if (!enabled) return null;
+  async function save(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!estimate || running.current) return;
+    const note = String(new FormData(event.currentTarget).get('evidence') ?? '').trim();
+    if (!note) return;
+    running.current = true;
+    setBusy(true);
+    setMessage('');
+    try {
+      const client = getFulfillmentClient();
+      const {error} = await client.rpc('admin_record_group_buy_agreed_deduction_evidence_preview_v2',{
+        p_proposal:proposalId,p_request:estimate.requestId,p_deduction:estimate.deduction,
+        p_expected_product_net:estimate.product_net,p_expected_shipping_balance:estimate.shipping_balance,p_evidence:note,
+      });
+      if (error) throw error;
+      setEstimate(null);
+      const receipt = await client.rpc('admin_group_buy_agreed_deduction_evidence_preview_v2',{p_proposal:proposalId});
+      if (!receipt.error) setEvidence(receipt.data?.[0] ?? null);
+      setMessage(receipt.error ? '已登錄查核依據，請重新查詢檔次。' : '已登錄代扣款查核依據。');
+    } catch (error) {
+      const code = (error as {message?:string})?.message;
+      if (code === 'group_buy_agreed_deduction_estimate_changed') {
+        setEstimate(null);
+        setMessage('商品淨額或運費資料已變更，請重新試算。');
+      } else {
+        setMessage('無法確認登錄結果，請保留原說明重試或重新查詢檔次。');
+      }
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  }
+
+  if (!enabled && !evidence) return null;
   return <section aria-label="其他約定代扣款試算" aria-busy={busy}>
     <h3>其他約定代扣款試算</h3>
-    <p>僅供封閉驗收，試算不會儲存或套用至結算快照。</p>
-    <form className="partnerComposerGrid" onSubmit={event => void calculate(event)}>
+    <p>僅供封閉驗收，查核紀錄與結算快照、撥款分開。</p>
+    {enabled && <form className="partnerComposerGrid" onSubmit={event => void calculate(event)}>
       <label>測試代扣金額<input name="deduction" type="number" min="0" max="999999999999.99"
         step="0.01" required disabled={busy} onChange={() => {setEstimate(null);setMessage('');}} /></label>
       <button disabled={busy}>試算代扣後商品淨額</button>
-    </form>
+    </form>}
     {estimate && <>
       <dl>
         <dt>代扣前商品淨額</dt><dd>{currency.format(estimate.product_net)}</dd>
@@ -68,7 +110,20 @@ export default function AgreedDeductionPreview({proposalId}: {proposalId:string}
         <dt>獨立運費餘額</dt><dd>{currency.format(estimate.shipping_balance)}</dd>
       </dl>
       <p role="status">{estimate.held ? '試算商品淨額為負，須暫停並人工核對。' : '已完成代扣款試算。'}</p>
+      {estimate.deduction>0 && <form className="partnerComposerGrid" onSubmit={event => void save(event)}>
+        <label>事先約定的查核依據<textarea name="evidence" required maxLength={2000} disabled={busy} /></label>
+        <button disabled={busy}>保存代扣款查核依據</button>
+      </form>}
     </>}
+    {evidence && <dl aria-label="最近代扣款查核紀錄">
+      <dt>登錄時間（台灣時間）</dt>
+      <dd><time dateTime={evidence.recorded_at}>{time.format(new Date(evidence.recorded_at))}</time></dd>
+      <dt>代扣前商品淨額</dt><dd>{currency.format(evidence.product_net)}</dd>
+      <dt>測試代扣款</dt><dd>{currency.format(evidence.deduction)}</dd>
+      <dt>代扣後商品淨額</dt><dd>{currency.format(evidence.net_after_deduction)}</dd>
+      <dt>獨立運費餘額</dt><dd>{currency.format(evidence.shipping_balance)}</dd>
+      <dt>事先約定的查核依據</dt><dd style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{evidence.evidence}</dd>
+    </dl>}
     {message && <p role="status">{message}</p>}
   </section>;
 }

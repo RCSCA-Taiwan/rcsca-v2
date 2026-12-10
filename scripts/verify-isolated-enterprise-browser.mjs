@@ -933,6 +933,16 @@ try {
   await expect(deductionPanel.getByRole('status')).toHaveText('試算商品淨額為負，須暫停並人工核對。');
   expect(sql(`select count(*) from public.group_buy_v2_settlements where proposal_id='${settlementCampaign}';`)).toBe('0');
   console.log('PASS: mobile agreed deductions estimate excludes shipping and flags a negative balance without creating a settlement');
+  await deductionPanel.getByLabel('事先約定的查核依據',{exact:true}).fill('Synthetic prior agreement on the test deduction');
+  await deductionPanel.getByRole('button',{name:'保存代扣款查核依據',exact:true}).click();
+  await expect(deductionPanel.getByRole('status')).toHaveText('已登錄代扣款查核依據。');
+  await settlementCampaignButton.click();
+  const deductionReceipt=deductionPanel.locator('dl[aria-label="最近代扣款查核紀錄"]');
+  await expect(deductionReceipt).toContainText('Synthetic prior agreement on the test deduction');
+  await expect(deductionReceipt).toContainText('601');
+  expect(sql(`select count(*) from private.group_buy_agreed_deduction_evidence_previews_v2
+    where proposal_id='${settlementCampaign}' and product_net=600 and deduction=601 and shipping_balance=120;`)).toBe('1');
+  console.log('PASS: mobile deduction evidence reloads the original amounts and agreement');
   const approvalPanel=snapshotPanel.getByRole('region',{name:'結算核准驗收',exact:true});
   await approvalPanel.getByLabel('核准驗收說明',{exact:true}).fill('Synthetic snapshot reviewed');
   await approvalPanel.getByRole('button',{name:'記錄結算核准驗收',exact:true}).click();
