@@ -852,7 +852,7 @@ try {
     where proposal_id='${settlementCampaign}' and snapshot_id='${secondSnapshot}' and amount=600;`)).toBe('1');
   expect(sql(`select count(*) from public.group_buy_v2_settlements where proposal_id='${settlementCampaign}';`)).toBe('0');
   const zeroCampaign=randomUUID(), zeroOrder=randomUUID(), zeroTitle='Synthetic zero merchandise payout';
-  const zeroSnapshot=sql(`insert into public.group_buy_proposals_v2(
+  sql(`insert into public.group_buy_proposals_v2(
       id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,
       scheduled_week,weekly_slot,status,proposer_category,required_reward_item_quantity,fee_base_snapshot,fee_per_order_snapshot
     ) values ('${zeroCampaign}','${historyMember.id}','${zeroTitle}',100,50,50,'Fixture delivery','Fixture return',
@@ -864,14 +864,12 @@ try {
       now()+interval '1 hour','delivered',now()-interval '4 days','${historyAdmin.id}',
       'fixture-bank-${zeroOrder}',now()-interval '3 days',now()-interval '1 day');
     insert into private.group_buy_settlement_approval_preview_campaigns_v2 values('${zeroCampaign}');
-    do $$ begin
-      perform set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
-      perform private.group_buy_record_delivery_clearance_v2('${zeroOrder}','${randomUUID()}','Synthetic clearance');
-      perform private.group_buy_record_shipping_reconciliation_v2('${zeroCampaign}','${randomUUID()}',120,0,'Synthetic shipping');
-      perform public.admin_approve_group_buy_settlement_preview_v2('${zeroCampaign}',
-        private.group_buy_capture_formal_settlement_snapshot_v2('${zeroCampaign}','${randomUUID()}'),'Synthetic zero approval');
-    end $$;
-    select id from private.group_buy_v2_formal_settlement_snapshots where proposal_id='${zeroCampaign}';`);
+    select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
+    select private.group_buy_record_delivery_clearance_v2('${zeroOrder}','${randomUUID()}','Synthetic clearance');
+    select private.group_buy_record_shipping_reconciliation_v2('${zeroCampaign}','${randomUUID()}',120,0,'Synthetic shipping');
+    select public.admin_approve_group_buy_settlement_preview_v2('${zeroCampaign}',
+      private.group_buy_capture_formal_settlement_snapshot_v2('${zeroCampaign}','${randomUUID()}'),'Synthetic zero approval');`);
+  const zeroSnapshot=sql(`select id from private.group_buy_v2_formal_settlement_snapshots where proposal_id='${zeroCampaign}';`);
   await loadSettlementCampaigns.click();
   const zeroCampaignButton=historyAdminPage.getByRole('button',{name:zeroTitle,exact:true});
   await zeroCampaignButton.click();
