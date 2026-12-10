@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(158);
+select plan(166);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -133,9 +133,37 @@ select is(private.group_buy_request_formal_refund_v2(current_setting('test.forma
 select throws_ok($q$select private.group_buy_request_formal_refund_v2(current_setting('test.formal_dispute')::uuid,'f4400000-0000-4000-8000-000000000004',21,0,'Fixture review')$q$,'P0001','Refund exceeds receipts','formal product refunds cannot exceed verified product receipts');
 select throws_ok($q$select private.group_buy_request_formal_refund_v2(current_setting('test.formal_dispute')::uuid,'f4400000-0000-4000-8000-000000000004',0,11,'Fixture review')$q$,'P0001','Refund exceeds receipts','formal shipping refunds cannot exceed the separate shipping charge');
 select throws_ok($q$select private.group_buy_resolve_formal_dispute_v2(current_setting('test.formal_dispute')::uuid,'Agreed partial refund recorded')$q$,'P0001','Pending refund','pending refund blocks dispute resolution');
-select set_config('test.formal_later_refund',private.group_buy_request_formal_refund_v2(current_setting('test.formal_dispute')::uuid,'f4400000-0000-4000-8000-000000000004',10,1,'Fixture review')::text,true);
-select throws_ok($q$select private.group_buy_review_formal_refund_v2(current_setting('test.formal_refund')::uuid,'paid',60,'fixture-formal-refund-1','Fixture review')$q$,'P0001','group_buy_refund_amount_mismatch','recorded bank refund must match both components');
+create function pg_temp.request_preview_refund(p_product numeric default 10,p_shipping numeric default 1)
+returns uuid language sql as $$
+  select public.admin_request_group_buy_formal_refund_preview_v2(
+    current_setting('test.formal_dispute')::uuid,'f4400000-0000-4000-8000-000000000004',
+    p_product,p_shipping,'Fixture review');
+$$;
+set local role authenticated;
+select throws_ok('select pg_temp.request_preview_refund()','P0001','group_buy_refund_staff_required',
+ 'funds role alone does not authorize refund request');
+reset role;
 insert into public.admin_roles(user_id,role_key) values ('f1000000-0000-4000-8000-000000000003','admin');
+set local role authenticated;
+select throws_ok('select pg_temp.request_preview_refund()','P0001','group_buy_formal_refund_request_closed',
+ 'refund intake is closed by default');
+select is((select count(*) from public.admin_group_buy_refund_request_candidates_v2(0)),0::bigint,
+ 'ungated disputes are excluded from request list');
+reset role;
+insert into private.group_buy_formal_refund_request_preview_v2 values(current_setting('test.formal_dispute')::uuid);
+set local role authenticated;
+select is((select product_remaining from public.admin_group_buy_refund_request_candidates_v2(0)),20::numeric,
+ 'remaining merchandise excludes pending refund');
+select is((select shipping_remaining from public.admin_group_buy_refund_request_candidates_v2(0)),10::numeric,
+ 'remaining shipping excludes pending shipping refund');
+select throws_ok('select pg_temp.request_preview_refund(21,1)','P0001','Refund exceeds receipts',
+ 'refund request enforces merchandise limit');
+select set_config('test.formal_later_refund',pg_temp.request_preview_refund()::text,true);
+select is(pg_temp.request_preview_refund(),current_setting('test.formal_later_refund')::uuid,'request retries once');
+select is((select review_enabled from public.admin_group_buy_formal_refund_queue_v2(0)
+ where refund_id=current_setting('test.formal_later_refund')::uuid),true,'new request appears in refund review');
+reset role;
+select throws_ok($q$select private.group_buy_review_formal_refund_v2(current_setting('test.formal_refund')::uuid,'paid',60,'fixture-formal-refund-1','Fixture review')$q$,'P0001','group_buy_refund_amount_mismatch','recorded bank refund must match both components');
 select ok(not has_function_privilege('anon','public.admin_group_buy_formal_refund_queue_v2(integer)','EXECUTE'),
  'anonymous users cannot read refund queue');
 set local role authenticated;

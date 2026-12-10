@@ -1,6 +1,7 @@
 'use client';
 
 import {useEffect, useRef, useState, type FormEvent} from 'react';
+import RefundRequest from './RefundRequest';
 import SiteHeader from '../../../SiteHeader';
 import {getFulfillmentClient} from '../../../../lib/reward-fulfillment-api';
 
@@ -88,6 +89,7 @@ export default function GroupBuyRefundReview() {
     <section className="portalSection"><div className="portalWrap">
       <h1>團購退款審查</h1>
       <p><a className="textRoute" href="/admin/group-buy/review-v2">返回新制團購後台</a></p>
+      <section aria-label="待審退款">
       <button type="button" disabled={!ready || busy} onClick={() => void load(0)}>查詢待審退款</button>
       {message && <p role="status">{message}</p>}
       {rows?.length === 0 && <p>這一頁沒有待審退款。</p>}
@@ -115,6 +117,8 @@ export default function GroupBuyRefundReview() {
         <button type="button" disabled={busy || offset===0} onClick={() => void load(offset-pageSize)}>上一頁</button>
         <button type="button" disabled={busy || rows.length<=pageSize} onClick={() => void load(offset+pageSize)}>下一頁</button>
       </nav>}
+      </section>
+      <RefundRequest ready={ready} />
     </div></section>
   </main>;
 }
