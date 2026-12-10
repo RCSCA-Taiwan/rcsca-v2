@@ -2,6 +2,7 @@
 
 import {useRef, useState, useSyncExternalStore} from 'react';
 import type {Json} from '../../../../lib/database.types';
+import DeliveryClearancePreviewForm from './DeliveryClearancePreviewForm';
 import NegativeBalancePreview from './NegativeBalancePreview';
 import SettlementApprovalPreview from './SettlementApprovalPreview';
 import SnapshotBreakdown from './SnapshotBreakdown';
@@ -55,7 +56,7 @@ export default function GroupBuyFormalSettlementPage() {
   const [campaigns, setCampaigns] = useState<Campaign[] | null>(null);
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
-  const [selection, setSelection] = useState<{campaign: Campaign; review: Review} | null>(null);
+  const [selection, setSelection] = useState<{campaign: Campaign; review: Review; clearanceOrders: string[]} | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -118,7 +119,14 @@ export default function GroupBuyFormalSettlementPage() {
     try {
       const {data, error} = await getFulfillmentClient().rpc('admin_group_buy_formal_settlement_review_v2', {p_proposal: campaign.id});
       if (error || !data) throw error ?? new Error('Settlement review unavailable');
-      setSelection({campaign, review: data as unknown as Review});
+      const review = data as unknown as Review;
+      let clearanceOrders:string[] = [];
+      if (review.status === 'held' && review.held_orders.some(order => order.reason === 'delivery_clearance_missing')) {
+        const clearance = await getFulfillmentClient().rpc('admin_group_buy_delivery_clearance_preview_orders_v2', {p_proposal:campaign.id});
+        if (clearance.error) setMessage('無法讀取交付查證驗收資格，請重新查詢檔次。');
+        clearanceOrders = clearance.data ?? [];
+      }
+      setSelection({campaign,review,clearanceOrders});
     } catch {
       setMessage(confirmation ? confirmation + '請重新讀取查核結果。' : '無法讀取結算查核。請重新查詢檔次，並確認結算權限及核定費率。');
     } finally {
@@ -209,6 +217,9 @@ export default function GroupBuyFormalSettlementPage() {
             <h3>待處理訂單</h3>
             <ul>{review.held_orders.map(order => <li key={order.order_id}>
               {reasons[order.reason] ?? '須人工核對'} · <span style={{overflowWrap: 'anywhere'}}>{order.order_id}</span>
+              {order.reason === 'delivery_clearance_missing' && selection.clearanceOrders.includes(order.order_id) &&
+                <DeliveryClearancePreviewForm orderId={order.order_id} disabled={busy}
+                  onRecorded={() => loadReview(selection.campaign,'已登錄交付與爭議期查證驗收。')} />}
             </li>)}</ul>
           </>}
         </section>}

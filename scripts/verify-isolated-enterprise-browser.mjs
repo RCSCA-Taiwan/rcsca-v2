@@ -584,7 +584,7 @@ try {
   console.log('PASS: mobile shared product checkout, packing, dispatch, cancellation, refund, stock restoration and member history');
 
   // Verify the formal settlement read-only flow via the real browser and local API.
-  const settlementCampaign=randomUUID(),settlementOrder=randomUUID(),clearanceRequest=randomUUID();
+  const settlementCampaign=randomUUID(),settlementOrder=randomUUID();
   const settlementTitle=`Browser settlement ${settlementCampaign}`;
   sql(`insert into public.group_buy_proposals_v2(
     id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,
@@ -726,16 +726,36 @@ try {
   await expect(settlementDetails.getByRole('listitem')).toContainText('尚未完成交付或爭議期查證');
   await expect(settlementDetails.getByRole('listitem')).toContainText(settlementOrder);
 
-  sql(`select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
-    select private.group_buy_record_delivery_clearance_v2('${settlementOrder}','${clearanceRequest}','Fixture evidence and applicable window confirmed');`);
+  const clearanceForm=settlementDetails.getByRole('form',{name:'交付與爭議期查證驗收',exact:true});
+  await expect(clearanceForm).toHaveCount(0);
+  sql(`insert into private.group_buy_delivery_clearance_preview_orders_v2 values('${settlementOrder}');`);
   await settlementCampaignButton.click();
+  await clearanceForm.getByLabel('交付與爭議期查證依據',{exact:true}).fill('Fixture evidence and applicable window confirmed');
+  await clearanceForm.getByRole('checkbox',{name:'已查證交付且適用的爭議期已屆滿',exact:true}).check();
+  const clearanceEndpoint='**/rest/v1/rpc/admin_record_group_buy_delivery_clearance_preview_v2';
+  await historyAdminPage.route(clearanceEndpoint,async route=>{
+    const response=await route.fetch();
+    expect(response.ok()).toBe(true);
+    await route.abort();
+  },{times:1});
+  const firstClearance=historyAdminPage.waitForRequest(clearanceEndpoint);
+  await clearanceForm.getByRole('button',{name:'登錄交付查證驗收',exact:true}).click();
+  const clearancePayload=(await firstClearance).postDataJSON();
+  await expect(clearanceForm.getByRole('status')).toHaveText('結果未確認，可重試原交付查證。');
+  const repeatedClearance=historyAdminPage.waitForRequest(clearanceEndpoint);
+  await clearanceForm.getByRole('button',{name:'重試原交付查證',exact:true}).click();
+  expect((await repeatedClearance).postDataJSON()).toEqual(clearancePayload);
+  await expect(historyAdminPage.getByText('已登錄交付與爭議期查證驗收。',{exact:true})).toBeVisible();
+  expect(sql(`select count(*) from private.group_buy_v2_delivery_clearances
+    where order_id='${settlementOrder}' and confirmed_by='${historyAdmin.id}';`)).toBe('1');
+  console.log('PASS: mobile gated delivery clearance survives an unconfirmed response and removes the settlement hold');
   await expect(settlementDetails.getByRole('status')).toHaveText('已完成試算');
   await expect.poll(()=>settlementDetails.getByText('商品淨額試算',{exact:true}).evaluate(label=>label.nextElementSibling?.textContent)).toMatch(/600/);
   await expect.poll(()=>settlementDetails.getByText('運費餘額',{exact:true}).evaluate(label=>label.nextElementSibling?.textContent)).toMatch(/120/);
   await expect(settlementDetails.getByText(/fixture-bank-/)).toHaveCount(0);
   if(await historyAdminPage.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw new Error('Settlement review overflows mobile');
   if(sql(`select count(*) from public.group_buy_v2_settlements where proposal_id='${settlementCampaign}';`)!=='0')
-    throw new Error('Read-only browser review unexpectedly created a settlement');
+    throw new Error('Browser clearance preview unexpectedly created a settlement');
 
   await expect(settlementDetails.getByText('目前沒有運費核對紀錄。',{exact:true})).toBeVisible();
   const shippingBreakdown=settlementDetails.getByRole('region',{name:'逐筆運費明細',exact:true});

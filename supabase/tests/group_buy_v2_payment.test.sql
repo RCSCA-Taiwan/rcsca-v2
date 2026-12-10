@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(207);
+select plan(214);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -265,7 +265,33 @@ values ('f5100000-0000-4000-8000-000000000040','f2000000-0000-4000-8000-00000000
 select is((private.group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')->>'status'),'held','a legacy timestamp without clearance evidence blocks settlement');
 select is(private.group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')->'held_orders'->0->>'reason','delivery_clearance_missing','staff can identify the blocking order condition');
 update public.group_buy_v2_orders set dispute_window_closed_at=null where id='f5100000-0000-4000-8000-000000000040';
-select private.group_buy_record_delivery_clearance_v2('f5100000-0000-4000-8000-000000000040','f4400000-0000-4000-8000-000000000021','Fixture evidence and dispute window verified');
+select set_config('test.preview_clearance_order','f5100000-0000-4000-8000-000000000040',true);
+select throws_ok($q$select public.admin_record_group_buy_delivery_clearance_preview_v2(current_setting('test.preview_clearance_order')::uuid,
+ 'f4400000-0000-4000-8000-000000000021','Fixture evidence and dispute window verified',true)$q$,
+ 'P0001','group_buy_clearance_staff_required','settlement grant alone does not allow clearance preview');
+insert into public.admin_roles(user_id,role_key) values ('f1000000-0000-4000-8000-000000000003','admin');
+set local role authenticated;
+select throws_ok($q$select public.admin_record_group_buy_delivery_clearance_preview_v2(current_setting('test.preview_clearance_order')::uuid,
+ 'f4400000-0000-4000-8000-000000000021','Fixture evidence and dispute window verified',true)$q$,
+ 'P0001','group_buy_delivery_clearance_preview_closed','order must be explicitly enrolled for clearance preview');
+reset role;
+insert into private.group_buy_delivery_clearance_preview_orders_v2 values (current_setting('test.preview_clearance_order')::uuid);
+set local role authenticated;
+select is(public.admin_group_buy_delivery_clearance_preview_orders_v2('f2000000-0000-4000-8000-000000000042'),
+ array[current_setting('test.preview_clearance_order')::uuid],'eligible preview order is listed for the campaign');
+select throws_ok($q$select public.admin_record_group_buy_delivery_clearance_preview_v2(current_setting('test.preview_clearance_order')::uuid,
+ 'f4400000-0000-4000-8000-000000000021','Fixture evidence and dispute window verified',false)$q$,
+ 'P0001','group_buy_clearance_confirmation_required','explicit confirmation is required');
+select lives_ok($q$select set_config('test.preview_clearance_at',public.admin_record_group_buy_delivery_clearance_preview_v2(
+ current_setting('test.preview_clearance_order')::uuid,'f4400000-0000-4000-8000-000000000021',
+ 'Fixture evidence and dispute window verified',true)::text,true)$q$,'authenticated settlement staff can record the clearance');
+select is(public.admin_record_group_buy_delivery_clearance_preview_v2(current_setting('test.preview_clearance_order')::uuid,
+ 'f4400000-0000-4000-8000-000000000021','Fixture evidence and dispute window verified',true),
+ current_setting('test.preview_clearance_at')::timestamptz,'identical retry preserves the recorded clearance');
+select is(public.admin_group_buy_delivery_clearance_preview_orders_v2('f2000000-0000-4000-8000-000000000042'),
+ array[]::uuid[],'completed clearance no longer appears as eligible');
+reset role;
+delete from public.admin_roles where user_id='f1000000-0000-4000-8000-000000000003' and role_key='admin';
 select is((private.group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')->>'status'),'estimated','closed campaign with cleared formal orders has a product estimate');
 select is(((private.group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')->>'estimated_product_net'))::numeric,380::numeric,'fees count orders and shipping never enters product proceeds');
 select is((select count(*) from public.group_buy_v2_settlements where proposal_id='f2000000-0000-4000-8000-000000000042'),0::bigint,'read-only review creates no settlement');
