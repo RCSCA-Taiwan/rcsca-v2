@@ -943,6 +943,21 @@ try {
   expect(sql(`select count(*) from private.group_buy_agreed_deduction_evidence_previews_v2
     where proposal_id='${settlementCampaign}' and product_net=600 and deduction=601 and shipping_balance=120;`)).toBe('1');
   console.log('PASS: mobile deduction evidence reloads the original amounts and agreement');
+  await deductionAmount.fill('60.50');
+  await calculateDeduction.click();
+  await deductionPanel.getByLabel('事先約定的查核依據',{exact:true}).fill('Synthetic second agreement for test deduction');
+  await deductionPanel.getByRole('button',{name:'保存代扣款查核依據',exact:true}).click();
+  await expect(deductionPanel.getByRole('status')).toHaveText('已登錄代扣款查核依據。');
+  await settlementCampaignButton.click();
+  const deductionHistory=deductionPanel.getByRole('region',{name:'歷次代扣款查核紀錄',exact:true});
+  await deductionHistory.getByRole('button',{name:'查詢歷次代扣款查核',exact:true}).click();
+  const deductionEntries=deductionHistory.getByRole('listitem');
+  await expect(deductionEntries).toHaveCount(2);
+  await expect(deductionEntries.nth(0)).toContainText('Synthetic second agreement for test deduction');
+  await expect(deductionEntries.nth(0)).toContainText('539.5');
+  await expect(deductionEntries.nth(1)).toContainText('Synthetic prior agreement on the test deduction');
+  await expect(deductionEntries.nth(1)).toContainText('601');
+  console.log('PASS: mobile deduction evidence history preserves separate agreements and amounts');
   const approvalPanel=snapshotPanel.getByRole('region',{name:'結算核准驗收',exact:true});
   await approvalPanel.getByLabel('核准驗收說明',{exact:true}).fill('Synthetic snapshot reviewed');
   await approvalPanel.getByRole('button',{name:'記錄結算核准驗收',exact:true}).click();

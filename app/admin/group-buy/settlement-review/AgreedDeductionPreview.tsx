@@ -8,9 +8,24 @@ type Evidence = Omit<Estimate,'held'> & {recorded_at:string;evidence:string};
 const time = new Intl.DateTimeFormat('zh-TW',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Taipei'});
 const currency = new Intl.NumberFormat('zh-TW',{style:'currency',currency:'TWD',maximumFractionDigits:2});
 
+const pageSize = 25;
+
+function EvidenceDetails({evidence,label}: {evidence:Evidence;label?:string}) {
+  return <dl aria-label={label}>
+    <dt>登錄時間（台灣時間）</dt>
+    <dd><time dateTime={evidence.recorded_at}>{time.format(new Date(evidence.recorded_at))}</time></dd>
+    <dt>代扣前商品淨額</dt><dd>{currency.format(evidence.product_net)}</dd>
+    <dt>測試代扣款</dt><dd>{currency.format(evidence.deduction)}</dd>
+    <dt>代扣後商品淨額</dt><dd>{currency.format(evidence.net_after_deduction)}</dd>
+    <dt>獨立運費餘額</dt><dd>{currency.format(evidence.shipping_balance)}</dd>
+    <dt>事先約定的查核依據</dt><dd style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{evidence.evidence}</dd>
+  </dl>;
+}
+
 export default function AgreedDeductionPreview({proposalId}: {proposalId:string}) {
   const [enabled,setEnabled] = useState(false);
   const [estimate,setEstimate] = useState<(Estimate & {requestId:string})|null>(null);
+  const [history,setHistory] = useState<{rows:(Evidence & {request_id:string})[];offset:number}|null>(null);
   const [evidence,setEvidence] = useState<Evidence|null>(null);
   const [message,setMessage] = useState('');
   const [busy,setBusy] = useState(false);
@@ -76,6 +91,7 @@ export default function AgreedDeductionPreview({proposalId}: {proposalId:string}
       });
       if (error) throw error;
       setEstimate(null);
+      setHistory(null);
       const receipt = await client.rpc('admin_group_buy_agreed_deduction_evidence_preview_v2',{p_proposal:proposalId});
       if (!receipt.error) setEvidence(receipt.data?.[0] ?? null);
       setMessage(receipt.error ? '已登錄查核依據，請重新查詢檔次。' : '已登錄代扣款查核依據。');
@@ -87,6 +103,25 @@ export default function AgreedDeductionPreview({proposalId}: {proposalId:string}
       } else {
         setMessage('無法確認登錄結果，請保留原說明重試或重新查詢檔次。');
       }
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function loadHistory(offset:number) {
+    if (running.current) return;
+    running.current = true;
+    setBusy(true);
+    setMessage('');
+    try {
+      const {data,error} = await getFulfillmentClient().rpc('admin_group_buy_agreed_deduction_evidence_history_v2',
+        {p_proposal:proposalId,p_offset:offset});
+      if (error) throw error;
+      setHistory({rows:data ?? [],offset});
+    } catch {
+      setHistory(null);
+      setMessage('無法讀取歷次代扣款查核紀錄，請重新查詢檔次。');
     } finally {
       running.current = false;
       setBusy(false);
@@ -115,15 +150,17 @@ export default function AgreedDeductionPreview({proposalId}: {proposalId:string}
         <button disabled={busy}>保存代扣款查核依據</button>
       </form>}
     </>}
-    {evidence && <dl aria-label="最近代扣款查核紀錄">
-      <dt>登錄時間（台灣時間）</dt>
-      <dd><time dateTime={evidence.recorded_at}>{time.format(new Date(evidence.recorded_at))}</time></dd>
-      <dt>代扣前商品淨額</dt><dd>{currency.format(evidence.product_net)}</dd>
-      <dt>測試代扣款</dt><dd>{currency.format(evidence.deduction)}</dd>
-      <dt>代扣後商品淨額</dt><dd>{currency.format(evidence.net_after_deduction)}</dd>
-      <dt>獨立運費餘額</dt><dd>{currency.format(evidence.shipping_balance)}</dd>
-      <dt>事先約定的查核依據</dt><dd style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{evidence.evidence}</dd>
-    </dl>}
+    {evidence && <EvidenceDetails evidence={evidence} label="最近代扣款查核紀錄" />}
+    {evidence && <section aria-label="歷次代扣款查核紀錄">
+      <button type="button" disabled={busy} onClick={() => void loadHistory(0)}>查詢歷次代扣款查核</button>
+      {history && (history.rows.length ? <ol>{history.rows.slice(0,pageSize).map(item => <li key={item.request_id}>
+        <EvidenceDetails evidence={item} />
+      </li>)}</ol> : <p>此頁沒有代扣款查核紀錄。</p>)}
+      {!!history?.offset && <button type="button" disabled={busy}
+        onClick={() => void loadHistory(history.offset-pageSize)}>上一頁代扣款查核</button>}
+      {history && history.rows.length>pageSize && <button type="button" disabled={busy}
+        onClick={() => void loadHistory(history.offset+pageSize)}>下一頁代扣款查核</button>}
+    </section>}
     {message && <p role="status">{message}</p>}
   </section>;
 }
