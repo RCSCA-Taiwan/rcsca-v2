@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(214);
+select plan(219);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -290,6 +290,16 @@ select is(public.admin_record_group_buy_delivery_clearance_preview_v2(current_se
  current_setting('test.preview_clearance_at')::timestamptz,'identical retry preserves the recorded clearance');
 select is(public.admin_group_buy_delivery_clearance_preview_orders_v2('f2000000-0000-4000-8000-000000000042'),
  array[]::uuid[],'completed clearance no longer appears as eligible');
+select is((select evidence from public.admin_group_buy_delivery_clearance_history_v2('f2000000-0000-4000-8000-000000000042',0)
+ where order_id=current_setting('test.preview_clearance_order')::uuid),'Fixture evidence and dispute window verified',
+ 'completed clearance remains available with its original evidence');
+select is((select confirmed_at from public.admin_group_buy_delivery_clearance_history_v2('f2000000-0000-4000-8000-000000000042',0)
+ where order_id=current_setting('test.preview_clearance_order')::uuid),current_setting('test.preview_clearance_at')::timestamptz,
+ 'history preserves original clearance timestamp across retries');
+select is((select count(*) from public.admin_group_buy_delivery_clearance_history_v2('f2000000-0000-4000-8000-000000000002',0)
+ where order_id=current_setting('test.preview_clearance_order')::uuid),0::bigint,'history stays scoped to the selected campaign');
+select throws_ok($q$select public.admin_group_buy_delivery_clearance_history_v2('f2000000-0000-4000-8000-000000000042',-1)$q$,
+ 'P0001','group_buy_settlement_invalid_page','clearance history rejects a negative offset');
 reset role;
 delete from public.admin_roles where user_id='f1000000-0000-4000-8000-000000000003' and role_key='admin';
 select is((private.group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')->>'status'),'estimated','closed campaign with cleared formal orders has a product estimate');
@@ -312,6 +322,8 @@ select throws_ok($q$select * from public.admin_group_buy_formal_settlement_campa
  'P0001','group_buy_settlement_staff_required','admin without settlement grant cannot list campaigns');
 select throws_ok($q$select * from public.admin_group_buy_shipping_reconciliation_history_v2('f2000000-0000-4000-8000-000000000042',0)$q$,
  'P0001','group_buy_settlement_staff_required','admin without settlement grant cannot read shipping evidence');
+select throws_ok($q$select public.admin_group_buy_delivery_clearance_history_v2('f2000000-0000-4000-8000-000000000042',0)$q$,
+ 'P0001','group_buy_settlement_staff_required','admin without settlement grant cannot read delivery evidence');
 select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
 select is((select status from public.admin_group_buy_formal_settlement_campaigns_v2(0) where id='f2000000-0000-4000-8000-000000000042'),
  'closed','admin with settlement grant can find the closed campaign');

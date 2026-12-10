@@ -2,6 +2,7 @@
 
 import {useRef, useState, useSyncExternalStore} from 'react';
 import type {Json} from '../../../../lib/database.types';
+import DeliveryClearanceHistory from './DeliveryClearanceHistory';
 import DeliveryClearancePreviewForm from './DeliveryClearancePreviewForm';
 import NegativeBalancePreview from './NegativeBalancePreview';
 import SettlementApprovalPreview from './SettlementApprovalPreview';
@@ -168,6 +169,7 @@ export default function GroupBuyFormalSettlementPage() {
           {review.status === 'negative' && <NegativeBalancePreview proposalId={selection.campaign.id}
             review={review as unknown as Json} disabled={busy}
             onRecorded={() => loadReview(selection.campaign, '已記錄負額人工核對驗收。')} />}
+          <DeliveryClearanceHistory key={`clearance-${selection.campaign.id}`} proposalId={selection.campaign.id} disabled={busy} />
           <ShippingOrderBreakdown key={selection.campaign.id} proposalId={selection.campaign.id} disabled={busy} />
           <h3>運費核對紀錄</h3>
           {shipping ? <>

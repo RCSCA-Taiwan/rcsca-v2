@@ -749,6 +749,16 @@ try {
   expect(sql(`select count(*) from private.group_buy_v2_delivery_clearances
     where order_id='${settlementOrder}' and confirmed_by='${historyAdmin.id}';`)).toBe('1');
   console.log('PASS: mobile gated delivery clearance survives an unconfirmed response and removes the settlement hold');
+  await settlementCampaignButton.click();
+  const clearanceHistory=settlementDetails.getByRole('region',{name:'交付查證紀錄',exact:true});
+  await clearanceHistory.getByRole('button',{name:'查詢交付查證紀錄',exact:true}).click();
+  const clearanceRecord=clearanceHistory.getByRole('listitem');
+  await expect(clearanceRecord).toHaveCount(1);
+  await expect(clearanceRecord).toContainText(settlementOrder);
+  await expect(clearanceRecord).toContainText('Fixture evidence and applicable window confirmed');
+  await expect(clearanceRecord.locator('time')).toHaveCount(2);
+  await expect(clearanceRecord).not.toContainText('fixture-bank-');
+  console.log('PASS: mobile delivery clearance history preserves evidence after campaign reload');
   await expect(settlementDetails.getByRole('status')).toHaveText('已完成試算');
   await expect.poll(()=>settlementDetails.getByText('商品淨額試算',{exact:true}).evaluate(label=>label.nextElementSibling?.textContent)).toMatch(/600/);
   await expect.poll(()=>settlementDetails.getByText('運費餘額',{exact:true}).evaluate(label=>label.nextElementSibling?.textContent)).toMatch(/120/);
