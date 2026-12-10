@@ -4,6 +4,7 @@ import {useState} from 'react';
 import {getFulfillmentClient} from '../../../../lib/reward-fulfillment-api';
 
 const currency = new Intl.NumberFormat('zh-TW', {style:'currency', currency:'TWD', maximumFractionDigits:2});
+const time = new Intl.DateTimeFormat('zh-TW',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Taipei'});
 const fields = [
   ['verified_order_count', '核實訂單筆數', false],
   ['eligible_order_count', '有效成交筆數', false],
@@ -15,7 +16,9 @@ const fields = [
   ['gross_shipping_receipts', '運費實收', true],
   ['refunded_shipping_amount', '運費已退款', true],
 ] as const;
-type Breakdown = Record<(typeof fields)[number][0], number | null>;
+type Breakdown = Record<(typeof fields)[number][0], number | null> & {
+  shipping_reconciliation?: {recorded_at:string;evidence:string} | null;
+};
 
 export default function SnapshotBreakdown({proposalId, snapshotId}: {proposalId:string; snapshotId:string}) {
   const [breakdown, setBreakdown] = useState<Breakdown | null>(null);
@@ -38,6 +41,7 @@ export default function SnapshotBreakdown({proposalId, snapshotId}: {proposalId:
     }
   }
 
+  const shipping = breakdown?.shipping_reconciliation;
   return breakdown ? <dl aria-label="快照金額明細">
     {fields.map(([key, label, isCurrency]) => {
       const value = breakdown[key];
@@ -45,6 +49,14 @@ export default function SnapshotBreakdown({proposalId, snapshotId}: {proposalId:
         <dt>{label}</dt><dd>{value == null ? '未記錄' : isCurrency ? currency.format(value) : value}</dd>
       </div>;
     })}
+    {shipping && <>
+      <div><dt>原運費核對時間（台灣時間）</dt>
+        <dd><time dateTime={shipping.recorded_at}>{time.format(new Date(shipping.recorded_at))}</time></dd>
+      </div>
+      <div><dt>原運費核對依據</dt>
+        <dd style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{shipping.evidence}</dd>
+      </div>
+    </>}
   </dl> : <>
     <button type="button" disabled={busy} onClick={() => void loadBreakdown()}>查看快照金額明細</button>
     {message && <p role="status">{message}</p>}

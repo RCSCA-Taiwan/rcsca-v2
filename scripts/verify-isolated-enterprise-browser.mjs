@@ -827,7 +827,10 @@ try {
   const priorBreakdown=priorSnapshot.locator('dl[aria-label="快照金額明細"]');
   await expect(priorBreakdown).toContainText(/運費實收.*120/);
   await expect(priorBreakdown).toContainText(/基本費.*1,?000/);
-  await expect(priorSnapshot.locator('time')).toHaveAttribute('datetime',/\d{4}-\d{2}-\d{2}T/);
+  await expect(priorBreakdown).toContainText('Shipping reviewed in another session');
+  await expect(priorBreakdown).not.toContainText('Independent second shipping check');
+  await expect(priorBreakdown.locator('time')).toHaveAttribute('datetime',/\d{4}-\d{2}-\d{2}T/);
+  console.log('PASS: mobile historical snapshot shows its original shipping reconciliation evidence');
   expect(await snapshotPanel.evaluate(section=>section.scrollWidth<=section.clientWidth+1)).toBe(true);
   expect(sql(`select count(*) from private.group_buy_v2_formal_settlement_snapshots where proposal_id='${settlementCampaign}'`)).toBe('2');
   expect(sql(`select count(*) from public.group_buy_v2_settlements where proposal_id='${settlementCampaign}'`)).toBe('0');
