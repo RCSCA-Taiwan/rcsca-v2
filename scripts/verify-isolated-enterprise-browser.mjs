@@ -836,7 +836,23 @@ try {
   await expect(approvalPanel).toContainText('Synthetic snapshot reviewed');
   expect(sql(`select count(*) from private.group_buy_settlement_approval_previews_v2 where snapshot_id='${secondSnapshot}';`)).toBe('1');
   expect(sql(`select count(*) from public.group_buy_v2_settlements where proposal_id='${settlementCampaign}';`)).toBe('0');
-  console.log('PASS: mobile settlement snapshot approval preview without operational settlement or payout');
+  await expect(approvalPanel.getByRole('button',{name:'記錄撥款驗收',exact:true})).toHaveCount(0);
+  sql(`insert into public.group_buy_v2_staff_permissions(user_id,permission) values('${historyAdmin.id}','confirm_payout');`);
+  await settlementCampaignButton.click();
+  await approvalPanel.getByLabel('測試商品撥款金額',{exact:true}).fill('720');
+  await approvalPanel.getByLabel('測試交易識別碼',{exact:true}).fill('TEST-mobile-payout');
+  await approvalPanel.getByRole('button',{name:'記錄撥款驗收',exact:true}).click();
+  await expect(approvalPanel.getByRole('status')).toHaveText('測試撥款金額須等於核准的商品淨額。');
+  await approvalPanel.getByLabel('測試商品撥款金額',{exact:true}).fill('600');
+  await approvalPanel.getByRole('button',{name:'記錄撥款驗收',exact:true}).click();
+  await expect(approvalPanel.getByRole('status')).toHaveText('已記錄撥款驗收。');
+  await settlementCampaignButton.click();
+  await expect(approvalPanel).toContainText('TEST-mobile-payout');
+  expect(sql(`select count(*) from private.group_buy_payout_confirmation_previews_v2
+    where proposal_id='${settlementCampaign}' and snapshot_id='${secondSnapshot}' and amount=600;`)).toBe('1');
+  expect(sql(`select count(*) from public.group_buy_v2_settlements where proposal_id='${settlementCampaign}';`)).toBe('0');
+  sql(`delete from public.group_buy_v2_staff_permissions where user_id='${historyAdmin.id}' and permission='confirm_payout';`);
+  console.log('PASS: mobile settlement approval and payout evidence preview excluding shipping and operational settlement');
   sql(`delete from public.group_buy_v2_staff_permissions where user_id='${historyAdmin.id}' and permission='approve_settlement';`);
   await loadSettlementCampaigns.click();
   await expect(historyAdminPage.getByText('無法讀取檔次，請確認管理員帳號具有團購結算權限後重試。',{exact:true})).toBeVisible();

@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(175);
+select plan(184);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -479,5 +479,32 @@ select is((select note from public.admin_group_buy_settlement_approval_preview_v
 reset role;
 select is((select count(*) from public.group_buy_v2_settlements where proposal_id='f2000000-0000-4000-8000-000000000042'),
  0::bigint,'approval preview creates no operational settlement');
+create function pg_temp.confirm_payout_preview(p_amount numeric default 380,p_reference text default 'TEST-payout-01')
+returns uuid language sql as $$
+ select public.admin_confirm_group_buy_payout_preview_v2('f2000000-0000-4000-8000-000000000042',
+  current_setting('test.second_formal_snapshot')::uuid,p_amount,p_reference);
+$$;
+select ok(not has_function_privilege('anon','public.admin_confirm_group_buy_payout_preview_v2(uuid,uuid,numeric,text)','EXECUTE'),
+ 'anonymous accounts cannot record payout');
+set local role authenticated;
+select throws_ok('select pg_temp.confirm_payout_preview()','P0001','group_buy_payout_staff_required','approval grant alone cannot confirm payout');
+reset role;
+insert into public.group_buy_v2_staff_permissions(user_id,permission)
+values('f1000000-0000-4000-8000-000000000003','confirm_payout');
+set local role authenticated;
+select throws_ok($q$select pg_temp.confirm_payout_preview(p_reference=>'real-bank-ref')$q$,'P0001',
+ 'group_buy_payout_preview_invalid_evidence','only synthetic references are accepted');
+select throws_ok('select pg_temp.confirm_payout_preview(500)','P0001','group_buy_payout_preview_amount_mismatch',
+ 'shipping is excluded from product payout');
+select is(pg_temp.confirm_payout_preview(),current_setting('test.second_formal_snapshot')::uuid,'staff confirms approved payout');
+select is(pg_temp.confirm_payout_preview(),current_setting('test.second_formal_snapshot')::uuid,'retry returns the original payout');
+select throws_ok($q$select pg_temp.confirm_payout_preview(p_reference=>'TEST-other')$q$,'P0001',
+ 'group_buy_payout_preview_already_confirmed','same campaign cannot be confirmed twice');
+select is((select payout_reference from public.admin_group_buy_settlement_approval_preview_v3(
+ 'f2000000-0000-4000-8000-000000000042',current_setting('test.second_formal_snapshot')::uuid)),
+ 'TEST-payout-01','confirmation can be reloaded');
+reset role;
+select is((select count(*) from public.group_buy_v2_settlements where proposal_id='f2000000-0000-4000-8000-000000000042'),
+ 0::bigint,'confirmation stays outside operational settlement');
 select * from finish();
 rollback;

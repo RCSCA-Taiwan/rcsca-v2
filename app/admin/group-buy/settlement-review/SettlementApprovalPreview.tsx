@@ -3,7 +3,8 @@
 import {useEffect, useRef, useState, type FormEvent} from 'react';
 import {getFulfillmentClient} from '../../../../lib/reward-fulfillment-api';
 
-type Approval = {approval_enabled:boolean;approved_at:string|null;note:string|null};
+type Approval = {approval_enabled:boolean;approved_at:string|null;note:string|null;payout_enabled:boolean;
+  payout_confirmed_at:string|null;payout_amount:number|null;payout_reference:string|null};
 const time = new Intl.DateTimeFormat('zh-TW',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Taipei'});
 
 export default function SettlementApprovalPreview({proposalId,snapshotId,current}: {
@@ -18,7 +19,7 @@ export default function SettlementApprovalPreview({proposalId,snapshotId,current
     let cancelled = false;
     void (async () => {
       try {
-        const {data,error} = await getFulfillmentClient().rpc('admin_group_buy_settlement_approval_preview_v2',
+        const {data,error} = await getFulfillmentClient().rpc('admin_group_buy_settlement_approval_preview_v3',
           {p_proposal:proposalId,p_snapshot:snapshotId});
         if (!cancelled && !error) setApproval(data?.[0] ?? null);
       } catch {
@@ -40,7 +41,7 @@ export default function SettlementApprovalPreview({proposalId,snapshotId,current
       const ids = {p_proposal:proposalId,p_snapshot:snapshotId};
       const {error} = await client.rpc('admin_approve_group_buy_settlement_preview_v2',{...ids,p_note:note});
       if (error) throw error;
-      const receipt = await client.rpc('admin_group_buy_settlement_approval_preview_v2',ids);
+      const receipt = await client.rpc('admin_group_buy_settlement_approval_preview_v3',ids);
       if (!receipt.error && receipt.data?.[0]) setApproval(receipt.data[0]);
       setMessage(receipt.error ? '已記錄核准驗收，請重新讀取快照查閱紀錄。' : '已記錄結算核准驗收。');
     } catch (error) {
@@ -48,6 +49,37 @@ export default function SettlementApprovalPreview({proposalId,snapshotId,current
       setMessage(code === 'group_buy_settlement_approval_snapshot_stale'
         ? '快照已過時，請重新查核並保存最新快照。'
         : '無法確認核准驗收結果。請保留原說明重試或重新查詢。');
+    } finally {
+      active.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function recordPayout(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (active.current || !current || !approval?.payout_enabled) return;
+    const fields = new FormData(event.currentTarget);
+    const amount = Number(fields.get('amount'));
+    const reference = String(fields.get('reference') ?? '').trim();
+    active.current = true;
+    setBusy(true);
+    setMessage('');
+    try {
+      const client = getFulfillmentClient();
+      const ids = {p_proposal:proposalId,p_snapshot:snapshotId};
+      const {error} = await client.rpc('admin_confirm_group_buy_payout_preview_v2',{
+        ...ids,p_amount:amount,p_reference:reference,
+      });
+      if (error) throw error;
+      const receipt = await client.rpc('admin_group_buy_settlement_approval_preview_v3',ids);
+      if (!receipt.error && receipt.data?.[0]) setApproval(receipt.data[0]);
+      setMessage(receipt.error ? '已記錄撥款驗收，請重新讀取快照。' : '已記錄撥款驗收。');
+    } catch (error) {
+      const code = (error as {message?:string;code?:string});
+      setMessage(code.message === 'group_buy_payout_preview_amount_mismatch' ? '測試撥款金額須等於核准的商品淨額。'
+        : code.message === 'group_buy_settlement_approval_snapshot_stale' ? '快照已過時，請重新查核。'
+        : code.code === '23505' ? '此測試交易識別碼已使用。'
+        : '無法確認撥款驗收結果。請保留原資料重試或重新查詢。');
     } finally {
       active.current = false;
       setBusy(false);
@@ -65,6 +97,18 @@ export default function SettlementApprovalPreview({proposalId,snapshotId,current
       <label>核准驗收說明<textarea name="note" required maxLength={2000} disabled={busy}/></label>
       <button disabled={busy}>記錄結算核准驗收</button>
     </form>}
+    {approval.payout_confirmed_at ? <dl>
+      <dt>撥款驗收時間</dt><dd>{time.format(new Date(approval.payout_confirmed_at))}</dd>
+      <dt>測試商品撥款金額</dt><dd>NT$ {approval.payout_amount}</dd>
+      <dt>測試交易識別碼</dt><dd style={{overflowWrap:'anywhere'}}>{approval.payout_reference}</dd>
+    </dl> : current && approval.payout_enabled && (
+      <form className="partnerComposerGrid" onSubmit={event => void recordPayout(event)}>
+        <label>測試商品撥款金額<input name="amount" type="number" required min="0.01" step="0.01" disabled={busy}/></label>
+        <label>測試交易識別碼<input name="reference" required pattern={String.raw`TEST-[A-Za-z0-9_\-]{1,64}`}
+          maxLength={69} placeholder="TEST- 開頭" disabled={busy}/></label>
+        <button disabled={busy}>記錄撥款驗收</button>
+      </form>
+    )}
     {message && <p role="status">{message}</p>}
   </section>;
 }
