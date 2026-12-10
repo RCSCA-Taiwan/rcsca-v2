@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(190);
+select plan(199);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -228,6 +228,34 @@ select is(((private.group_buy_formal_settlement_review_v2('f2000000-0000-4000-80
 select is(((private.group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')->>'shipping_balance'))::numeric,10::numeric,'shipping receipts and refunds remain separate');
 select is((private.group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')->>'verified_order_count'),'1','paid preview orders are excluded');
 select is((private.group_buy_formal_settlement_review_v2('f2000000-0000-4000-8000-000000000042')->>'eligible_order_count'),'1','partially refunded and cleared order counts once');
+insert into public.admin_roles(user_id,role_key) values ('f1000000-0000-4000-8000-000000000003','admin');
+select set_config('test.negative_proposal','f2000000-0000-4000-8000-000000000042',true);
+select set_config('test.negative_review',public.admin_group_buy_formal_settlement_review_v2(current_setting('test.negative_proposal')::uuid)::text,true);
+select throws_ok($q$select public.admin_record_group_buy_negative_balance_preview_v2(current_setting('test.negative_proposal')::uuid,current_setting('test.negative_review')::jsonb,'Fixture evidence')$q$,
+ 'P0001','group_buy_settlement_approval_preview_closed','negative review requires the preview gate');
+insert into private.group_buy_settlement_approval_preview_campaigns_v2 values (current_setting('test.negative_proposal')::uuid);
+select throws_ok($q$select public.admin_record_group_buy_negative_balance_preview_v2(current_setting('test.negative_proposal')::uuid,'{}','Fixture evidence')$q$,
+ 'P0001','group_buy_negative_balance_review_changed','negative review rejects stale review data');
+select throws_ok($q$select public.admin_record_group_buy_negative_balance_preview_v2(current_setting('test.negative_proposal')::uuid,current_setting('test.negative_review')::jsonb,'  ')$q$,
+ 'P0001','group_buy_negative_balance_note_required','negative review requires evidence');
+select set_config('test.negative_receipt',public.admin_record_group_buy_negative_balance_preview_v2(current_setting('test.negative_proposal')::uuid,
+ current_setting('test.negative_review')::jsonb,'Fixture evidence')::text,true);
+select is(public.admin_record_group_buy_negative_balance_preview_v2(current_setting('test.negative_proposal')::uuid,
+ current_setting('test.negative_review')::jsonb,'Fixture evidence')::text,current_setting('test.negative_receipt'),'identical submission returns the original receipt');
+select throws_ok($q$select public.admin_record_group_buy_negative_balance_preview_v2(current_setting('test.negative_proposal')::uuid,current_setting('test.negative_review')::jsonb,'Changed evidence')$q$,
+ 'P0001','group_buy_negative_balance_already_recorded','recorded evidence is immutable');
+select is((select product_net from public.admin_group_buy_negative_balance_preview_v2(current_setting('test.negative_proposal')::uuid,
+ current_setting('test.negative_review')::jsonb) where matches_current),-2000::numeric,'authorized staff sees the matching negative balance receipt');
+select throws_ok($q$select public.admin_capture_group_buy_settlement_snapshot_v2(current_setting('test.negative_proposal')::uuid,gen_random_uuid(),current_setting('test.negative_review')::jsonb)$q$,
+ 'P0001','group_buy_settlement_snapshot_held','recording the evidence preserves the snapshot hold');
+select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+select throws_ok($q$select public.admin_group_buy_negative_balance_preview_v2(current_setting('test.negative_proposal')::uuid,
+ current_setting('test.negative_review')::jsonb)$q$,'P0001','group_buy_settlement_staff_required','buyer cannot read review evidence');
+select throws_ok($q$select public.admin_record_group_buy_negative_balance_preview_v2(current_setting('test.negative_proposal')::uuid,
+ current_setting('test.negative_review')::jsonb,'Fixture evidence')$q$,'P0001','group_buy_settlement_staff_required','buyer cannot record review evidence');
+select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
+delete from public.admin_roles where user_id='f1000000-0000-4000-8000-000000000003' and role_key='admin';
+
 insert into public.group_buy_v2_orders(id,proposal_id,buyer_id,request_id,quantity,unit_price,shipping_fee,
  expires_at,status,paid_at,verified_by,payment_reference,shipped_at,delivered_at,dispute_window_closed_at)
 values ('f5100000-0000-4000-8000-000000000040','f2000000-0000-4000-8000-000000000042','f1000000-0000-4000-8000-000000000002','f4400000-0000-4000-8000-000000000020',

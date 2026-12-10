@@ -882,6 +882,41 @@ try {
     where proposal_id='${zeroCampaign}' and snapshot_id='${zeroSnapshot}' and amount=0 and reference is null;`)).toBe('1');
   expect(sql(`select count(*) from public.group_buy_v2_settlements where proposal_id='${zeroCampaign}';`)).toBe('0');
   console.log('PASS: mobile zero merchandise payout closure without bank reference');
+  const negativeCampaign=randomUUID(), negativeOrder=randomUUID(), negativeTitle='Synthetic negative merchandise balance';
+  sql(`insert into public.group_buy_proposals_v2(
+      id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,
+      scheduled_week,weekly_slot,status,proposer_category,required_reward_item_quantity,fee_base_snapshot,fee_per_order_snapshot
+    ) values ('${negativeCampaign}','${historyMember.id}','${negativeTitle}',100,50,50,'Fixture delivery','Fixture return',
+      '2099-03-09',2,'closed','individual_member',2,1000,0);
+    insert into public.group_buy_v2_orders(
+      id,proposal_id,buyer_id,request_id,quantity,unit_price,shipping_fee,expires_at,status,
+      paid_at,verified_by,payment_reference,shipped_at,delivered_at
+    ) values ('${negativeOrder}','${negativeCampaign}','${historyMember.id}','${randomUUID()}',10,50,120,
+      now()+interval '1 hour','delivered',now()-interval '4 days','${historyAdmin.id}',
+      'fixture-bank-${negativeOrder}',now()-interval '3 days',now()-interval '1 day');
+    select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
+    select private.group_buy_record_delivery_clearance_v2('${negativeOrder}','${randomUUID()}','Synthetic clearance');`);
+  await loadSettlementCampaigns.click();
+  const negativeCampaignButton=historyAdminPage.getByRole('button',{name:negativeTitle,exact:true});
+  const negativePanel=historyAdminPage.getByRole('region',{name:'負額人工核對驗收'});
+  await negativeCampaignButton.click();
+  await expect(settlementDetails).toContainText('商品淨額為負，須人工核對');
+  await expect(negativePanel).toHaveCount(0);
+  sql(`insert into private.group_buy_settlement_approval_preview_campaigns_v2 values('${negativeCampaign}');`);
+  await negativeCampaignButton.click();
+  await negativePanel.getByLabel('負額核對說明').fill('Synthetic manual review, retain hold');
+  await negativePanel.getByRole('button',{name:'記錄負額人工核對驗收',exact:true}).click();
+  await expect(negativePanel).toContainText('Synthetic manual review, retain hold');
+  await negativeCampaignButton.click();
+  await expect(negativePanel).toContainText('NT$ -500');
+  await expect(negativePanel.getByRole('button')).toHaveCount(0);
+  await expect(settlementDetails.getByRole('button',{name:'保存結算快照',exact:true})).toHaveCount(0);
+  expect(sql(`select count(*) from private.group_buy_negative_balance_reviews_v2
+    where proposal_id='${negativeCampaign}' and recorded_by='${historyAdmin.id}';`)).toBe('1');
+  expect(sql(`select count(*) from public.group_buy_v2_settlements where proposal_id='${negativeCampaign}';`)).toBe('0');
+  expect(sql(`select count(*) from private.group_buy_payout_confirmation_previews_v2 where proposal_id='${negativeCampaign}';`)).toBe('0');
+  console.log('PASS: mobile negative merchandise review evidence preserves settlement hold');
+
   sql(`delete from public.group_buy_v2_staff_permissions where user_id='${historyAdmin.id}' and permission='confirm_payout';`);
   console.log('PASS: mobile settlement approval and payout evidence preview excluding shipping and operational settlement');
   sql(`delete from public.group_buy_v2_staff_permissions where user_id='${historyAdmin.id}' and permission='approve_settlement';`);
