@@ -253,6 +253,7 @@ select throws_ok($q$select public.admin_group_buy_negative_balance_preview_v2(cu
  current_setting('test.negative_review')::jsonb)$q$,'P0001','group_buy_settlement_staff_required','buyer cannot read review evidence');
 select throws_ok($q$select public.admin_record_group_buy_negative_balance_preview_v2(current_setting('test.negative_proposal')::uuid,
  current_setting('test.negative_review')::jsonb,'Fixture evidence')$q$,'P0001','group_buy_settlement_staff_required','buyer cannot record review evidence');
+delete from private.group_buy_settlement_approval_preview_campaigns_v2 where proposal_id=current_setting('test.negative_proposal')::uuid;
 select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
 delete from public.admin_roles where user_id='f1000000-0000-4000-8000-000000000003' and role_key='admin';
 
