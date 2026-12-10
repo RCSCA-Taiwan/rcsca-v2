@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(166);
+select plan(175);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -452,5 +452,32 @@ reset role;
 select is((select count(*) from public.group_buy_v2_order_events
  where order_id='f5100000-0000-4000-8000-000000000004' and event='bank_verified'),1::bigint,
  'bank verification marks payment once');
+create function pg_temp.approve_preview(p_snapshot text default current_setting('test.second_formal_snapshot'),p_note text default 'Checked agreed amounts')
+returns uuid language sql as $$
+ select public.admin_approve_group_buy_settlement_preview_v2('f2000000-0000-4000-8000-000000000042',p_snapshot::uuid,p_note);
+$$;
+select ok(not has_function_privilege('anon','public.admin_approve_group_buy_settlement_preview_v2(uuid,uuid,text)','EXECUTE'),
+ 'anonymous accounts cannot approve snapshots');
+set local role authenticated;
+select throws_ok('select pg_temp.approve_preview()','P0001','group_buy_settlement_approval_preview_closed',
+ 'approval disabled by default even for settlement staff');
+reset role;
+insert into private.group_buy_settlement_approval_preview_campaigns_v2 values ('f2000000-0000-4000-8000-000000000042');
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+select throws_ok('select pg_temp.approve_preview()','P0001','group_buy_settlement_staff_required','admin without grant cannot approve');
+select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
+select throws_ok($q$select pg_temp.approve_preview(current_setting('test.formal_snapshot'))$q$,
+ 'P0001','group_buy_settlement_approval_snapshot_stale','superseded snapshot cannot be approved');
+select is(pg_temp.approve_preview(),current_setting('test.second_formal_snapshot')::uuid,'staff approves the current review');
+select is(pg_temp.approve_preview(),current_setting('test.second_formal_snapshot')::uuid,'identical approval retries');
+select throws_ok($q$select pg_temp.approve_preview(p_note=>'Different note')$q$,
+ 'P0001','group_buy_settlement_preview_already_approved','approval evidence is immutable');
+select is((select note from public.admin_group_buy_settlement_approval_preview_v2(
+ 'f2000000-0000-4000-8000-000000000042',current_setting('test.second_formal_snapshot')::uuid)),
+ 'Checked agreed amounts','approval evidence can be reloaded');
+reset role;
+select is((select count(*) from public.group_buy_v2_settlements where proposal_id='f2000000-0000-4000-8000-000000000042'),
+ 0::bigint,'approval preview creates no operational settlement');
 select * from finish();
 rollback;

@@ -825,6 +825,18 @@ try {
   console.log('PASS: mobile settlement snapshot history shows original amounts after a newer snapshot without creating a settlement');
 
 
+  await expect(snapshotPanel.getByRole('button',{name:'記錄結算核准驗收',exact:true})).toHaveCount(0);
+  sql(`insert into private.group_buy_settlement_approval_preview_campaigns_v2 values('${settlementCampaign}');`);
+  await settlementCampaignButton.click();
+  const approvalPanel=snapshotPanel.getByRole('region',{name:'結算核准驗收',exact:true});
+  await approvalPanel.getByLabel('核准驗收說明',{exact:true}).fill('Synthetic snapshot reviewed');
+  await approvalPanel.getByRole('button',{name:'記錄結算核准驗收',exact:true}).click();
+  await expect(approvalPanel.getByRole('status')).toHaveText('已記錄結算核准驗收。');
+  await settlementCampaignButton.click();
+  await expect(approvalPanel).toContainText('Synthetic snapshot reviewed');
+  expect(sql(`select count(*) from private.group_buy_settlement_approval_previews_v2 where snapshot_id='${secondSnapshot}';`)).toBe('1');
+  expect(sql(`select count(*) from public.group_buy_v2_settlements where proposal_id='${settlementCampaign}';`)).toBe('0');
+  console.log('PASS: mobile settlement snapshot approval preview without operational settlement or payout');
   sql(`delete from public.group_buy_v2_staff_permissions where user_id='${historyAdmin.id}' and permission='approve_settlement';`);
   await loadSettlementCampaigns.click();
   await expect(historyAdminPage.getByText('無法讀取檔次，請確認管理員帳號具有團購結算權限後重試。',{exact:true})).toBeVisible();
