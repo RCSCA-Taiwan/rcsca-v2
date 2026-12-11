@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(266);
+select plan(270);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -776,6 +776,18 @@ select is((select product_net from public.admin_group_buy_negative_balance_previ
  current_setting('test.negative_linked_review')::jsonb) where matches_current),-1::numeric,'manual review uses the balance after deductions');
 select throws_ok($q$select public.admin_record_group_buy_negative_balance_preview_v2('f2000000-0000-4000-8000-000000000091',
  '{}'::jsonb,'Stale review')$q$,'P0001','group_buy_negative_balance_review_changed','stale negative basis is rejected');
+select results_eq(
+ $q$select product_net,deduction_snapshot_id,note from public.admin_group_buy_negative_balance_history_v2('f2000000-0000-4000-8000-000000000091',0)$q$,
+ $e$select -1::numeric,current_setting('test.negative_linked_snapshot')::uuid,'Fixture linked negative review'::text$e$,
+ 'history includes the saved deduction snapshot and negative amount');
+select is((select count(*) from public.admin_group_buy_negative_balance_history_v2('f2000000-0000-4000-8000-000000000090',0)),
+ 0::bigint,'negative history is scoped to the selected campaign');
+select throws_ok($q$select public.admin_group_buy_negative_balance_history_v2('f2000000-0000-4000-8000-000000000091',-1)$q$,
+ 'P0001','group_buy_settlement_invalid_page','negative history rejects invalid offsets');
+select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+select throws_ok($q$select public.admin_group_buy_negative_balance_history_v2('f2000000-0000-4000-8000-000000000091',0)$q$,
+ 'P0001','group_buy_settlement_staff_required','unprivileged actor cannot read negative review history');
+select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
 select throws_ok($q$select public.admin_confirm_group_buy_payout_preview_v2('f2000000-0000-4000-8000-000000000091',
  current_setting('test.negative_linked_snapshot')::uuid,0,null)$q$,'P0001','group_buy_payout_preview_negative_balance',
  'negative calculated payout cannot be closed as zero');

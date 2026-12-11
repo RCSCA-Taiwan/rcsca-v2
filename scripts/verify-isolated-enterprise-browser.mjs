@@ -1107,6 +1107,18 @@ try {
   await expect(approvalPanel.getByRole('button',{name:/記錄.*驗收/})).toHaveCount(0);
   expect(sql(`select count(*) from private.group_buy_payout_confirmation_previews_v2 where proposal_id='${linkedNegativeCampaign}';`)).toBe('0');
   console.log('PASS: mobile linked deduction negative balance can be reviewed while payout stays held');
+  sql(`select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
+    select private.group_buy_record_shipping_reconciliation_v2('${linkedNegativeCampaign}','${randomUUID()}',120,0,'New shipping reconciliation');`);
+  await linkedNegativeButton.click();
+  await expect(snapshotPanel).toContainText('與目前查核不同，須重新確認');
+  await expect(negativePanel).toHaveCount(0);
+  const negativeHistory=settlementDetails.getByRole('region',{name:'歷次負額核對紀錄',exact:true});
+  await negativeHistory.getByText('歷次負額核對紀錄',{exact:true}).click();
+  const historicalReview=negativeHistory.getByRole('listitem');
+  await expect(historicalReview).toContainText('Synthetic deduction review, retain hold');
+  await expect(historicalReview).toContainText('代扣後商品淨額');
+  await expect(historicalReview).toContainText('結算快照編號');
+  console.log('PASS: mobile negative balance history preserves deduction review after the snapshot becomes stale');
 
   sql(`delete from public.group_buy_v2_staff_permissions where user_id='${historyAdmin.id}' and permission='confirm_payout';`);
   console.log('PASS: mobile settlement approval and payout evidence preview excluding shipping and operational settlement');

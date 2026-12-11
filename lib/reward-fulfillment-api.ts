@@ -32,6 +32,7 @@ type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Fun
  admin_group_buy_settlement_approval_preview_v4:{Args:{p_proposal:string;p_snapshot:string};Returns:{approval_enabled:boolean;approved_at:string|null;note:string|null;payout_enabled:boolean;payout_confirmed_at:string|null;payout_amount:number|null;payout_reference:string|null;expected_payout_amount:number|null}[]};
  admin_group_buy_settlement_approval_preview_v3:{Args:{p_proposal:string;p_snapshot:string};Returns:{approval_enabled:boolean;approved_at:string|null;note:string|null;payout_enabled:boolean;payout_confirmed_at:string|null;payout_amount:number|null;payout_reference:string|null}[]};
  admin_confirm_group_buy_payout_preview_v2:{Args:{p_proposal:string;p_snapshot:string;p_amount:number;p_reference:string};Returns:string};
+ admin_group_buy_negative_balance_history_v2:{Args:{p_proposal:string;p_offset:number};Returns:{id:string;recorded_at:string;product_net:number;deduction_snapshot_id:string|null;note:string}[]};
  admin_group_buy_negative_balance_preview_v2:{Args:{p_proposal:string;p_expected_review:Json};Returns:{recorded_at:string|null;note:string|null;product_net:number|null;matches_current:boolean}[]};
  admin_record_group_buy_negative_balance_preview_v2:{Args:{p_proposal:string;p_expected_review:Json;p_note:string};Returns:string};
  admin_approve_group_buy_settlement_preview_v2:{Args:{p_proposal:string;p_snapshot:string;p_note:string};Returns:string};
