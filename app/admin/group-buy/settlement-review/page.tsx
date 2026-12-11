@@ -169,7 +169,7 @@ export default function GroupBuyFormalSettlementPage() {
           </dl>
           <AgreedDeductionPreview key={`deduction-${selection.campaign.id}`} proposalId={selection.campaign.id}
             snapshotId={snapshot?.id ?? null} current={snapshot?.matches_current_review ?? false} />
-          {review.status === 'negative' && <NegativeBalancePreview proposalId={selection.campaign.id}
+          {(review.status === 'negative' || snapshot?.matches_current_review) && <NegativeBalancePreview proposalId={selection.campaign.id}
             review={review as unknown as Json} disabled={busy}
             onRecorded={() => loadReview(selection.campaign, '已記錄負額人工核對驗收。')} />}
           <DeliveryClearanceHistory key={`clearance-${selection.campaign.id}`} proposalId={selection.campaign.id} disabled={busy} />

@@ -58,7 +58,7 @@ export default function NegativeBalancePreview({proposalId,review,disabled,onRec
   if (!receipt && !message) return null;
   return <section aria-label="負額人工核對驗收">
     <h3>負額人工核對驗收</h3>
-    <p>商品淨額為負，結算暫停。可登錄人工核對說明，檔次仍維持暫停。</p>
+    <p>商品淨額為負，須人工核對。可登錄核對說明，撥款仍維持暫停。</p>
     {receipt?.recorded_at && <dl>
       <dt>核對時間（台灣時間）</dt>
       <dd><time dateTime={receipt.recorded_at}>{taipeiTime.format(new Date(receipt.recorded_at))}</time></dd>

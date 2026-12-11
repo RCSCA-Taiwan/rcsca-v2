@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(263);
+select plan(266);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -765,6 +765,17 @@ select public.admin_approve_group_buy_settlement_preview_v2('f2000000-0000-4000-
 select is((select payout_enabled from public.admin_group_buy_settlement_approval_preview_v4(
  'f2000000-0000-4000-8000-000000000091',current_setting('test.negative_linked_snapshot')::uuid)),false,
  'negative calculated payout cannot be confirmed in the UI');
+select set_config('test.negative_linked_review',public.admin_group_buy_formal_settlement_review_v2(
+ 'f2000000-0000-4000-8000-000000000091')::text,true);
+select set_config('test.negative_linked_receipt',public.admin_record_group_buy_negative_balance_preview_v2(
+ 'f2000000-0000-4000-8000-000000000091',current_setting('test.negative_linked_review')::jsonb,'Fixture linked negative review')::text,true);
+select is(public.admin_record_group_buy_negative_balance_preview_v2('f2000000-0000-4000-8000-000000000091',
+ current_setting('test.negative_linked_review')::jsonb,'Fixture linked negative review')::text,
+ current_setting('test.negative_linked_receipt'),'linked negative evidence retries without duplicating review');
+select is((select product_net from public.admin_group_buy_negative_balance_preview_v2('f2000000-0000-4000-8000-000000000091',
+ current_setting('test.negative_linked_review')::jsonb) where matches_current),-1::numeric,'manual review uses the balance after deductions');
+select throws_ok($q$select public.admin_record_group_buy_negative_balance_preview_v2('f2000000-0000-4000-8000-000000000091',
+ '{}'::jsonb,'Stale review')$q$,'P0001','group_buy_negative_balance_review_changed','stale negative basis is rejected');
 select throws_ok($q$select public.admin_confirm_group_buy_payout_preview_v2('f2000000-0000-4000-8000-000000000091',
  current_setting('test.negative_linked_snapshot')::uuid,0,null)$q$,'P0001','group_buy_payout_preview_negative_balance',
  'negative calculated payout cannot be closed as zero');

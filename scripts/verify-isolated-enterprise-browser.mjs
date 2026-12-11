@@ -1071,6 +1071,42 @@ try {
   expect(sql(`select count(*) from public.group_buy_v2_settlements where proposal_id='${negativeCampaign}';`)).toBe('0');
   expect(sql(`select count(*) from private.group_buy_payout_confirmation_previews_v2 where proposal_id='${negativeCampaign}';`)).toBe('0');
   console.log('PASS: mobile negative merchandise review evidence preserves settlement hold');
+  const linkedNegativeCampaign=randomUUID(), linkedNegativeOrder=randomUUID();
+  const linkedNegativeTitle='Synthetic deduction-induced negative payout';
+  sql(`insert into public.group_buy_proposals_v2(
+      id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,
+      scheduled_week,weekly_slot,status,proposer_category,required_reward_item_quantity,fee_base_snapshot,fee_per_order_snapshot
+    ) select '${linkedNegativeCampaign}',proposer_user_id,'${linkedNegativeTitle}',retail_price,group_price,quantity_limit,
+      fulfillment_terms,return_terms,scheduled_week,3,status,proposer_category,required_reward_item_quantity,
+      fee_base_snapshot,fee_per_order_snapshot from public.group_buy_proposals_v2 where id='${zeroCampaign}';
+    insert into public.group_buy_v2_orders(
+      id,proposal_id,buyer_id,request_id,quantity,unit_price,shipping_fee,expires_at,status,
+      paid_at,verified_by,payment_reference,shipped_at,delivered_at
+    ) select '${linkedNegativeOrder}','${linkedNegativeCampaign}',buyer_id,'${randomUUID()}',21,unit_price,shipping_fee,
+      expires_at,status,paid_at,verified_by,'fixture-bank-${linkedNegativeOrder}',shipped_at,delivered_at
+      from public.group_buy_v2_orders where id='${zeroOrder}';
+    insert into private.group_buy_settlement_approval_preview_campaigns_v2 values('${linkedNegativeCampaign}');
+    select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
+    select private.group_buy_record_delivery_clearance_v2('${linkedNegativeOrder}','${randomUUID()}','Synthetic clearance');
+    select private.group_buy_record_shipping_reconciliation_v2('${linkedNegativeCampaign}','${randomUUID()}',120,0,'Synthetic shipping');
+    select set_config('test.linked_snapshot',private.group_buy_capture_formal_settlement_snapshot_v2(
+      '${linkedNegativeCampaign}','${randomUUID()}')::text,false);
+    select public.admin_link_group_buy_deduction_snapshot_preview_v2('${linkedNegativeCampaign}',current_setting('test.linked_snapshot')::uuid,
+      public.admin_record_group_buy_agreed_deduction_evidence_preview_v2('${linkedNegativeCampaign}','${randomUUID()}',51,50,120,'Synthetic agreement'));
+    select public.admin_approve_group_buy_settlement_preview_v2(
+      '${linkedNegativeCampaign}',current_setting('test.linked_snapshot')::uuid,'Synthetic approved snapshot with held payout');`);
+  await loadSettlementCampaigns.click();
+  const linkedNegativeButton=historyAdminPage.getByRole('button',{name:linkedNegativeTitle,exact:true});
+  await linkedNegativeButton.click();
+  await negativePanel.getByLabel('負額核對說明').fill('Synthetic deduction review, retain hold');
+  await negativePanel.getByRole('button',{name:'記錄負額人工核對驗收',exact:true}).click();
+  await expect(negativePanel).toContainText('Synthetic deduction review, retain hold');
+  await linkedNegativeButton.click();
+  await expect(negativePanel).toContainText('NT$ -1');
+  await expect(approvalPanel).toContainText('代扣後商品淨額為負，須人工核對。');
+  await expect(approvalPanel.getByRole('button',{name:/記錄.*驗收/})).toHaveCount(0);
+  expect(sql(`select count(*) from private.group_buy_payout_confirmation_previews_v2 where proposal_id='${linkedNegativeCampaign}';`)).toBe('0');
+  console.log('PASS: mobile linked deduction negative balance can be reviewed while payout stays held');
 
   sql(`delete from public.group_buy_v2_staff_permissions where user_id='${historyAdmin.id}' and permission='confirm_payout';`);
   console.log('PASS: mobile settlement approval and payout evidence preview excluding shipping and operational settlement');
