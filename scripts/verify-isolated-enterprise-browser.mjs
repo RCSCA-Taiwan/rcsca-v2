@@ -993,6 +993,8 @@ try {
   await expect(approvalPanel.getByRole('button',{name:'記錄撥款驗收',exact:true})).toHaveCount(0);
   sql(`insert into public.group_buy_v2_staff_permissions(user_id,permission) values('${historyAdmin.id}','confirm_payout');`);
   await settlementCampaignButton.click();
+  const payoutReceiptButton=approvalPanel.getByRole('button',{name:'下載撥款驗收紀錄 CSV',exact:true});
+  await expect(payoutReceiptButton).toHaveCount(0);
   await approvalPanel.getByLabel('測試商品撥款金額',{exact:true}).fill('600');
   await approvalPanel.getByLabel('測試交易識別碼',{exact:true}).fill('TEST-mobile-payout');
   await approvalPanel.getByRole('button',{name:'記錄撥款驗收',exact:true}).click();
@@ -1003,6 +1005,27 @@ try {
   await expect(approvalPanel.getByRole('status')).toHaveText('已記錄撥款驗收。');
   await settlementCampaignButton.click();
   await expect(approvalPanel).toContainText('TEST-mobile-payout');
+  async function downloadPayoutReceipt(expectedSnapshot) {
+    const downloadPromise=historyAdminPage.waitForEvent('download');
+    await payoutReceiptButton.click();
+    const download=await downloadPromise;
+    expect(download.suggestedFilename()).toBe(`group-buy-payout-preview-${expectedSnapshot}.csv`);
+    const stream=await download.createReadStream();
+    if(!stream)throw new Error('Payout receipt CSV download missing');
+    const chunks=[];
+    for await(const chunk of stream)chunks.push(chunk);
+    const csv=Buffer.concat(chunks).toString('utf8');
+    expect(csv[0]).toBe('\uFEFF');
+    const entries=new Map(parseCSVMatrix(csv.slice(1)));
+    expect(entries.get('快照編號')).toBe(expectedSnapshot);
+    expect(entries.get('驗收時間（ISO 8601）')).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    return entries;
+  }
+  const positivePayoutReceipt=await downloadPayoutReceipt(secondSnapshot);
+  expect(positivePayoutReceipt.get('檔次編號')).toBe(settlementCampaign);
+  expect(positivePayoutReceipt.get('驗收方式')).toBe('測試撥款');
+  expect(positivePayoutReceipt.get('測試商品撥款金額')).toBe('539.5');
+  expect(positivePayoutReceipt.get('測試交易識別碼')).toBe('TEST-mobile-payout');
   expect(sql(`select count(*) from private.group_buy_payout_confirmation_previews_v2
     where proposal_id='${settlementCampaign}' and snapshot_id='${secondSnapshot}' and amount=539.50;`)).toBe('1');
   expect(sql(`select count(*) from public.group_buy_v2_settlements where proposal_id='${settlementCampaign}';`)).toBe('0');
@@ -1033,6 +1056,12 @@ try {
   await expect(approvalPanel.getByRole('status')).toHaveText('已記錄商品零額結案驗收。');
   await zeroCampaignButton.click();
   await expect(approvalPanel).toContainText('商品零額，無銀行交易');
+  const zeroPayoutReceipt=await downloadPayoutReceipt(zeroSnapshot);
+  expect(zeroPayoutReceipt.get('檔次編號')).toBe(zeroCampaign);
+  expect(zeroPayoutReceipt.get('驗收方式')).toBe('商品零額，無銀行交易');
+  expect(zeroPayoutReceipt.get('測試商品撥款金額')).toBe('0');
+  expect(zeroPayoutReceipt.get('測試交易識別碼')).toBe('');
+  console.log('PASS: mobile payout receipt CSV preserves confirmed positive and zero amounts');
   expect(sql(`select count(*) from private.group_buy_payout_confirmation_previews_v2
     where proposal_id='${zeroCampaign}' and snapshot_id='${zeroSnapshot}' and amount=0 and reference is null;`)).toBe('1');
   expect(sql(`select count(*) from public.group_buy_v2_settlements where proposal_id='${zeroCampaign}';`)).toBe('0');

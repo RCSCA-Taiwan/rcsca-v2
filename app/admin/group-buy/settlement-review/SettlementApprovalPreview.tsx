@@ -1,6 +1,7 @@
 'use client';
 
 import {useEffect, useRef, useState, type FormEvent} from 'react';
+import {csvCell} from '../../../../lib/spreadsheet-csv.mjs';
 import {getFulfillmentClient} from '../../../../lib/reward-fulfillment-api';
 
 type Approval = {approval_enabled:boolean;approved_at:string|null;note:string|null;payout_enabled:boolean;
@@ -87,6 +88,31 @@ export default function SettlementApprovalPreview({proposalId,snapshotId,current
     }
   }
 
+  function downloadPayoutReceipt() {
+    if (!approval?.payout_confirmed_at || approval.payout_amount === null) return;
+    const rows = [
+      ['項目','封閉驗收紀錄'],
+      ['檔次編號',proposalId],
+      ['快照編號',snapshotId],
+      ['驗收方式',approval.payout_amount === 0 ? '商品零額，無銀行交易' : '測試撥款'],
+      ['驗收時間（ISO 8601）',approval.payout_confirmed_at],
+      ['幣別','TWD'],
+      ['測試商品撥款金額',approval.payout_amount],
+      ['測試交易識別碼',approval.payout_reference],
+    ];
+    const csv = '\uFEFF' + rows.map(row => row.map(value =>
+      typeof value === 'number' ? String(value) : csvCell(value)
+    ).join(',')).join('\r\n') + '\r\n';
+    const url = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `group-buy-payout-preview-${snapshotId}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url),1000);
+  }
+
   if (!approval?.approved_at && (!approval?.approval_enabled || !current)) return null;
   const expected = approval.expected_payout_amount;
   return <section aria-label="結算核准驗收">
@@ -101,13 +127,15 @@ export default function SettlementApprovalPreview({proposalId,snapshotId,current
       <label>核准驗收說明<textarea name="note" required maxLength={2000} disabled={busy}/></label>
       <button disabled={busy}>記錄結算核准驗收</button>
     </form>}
-    {approval.payout_confirmed_at ? <dl>
+    {approval.payout_confirmed_at ? <><dl>
       <dt>撥款驗收時間</dt><dd>{time.format(new Date(approval.payout_confirmed_at))}</dd>
       <dt>測試商品撥款金額</dt><dd>NT$ {approval.payout_amount}</dd>
       {approval.payout_reference
         ? <><dt>測試交易識別碼</dt><dd style={{overflowWrap:'anywhere'}}>{approval.payout_reference}</dd></>
         : <><dt>結案方式</dt><dd>商品零額，無銀行交易</dd></>}
-    </dl> : current && approval.payout_enabled && (
+    </dl>
+      <button type="button" onClick={downloadPayoutReceipt}>下載撥款驗收紀錄 CSV</button>
+    </> : current && approval.payout_enabled && (
       <form className="partnerComposerGrid" onSubmit={event => void recordPayout(event)}>
         {expected === 0 ? <p>商品淨額為零，運費仍獨立查核。</p> : <>
         <label>測試商品撥款金額<input name="amount" type="number" required min="0.01" step="0.01" disabled={busy}/></label>
