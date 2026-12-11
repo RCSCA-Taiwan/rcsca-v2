@@ -4,7 +4,8 @@ import {useEffect,useRef,useState,type FormEvent} from 'react';
 import NetworkTaxonomySelect from '../../components/NetworkTaxonomySelect';
 import {networkCategoryPath} from '../../../lib/network-taxonomy';
 import {useI18n} from '../../i18n';
-import {emptyEnterpriseDetails,getEnterpriseRegistrationClient,type EnterpriseDetails,type EnterpriseApplication} from '../../../lib/enterprise-registration-api';
+import {emptyEnterpriseDetails,getEnterpriseRegistrationClient,type EnterpriseDetails,type EnterpriseApplication,type RegistrationServiceCommitment} from '../../../lib/enterprise-registration-api';
+import {prepareCommunityImage} from '../../../lib/community-images';
 import './registration.css';
 
 const labels = {
@@ -19,15 +20,72 @@ const statusLabels:Record<string,string>={submitted:'已送出',under_review:'�
 
 export default function EnterpriseRegistration(){
  const {locale}=useI18n();const c=labels[locale];
- const [form,setForm]=useState<EnterpriseDetails>({...emptyEnterpriseDetails}),[step,setStep]=useState(0),[confirmed,setConfirmed]=useState(false),[application,setApplication]=useState<EnterpriseApplication|null>(null),[loading,setLoading]=useState(true),[loadFailed,setLoadFailed]=useState(false),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
+ const [sharePeriod,setSharePeriod]=useState<'quarterly'|'yearly'>('yearly'),[shareQuantity,setShareQuantity]=useState(''),[shareTiming,setShareTiming]=useState(''),[form,setForm]=useState<EnterpriseDetails>({...emptyEnterpriseDetails}),[step,setStep]=useState(0),[confirmed,setConfirmed]=useState(false),[application,setApplication]=useState<EnterpriseApplication|null>(null),[loading,setLoading]=useState(true),[loadFailed,setLoadFailed]=useState(false),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
+ const [serviceTitle,setServiceTitle]=useState(''),[serviceYear,setServiceYear]=useState(''),[serviceQuarter,setServiceQuarter]=useState('');
+ const photoDraft=useRef<{files:File[];paths:string[]}>({files:[],paths:[]});
+ const [photoCount,setPhotoCount]=useState(0);
+ const productPhotos=useRef<{files:File[];paths:string[]}>({files:[],paths:[]});
+ const [productPhotoCount,setProductPhotoCount]=useState(0);
+ const [productTitle,setProductTitle]=useState(''),[productDescription,setProductDescription]=useState(''),
+   [productYear,setProductYear]=useState(''),[productQuarter,setProductQuarter]=useState(''),[productQuantity,setProductQuantity]=useState('');
+ const [productReferenceValue,setProductReferenceValue]=useState(''),[productReferenceEvidence,setProductReferenceEvidence]=useState('');
+ const canStageProduct=form.contribution_kind==='product'||form.contribution_kind==='both';
+ function loadProduct(commitment?:EnterpriseApplication['product_commitment']){
+   setProductTitle(commitment?.title??'');
+   setProductDescription(commitment?.description??'');
+   setProductYear(commitment?String(commitment.year):'');
+   setProductQuarter(commitment?.quarter?String(commitment.quarter):'');
+   setProductQuantity(commitment?String(commitment.quantity):'');
+   setProductReferenceValue(commitment?.reference_value_twd == null ? '' : String(commitment.reference_value_twd));
+   setProductReferenceEvidence(commitment?.reference_value_evidence??'');
+   productPhotos.current={files:[],paths:[...(commitment?.photos??[])]};
+   setProductPhotoCount(productPhotos.current.paths.length);
+ }
+ const canStageService=form.contribution_kind==='service'||form.contribution_kind==='both';
+ function loadService(commitment?:RegistrationServiceCommitment|null){
+   photoDraft.current={files:[],paths:[...(commitment?.photos??[])]};
+   setPhotoCount(photoDraft.current.paths.length);
+   setServiceTitle(commitment?.title??'');
+   setServiceYear(commitment?String(commitment.year):'');
+   setServiceQuarter(commitment?.quarter?String(commitment.quarter):'');
+ }
  const lock=useRef(false),request=useRef<string|null>(null),loadVersion=useRef(0);
- async function load(){const version=++loadVersion.current;setLoading(true);setLoadFailed(false);try{const s=getEnterpriseRegistrationClient();const {data:{user},error:authError}=await s.auth.getUser();if(authError||!user)throw new Error(c.login);const {data,error}=await s.from('enterprise_applications').select('*').eq('requester_user_id',user.id).order('created_at',{ascending:false}).limit(1).maybeSingle();if(error)throw error;if(version!==loadVersion.current)return;if(data){const values={...emptyEnterpriseDetails};for(const key of Object.keys(values) as (keyof EnterpriseDetails)[]){const value=data[key as keyof typeof data];if(typeof value==='string'&&typeof values[key]==='string')Object.assign(values,{[key]:value});}values.professional_codes=Array.isArray(data.professional_codes)?data.professional_codes.filter((value):value is string=>typeof value==='string'):[];values.network_public_consent=data.network_public_consent===true;setForm(values);setApplication(data as unknown as EnterpriseApplication);}else{setForm({...emptyEnterpriseDetails,contact_email:user.email||''});setApplication(null)}request.current=null;setConfirmed(false);setMessage('')}catch{if(version===loadVersion.current)setLoadFailed(true)}finally{if(version===loadVersion.current)setLoading(false)}}
+ async function load(){const version=++loadVersion.current;setLoading(true);setLoadFailed(false);try{const s=getEnterpriseRegistrationClient();const {data:{user},error:authError}=await s.auth.getUser();if(authError||!user)throw new Error(c.login);const {data,error}=await s.from('enterprise_applications').select('*').eq('requester_user_id',user.id).order('created_at',{ascending:false}).limit(1).maybeSingle();if(error)throw error;if(version!==loadVersion.current)return;if(data){loadService(data.service_commitment);loadProduct(data.product_commitment);const values={...emptyEnterpriseDetails};for(const key of Object.keys(values) as (keyof EnterpriseDetails)[]){const value=data[key as keyof typeof data];if(typeof value==='string'&&typeof values[key]==='string')Object.assign(values,{[key]:value});}values.professional_codes=Array.isArray(data.professional_codes)?data.professional_codes.filter((value):value is string=>typeof value==='string'):[];values.network_public_consent=data.network_public_consent===true;const existingDescription=values.contribution_description;const match=existingDescription.match(/^共享內容：([\s\S]*?)\n承諾週期：(季度|年度)\n每期預計數量：(\d+)\n預計提供時間：([^\n]*)$/);if(match){values.contribution_description=match[1];setSharePeriod(match[2]==='季度'?'quarterly':'yearly');setShareQuantity(match[3]);setShareTiming(match[4]==='待協會協調'?'':match[4]);}else{setSharePeriod('yearly');setShareQuantity('');setShareTiming('');}setForm(values);setApplication(data as unknown as EnterpriseApplication);}else{loadService();loadProduct();setForm({...emptyEnterpriseDetails,contact_email:user.email||''});setSharePeriod('yearly');setShareQuantity('');setShareTiming('');setApplication(null)}request.current=null;setConfirmed(false);setMessage('')}catch{if(version===loadVersion.current)setLoadFailed(true)}finally{if(version===loadVersion.current)setLoading(false)}}
  useEffect(()=>{void load();return()=>{loadVersion.current++}},[]);
  const editable=!application||application.status==='needs_info';
  function update<K extends keyof EnterpriseDetails>(key:K,value:EnterpriseDetails[K]){setForm(previous=>({...previous,[key]:value}));setConfirmed(false);setMessage('');request.current=null}
- async function submit(event:FormEvent){event.preventDefault();if(step<3){setStep(step+1);return}if(!confirmed||lock.current)return;lock.current=true;setBusy(true);setMessage('');request.current??=crypto.randomUUID();try{const s=getEnterpriseRegistrationClient();const {data,error}=await s.rpc('submit_enterprise_registration',{p_details:form,p_request:request.current,p_application:application?.status==='needs_info'?application.id:null});if(error)throw error;setApplication({...form,id:data,status:'submitted',review_note:null});setMessage(c.sent)}catch(error){const reason=error instanceof Error?error.message:String((error as {message?:string})?.message||'');setMessage(reason.includes('application_already_exists')?c.existing:/request_conflict|application_not_editable/.test(reason)?c.conflict:c.error)}finally{lock.current=false;setBusy(false)}}
+ async function submit(event:FormEvent){event.preventDefault();if(step<3){if(step===2&&(!shareQuantity.trim()||!Number.isSafeInteger(Number(shareQuantity))||Number(shareQuantity)<1)){setMessage('請填寫每季或每年預計提供的正整數數量');return}setMessage('');setStep(step+1);return}if(!confirmed||lock.current)return;if(!shareQuantity.trim()||!Number.isSafeInteger(Number(shareQuantity))||Number(shareQuantity)<1){setMessage('請填寫每季或每年預計提供的正整數數量');return;}lock.current=true;setBusy(true);setMessage('');request.current??=crypto.randomUUID();try{const s=getEnterpriseRegistrationClient();const description=form.contribution_description.trim().replace(/\n承諾週期：(季度|年度)\n每期預計數量：[^\n]*\n預計提供時間：[^\n]*$/,'').replace(/^共享內容：/,'');const contributionDescription=['共享內容：'+description,'承諾週期：'+(sharePeriod==='quarterly'?'季度':'年度'),'每期預計數量：'+shareQuantity.trim(),'預計提供時間：'+(shareTiming.trim()||'待協會協調')].join('\n');if(contributionDescription.length>3000){setMessage('共享內容與承諾資訊合計不得超過 3,000 字，請縮短說明後再送出。');return;}const productValuation = canStageProduct && productTitle.trim() && (productReferenceValue || productReferenceEvidence.trim());
+ if (productValuation && (!/^[1-9][0-9]{0,9}$/.test(productReferenceValue) || !productReferenceEvidence.trim())) {
+   setMessage('請一併填寫商品參考市價及佐證。市價須為正整數。');
+   return;
+ }
+ const drafts = [
+   ...(canStageService&&serviceTitle.trim() ? [{photos:photoDraft.current,folder:'registration'}] : []),
+   ...(canStageProduct&&productTitle.trim() ? [{photos:productPhotos.current,folder:'registration-product'}] : []),
+ ];
+ if(drafts.some(({photos})=>photos.files.length>5)){setMessage('每一項提案最多可附五張照片。');return;}
+ const uploads=drafts.filter(({photos})=>photos.files.length>photos.paths.length);
+ if(uploads.length){
+   const {data:{user},error}=await s.auth.getUser();
+   if(error||!user)throw error??Error('authentication_required');
+   for(const {photos,folder} of uploads){
+     for(const file of photos.files.slice(photos.paths.length)){
+       const prepared=await prepareCommunityImage(file);
+       try{
+         const path=`${user.id}/${folder}/${crypto.randomUUID()}.jpg`;
+         const upload=await s.storage.from('service-share-photos').upload(path,prepared.blob,{contentType:'image/jpeg'});
+         if(upload.error)throw upload.error;
+         photos.paths.push(path);
+       }finally{URL.revokeObjectURL(prepared.url);}
+     }
+   }
+ }
+ const serviceCommitment=canStageService&&serviceTitle.trim()?{title:serviceTitle.trim(),description,year:Number(serviceYear),quarter:sharePeriod==='quarterly'?Number(serviceQuarter):null,quantity:Number(shareQuantity),photos:photoDraft.current.paths}:undefined;const productCommitment=canStageProduct&&productTitle.trim()?{title:productTitle.trim(),description:productDescription.trim(),year:Number(productYear),quarter:sharePeriod==='quarterly'?Number(productQuarter):null,quantity:Number(productQuantity),photos:productPhotos.current.paths,...(productValuation?{
+   reference_value_twd:Number(productReferenceValue),reference_value_evidence:productReferenceEvidence.trim()
+ }: {})}:undefined;const details={...form,contribution_description:contributionDescription,...(productCommitment?{product_commitment:productCommitment}:{}),...(serviceCommitment?{service_commitment:serviceCommitment}:{})};const {data,error}=await s.rpc('submit_enterprise_registration',{p_details:details,p_request:request.current,p_application:application?.status==='needs_info'?application.id:null});if(error)throw error;setApplication({...form,contribution_description:contributionDescription,id:data,status:'submitted',review_note:null,service_commitment:serviceCommitment,product_commitment:productCommitment});setMessage(c.sent)}catch(error){const reason=error instanceof Error?error.message:String((error as {message?:string})?.message||'');setMessage(reason.includes('application_already_exists')?c.existing:reason.includes('invalid_product_reference_value')?'請一併填寫有效的商品參考市價及佐證。':reason.includes('invalid_product_commitment')?'請確認商品名稱、規格、期別與數量。':/invalid_(service|product)_share_photos/.test(reason)?'照片無法附加，請重新選擇。':/request_conflict|application_not_editable/.test(reason)?c.conflict:c.error)}finally{lock.current=false;setBusy(false)}}
  function input(index:number){const key=keys[index];const optional=key==='website_url'||key==='phone_extension';return <label key={key}>{c.fields[index]}{!optional?'＊':''}<input aria-label={`${c.fields[index]}${!optional?'＊':''}`} name={key} required={!optional} type={key==='contact_email'?'email':key==='website_url'?'url':/phone|mobile/.test(key)?'tel':'text'} inputMode={key==='tax_id'||key==='phone_extension'?'numeric':undefined} pattern={key==='tax_id'?'[0-9]{8}':key==='phone_extension'?'[0-9]{0,10}':undefined} maxLength={key==='tax_id'?8:key==='phone_extension'?10:key==='address'||key==='website_url'?500:key==='contact_email'?254:/phone|mobile/.test(key)?30:160} autoComplete={key==='company_name'?'organization':key==='contact_name'?'name':key==='contact_title'?'organization-title':key==='contact_email'?'email':undefined} value={form[key]} disabled={busy} onChange={event=>update(key,event.target.value)}/></label>}
- const summary=<><dl className="enterpriseRegistrationSummary">{keys.map((key,index)=><div key={key}><dt>{c.fields[index]}</dt><dd>{key==='contribution_kind'?c.kinds[['','product','service','both'].indexOf(form[key])]||'—':form[key]||'—'}</dd></div>)}</dl><p><strong>其他專業／服務：</strong>{form.professional_codes.map(networkCategoryPath).join('、')||'無'}</p><p><strong>公開網絡：</strong>{form.network_public_consent?'同意於審核通過後自動公開':'僅建立分類對應，不公開'}</p>{form.network_public_consent&&<p style={{whiteSpace:'pre-wrap'}}>{form.network_public_description}</p>}</>;
+ const summary=<> {canStageProduct&&productTitle.trim()&&productReferenceValue&&
+   <p>商品參考市價 NT$ {productReferenceValue}／件 · {productReferenceEvidence}</p>}{canStageProduct&&productTitle.trim()&&<p>同步商品提案：{productTitle}｜{productYear} 年{sharePeriod==='quarterly'?`第 ${productQuarter} 季`:'度'}｜{productQuantity} 份</p>}{canStageService&&serviceTitle.trim()&&<p>同步服務提案：{serviceTitle}｜{serviceYear} 年{sharePeriod==='quarterly'?`第 ${serviceQuarter} 季`:'度'}</p>}<p><strong>共享週期：</strong>{sharePeriod==='quarterly'?'季度':'年度'}｜<strong>每期數量：</strong>{shareQuantity||'未填寫'}｜<strong>預計時間：</strong>{shareTiming||'待協會協調'}</p><dl className="enterpriseRegistrationSummary">{keys.map((key,index)=><div key={key}><dt>{c.fields[index]}</dt><dd>{key==='contribution_kind'?c.kinds[['','product','service','both'].indexOf(form[key])]||'—':form[key]||'—'}</dd></div>)}</dl><p><strong>其他專業／服務：</strong>{form.professional_codes.map(networkCategoryPath).join('、')||'無'}</p><p><strong>公開網絡：</strong>{form.network_public_consent?'同意於審核通過後自動公開':'僅建立分類對應，不公開'}</p>{form.network_public_consent&&<p style={{whiteSpace:'pre-wrap'}}>{form.network_public_description}</p>}</>;
  return <><section className="flowHero"><div className="portalWrap"><div className="eyebrow">1% PARTNER · {c.title}</div><h1>{c.title}</h1><p>{c.lead}</p></div></section><section className="portalSection"><div className="portalWrap enterpriseRegistration">
  <PartnerWorkspaceNav/>
  {loading?<p role="status">{c.loading}</p>:loadFailed?<div role="alert"><p>{c.failed}</p><button onClick={()=>void load()}>{c.retry}</button></div>:<>
@@ -35,9 +93,35 @@ export default function EnterpriseRegistration(){
  {editable?<><ol className="enterpriseRegistrationSteps">{c.steps.map((label,index)=><li key={label} aria-current={index===step?'step':undefined}>{index+1}. {label}</li>)}</ol><form onSubmit={submit} className="enterpriseRegistrationForm"><h2>{c.steps[step]}</h2>
  {step===0&&<><div className="enterpriseRegistrationFields">{[0,1,3,4,5].map(input)}</div><NetworkTaxonomySelect value={form.industry_code} extras={form.professional_codes} disabled={busy} onChange={value=>{update('industry_code',value);update('industry',networkCategoryPath(value));update('professional_codes',form.professional_codes.filter(code=>code!==value))}} onExtras={values=>update('professional_codes',values)}/></>}
  {step===1&&<div className="enterpriseRegistrationFields">{[6,7,8,9,10,11].map(input)}</div>}
- {step===2&&<><label>{c.fields[12]}＊<select aria-label={`${c.fields[12]}＊`} required value={form.contribution_kind} onChange={event=>update('contribution_kind',event.target.value)}>{['','product','service','both'].map((value,index)=><option key={value} value={value}>{c.kinds[index]}</option>)}</select></label><label>{c.fields[13]}＊<textarea aria-label={`${c.fields[13]}＊`} required maxLength={3000} rows={7} value={form.contribution_description} onChange={event=>update('contribution_description',event.target.value)} aria-describedby="contributionHelp"/></label><p id="contributionHelp">{c.detail}</p><label className="enterpriseRegistrationConfirm"><input type="checkbox" checked={form.network_public_consent} onChange={event=>update('network_public_consent',event.target.checked)}/>我同意審核通過後，將單位名稱、選定分類、縣市、網站與下方公開介紹自動連結至共享專業網絡。</label>{form.network_public_consent&&<label>共享專業網絡公開介紹＊<textarea aria-label="共享專業網絡公開介紹＊" required maxLength={500} rows={4} value={form.network_public_description} onChange={event=>update('network_public_description',event.target.value)}/><small>僅填可公開的產品、服務或專業介紹，請勿填入私人電話、Email 或地址。</small></label>}<label>{cooperation[locale][0]}<select aria-label={cooperation[locale][0]} value={form.direction} onChange={event=>update('direction',event.target.value)}>{['care','connection','esg','consult'].map((value,index)=><option key={value} value={value}>{cooperation[locale][index+1]}</option>)}</select></label></>}
+ {step===2&&<><label>{c.fields[12]}＊<select aria-label={`${c.fields[12]}＊`} required value={form.contribution_kind} onChange={event=>update('contribution_kind',event.target.value)}>{['','product','service','both'].map((value,index)=><option key={value} value={value}>{c.kinds[index]}</option>)}</select></label><label>{c.fields[13]}＊<textarea aria-label={`${c.fields[13]}＊`} required maxLength={3000} rows={7} value={form.contribution_description} onChange={event=>update('contribution_description',event.target.value)} aria-describedby="contributionHelp"/></label><p id="contributionHelp">{c.detail} 共享承諾與團購分開，不要求團購另外提供 1% 商品。每期數量由企業自行決定，兌換完畢不會自動要求補貨。</p><fieldset style={{border:'1px solid #cbd5d1',borderRadius:12,padding:16,display:'grid',gap:12}}><legend>共享承諾規劃（註冊必填）</legend><label>承諾週期<select value={sharePeriod} onChange={e=>{setSharePeriod(e.target.value as 'quarterly'|'yearly');request.current=null}}><option value="yearly">年度</option><option value="quarterly">季度</option></select></label><label>每期提供數量<input type="number" min="1" step="1" required value={shareQuantity} onChange={e=>{setShareQuantity(e.target.value);request.current=null}} placeholder="由企業自行決定"/></label><label>預計提供月份／季度<input maxLength={150} value={shareTiming} onChange={e=>{setShareTiming(e.target.value);request.current=null}} placeholder="例如：每年 6 月，或每季第二個月"/></label> {canStageProduct&&<>
+ <label>同步提案商品名稱（選填）<input maxLength={180} value={productTitle} onChange={event=>{setProductTitle(event.target.value);request.current=null}}/></label>
+ {productTitle.trim()&&<>
+ <label>商品規格與說明<input required maxLength={3000} value={productDescription} onChange={event=>{setProductDescription(event.target.value);request.current=null}}/></label>
+ <label>商品提案年度<input type="number" min="2026" max="2100" required value={productYear} onChange={event=>{setProductYear(event.target.value);request.current=null}}/></label>
+ {sharePeriod==='quarterly'&&<label>商品提案季度<select required value={productQuarter} onChange={event=>{setProductQuarter(event.target.value);request.current=null}}><option value="">請選擇</option>{[1,2,3,4].map(quarter=><option key={quarter} value={quarter}>第 {quarter} 季</option>)}</select></label>}
+ <label>商品提案數量<input type="number" min="1" max="999999999" required value={productQuantity} onChange={event=>{setProductQuantity(event.target.value);request.current=null}}/></label>
+ <label>商品照片（選填，最多五張）<input type="file" multiple disabled={busy} accept="image/jpeg,image/png,image/webp"
+   onChange={event=>{const files=Array.from(event.currentTarget.files??[]);productPhotos.current={files,paths:[]};setProductPhotoCount(files.length);request.current=null}}/></label>
+ <label>商品參考市價（NT$／件）<input type="number" min="1" max="9999999999" step="1" value={productReferenceValue}
+   required={Boolean(productReferenceEvidence.trim())} disabled={busy} onChange={event=>{setProductReferenceValue(event.target.value);request.current=null}}/></label>
+ <label htmlFor="registration-product-reference-evidence">商品參考市價佐證</label>
+ <textarea id="registration-product-reference-evidence" maxLength={2000} value={productReferenceEvidence} required={Boolean(productReferenceValue)}
+   disabled={busy} onChange={event=>{setProductReferenceEvidence(event.target.value);request.current=null}}/>
+ <small>可提供同規格商品的公開售價來源或報價說明。</small>
+ {productPhotoCount>0&&<p>已選擇 {productPhotoCount} 張商品照片。重新選擇會替換本次附圖。</p>}
+ </>}
+ </>}
+ {canStageService&&<>
+ <label>同步提案服務名稱（選填）<input maxLength={180} value={serviceTitle} onChange={event=>{setServiceTitle(event.target.value);request.current=null}}/></label>
+ {serviceTitle.trim()&&<><label>本次提案年度<input type="number" min="2026" max="2100" required value={serviceYear} onChange={event=>{setServiceYear(event.target.value);request.current=null}}/></label>
+ {sharePeriod==='quarterly'&&<label>本次提案季度<select required value={serviceQuarter} onChange={event=>{setServiceQuarter(event.target.value);request.current=null}}><option value="">請選擇</option>{[1,2,3,4].map(quarter=><option key={quarter} value={quarter}>第 {quarter} 季</option>)}</select></label>}
+ <label>服務照片（選填，最多五張）<input type="file" multiple disabled={busy} accept="image/jpeg,image/png,image/webp"
+   onChange={event=>{const files=Array.from(event.currentTarget.files??[]);photoDraft.current={files,paths:[]};setPhotoCount(files.length);request.current=null}}/></label>
+ {photoCount>0&&<p>已選擇 {photoCount} 張照片。重新選擇會替換本次附圖。</p>}
+ <small>企業資格核准後，這筆服務會進入協會的承諾審核清單。</small></>}
+ </>}<small>正式庫存須經協會驗收或確認服務名額後才能上架積分兌換。</small></fieldset><label className="enterpriseRegistrationConfirm"><input type="checkbox" checked={form.network_public_consent} onChange={event=>update('network_public_consent',event.target.checked)}/>我同意審核通過後，將單位名稱、選定分類、縣市、網站與下方公開介紹自動連結至共享專業網絡。</label>{form.network_public_consent&&<label>共享專業網絡公開介紹＊<textarea aria-label="共享專業網絡公開介紹＊" required maxLength={500} rows={4} value={form.network_public_description} onChange={event=>update('network_public_description',event.target.value)}/><small>僅填可公開的產品、服務或專業介紹，請勿填入私人電話、Email 或地址。</small></label>}<label>{cooperation[locale][0]}<select aria-label={cooperation[locale][0]} value={form.direction} onChange={event=>update('direction',event.target.value)}>{['care','connection','esg','consult'].map((value,index)=><option key={value} value={value}>{cooperation[locale][index+1]}</option>)}</select></label></>}
  {step===3&&<>{summary}<label className="enterpriseRegistrationConfirm"><input type="checkbox" required checked={confirmed} onChange={event=>setConfirmed(event.target.checked)} disabled={busy}/>{c.confirm}</label></>}
- <p className="privacyCallout">{c.privacy}</p><div className="flowNav"><button type="button" disabled={step===0||busy} onClick={()=>setStep(value=>value-1)}>{c.previous}</button><button className="primaryFlow" disabled={busy||(step===3&&!confirmed)}>{busy?'…':step===3?c.submit:c.next}</button></div></form></>:<>{summary}<button className="secondaryAction" onClick={()=>{setApplication(null);setForm({...emptyEnterpriseDetails,contact_email:form.contact_email});setStep(0);setConfirmed(false);request.current=null;setMessage('')}}>{c.new}</button></>}
+ <p className="privacyCallout">{c.privacy}</p><div className="flowNav"><button type="button" disabled={step===0||busy} onClick={()=>setStep(value=>value-1)}>{c.previous}</button><button className="primaryFlow" disabled={busy||(step===3&&!confirmed)}>{busy?'…':step===3?c.submit:c.next}</button></div></form></>:<>{summary}<button className="secondaryAction" onClick={()=>{setApplication(null);loadService();loadProduct();setForm({...emptyEnterpriseDetails,contact_email:form.contact_email});setStep(0);setConfirmed(false);request.current=null;setMessage('')}}>{c.new}</button></>}
  {message&&<p className="workflowNotice" role="status">{message}</p>}
  </>}
  </div></section></>;

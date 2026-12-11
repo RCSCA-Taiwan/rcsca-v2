@@ -1,0 +1,244 @@
+'use client';
+
+import {Fragment, useRef, useState} from 'react';
+import {getFulfillmentClient} from '../../lib/reward-fulfillment-api';
+
+type Order = {
+  order_id: string;
+  title: string;
+  quantity: number;
+  points: number;
+  fee_ntd: number;
+  status: string;
+  tracking_reference: string | null;
+  created_at: string;
+  point_refunds: {points: number; expires_at: string | null; items?: {title: string; quantity: number; points: number}[]}[];
+};
+
+const statusLabels: Record<string, string> = {
+  reserved: '待出貨',
+  dispatched: '已出貨',
+  delivered: '已確認送達',
+  cancelled: '已取消',
+  delivery_exception: '配送異常，協會處理中',
+  return_received: '協會已收回退件，待驗收',
+  return_restocked: '退件已結案，共享點已按原效期退回',
+  return_partial: '部分退件已結案',
+  return_installment: '分次退件處理中',
+  return_complete: '退件已結案，共享點已按原效期退回',
+  return_inspected: '退件已結案，共享點已按原效期退回',
+  return_refunded: '退件已結案，共享點已按原效期退回',
+};
+const date = new Intl.DateTimeFormat('zh-TW', {dateStyle: 'medium', timeZone: 'Asia/Taipei'});
+const expiry = new Intl.DateTimeFormat('zh-TW', {
+  dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Taipei',
+});
+
+const deliveryEventLabels: Record<string, string> = {
+  dispatched: '已出貨',
+  tracking_corrected: '物流單號已更新',
+  issue_acknowledged: '協會已受理配送異常',
+  member_issue_reported: '已收到你的配送問題回報',
+  delivery_exception: '協會登錄配送異常',
+  delivery_resumed: '已恢復配送',
+  delivered: '已確認送達',
+  return_received: '已收回退件，待驗收',
+  return_partial: '部分退件已結案',
+  return_installment: '協會已驗收本次退件',
+  return_completed: '退件已結案',
+};
+
+function DeliveryTimeline({orderId}: {orderId: string}) {
+  const [events, setEvents] = useState<{event_type: string; occurred_at: string}[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function load() {
+    if (busy) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const {data, error} = await getFulfillmentClient().rpc('member_product_delivery_timeline_v2', {p_order: orderId});
+      if (error) throw error;
+      setEvents(data ?? []);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <details>
+      <summary onClick={() => { if (events === null && !failed) void load(); }}>配送與退件紀錄</summary>
+      {busy && <p role="status">讀取紀錄中</p>}
+      {failed && <button type="button" onClick={() => void load()}>重新讀取配送紀錄</button>}
+      {events?.length === 0 && <p>目前沒有配送紀錄。</p>}
+      {!!events?.length && (
+        <ol aria-label="配送與退件時間軸">
+          {events.map((event, index) => (
+            <li key={index}>
+              {deliveryEventLabels[event.event_type] ?? '配送紀錄'} · <time dateTime={event.occurred_at}>
+                {expiry.format(new Date(event.occurred_at))}
+              </time>
+            </li>
+          ))}
+        </ol>
+      )}
+    </details>
+  );
+}
+
+function ReturnQuantities({orderId}: {orderId: string}) {
+  const [items, setItems] = useState<{title: string; quantity: number; returned: number; remaining: number}[]>();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function load() {
+    if (busy) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const {data, error} = await getFulfillmentClient().rpc('member_product_return_quantities_v2', {p_order: orderId});
+      if (error) throw error;
+      setItems(data ?? []);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <details onToggle={event => { if (event.currentTarget.open && !items && !failed) void load(); }}>
+      <summary>已退回與剩餘可退件數</summary>
+      {busy && <p role="status">讀取件數中</p>}
+      {failed && <button type="button" onClick={() => void load()}>重新讀取退件件數</button>}
+      {!!items?.length && (
+        <ul aria-label="商品退件件數">
+          {items.map((item, index) => (
+            <li key={index}>{item.title} · 原兌換 {item.quantity} 件 · 已退回 {item.returned} 件 · 剩餘可退 {item.remaining} 件</li>
+          ))}
+        </ul>
+      )}
+    </details>
+  );
+}
+
+function DeliveryIssueForm({orderId, refresh}: {orderId: string; refresh: () => Promise<void>}) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const operation = useRef<{id: string; note: string} | null>(null);
+
+  async function submit(note: string) {
+    if (busy || !note) return;
+    if (operation.current?.note !== note) operation.current = {id: crypto.randomUUID(), note};
+    setBusy(true);
+    setMessage('');
+    try {
+      const {error} = await getFulfillmentClient().rpc('member_report_product_delivery_issue_v2', {
+        p_order: orderId, p_operation: operation.current.id, p_note: note,
+      });
+      if (error) {
+        setMessage(error.message === 'invalid_product_delivery_transition'
+          ? '這筆訂單的配送狀態已更新，請重新查詢。'
+          : '回報未送出，請稍後再試。');
+        return;
+      }
+      await refresh();
+    } catch {
+      setMessage('連線中斷，可重送相同內容。');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <details>
+      <summary>回報配送問題</summary>
+      <form onSubmit={event => {
+        event.preventDefault();
+        void submit(String(new FormData(event.currentTarget).get('note') ?? '').trim());
+      }}>
+        <label>配送問題說明 <textarea name="note" required maxLength={500} /></label>
+        <button type="submit" disabled={busy}>{busy ? '送出中' : '送出配送回報'}</button>
+      </form>
+      {message && <p role="status">{message}</p>}
+    </details>
+  );
+}
+
+export default function ProductOrderHistory() {
+  const [orders, setOrders] = useState<Order[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState('');
+
+  async function loadOrders() {
+    setLoading(true);
+    setOrders(null);
+    setMessage('');
+    try {
+      const {data, error} = await getFulfillmentClient().rpc('member_enterprise_product_order_history_v2');
+      if (error) {
+        setMessage(error.message === 'login_required' || error.code === '42501'
+          ? '請登入查詢兌換紀錄。'
+          : '無法讀取兌換紀錄，請稍後再試。');
+      } else {
+        setOrders(data ?? []);
+      }
+    } catch {
+      setMessage('連線中斷，請重新查詢。');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <section className="portalSection">
+      <div className="portalWrap">
+        <h2>我的商品兌換</h2>
+        <button type="button" disabled={loading} onClick={() => void loadOrders()}>
+          {loading ? '讀取中' : '查詢兌換紀錄'}
+        </button>
+        {message && <p role="status">{message}</p>}
+        {orders?.length === 0 && <p>目前沒有商品兌換紀錄。</p>}
+        {orders && orders.length > 0 && (
+          <ul>
+            {orders.map(order => (
+              <li key={order.order_id}>
+                <h3>{order.title}</h3>
+                <p>{date.format(new Date(order.created_at))} · {statusLabels[order.status] ?? order.status}</p>
+                <p>{order.quantity} 件 · {order.points} 點 · 運費 NT$ {order.fee_ntd}</p>
+                {order.point_refunds.map(refund => (
+                  <Fragment key={refund.expires_at ?? 'no-expiry'}>
+                    <p>
+                      已退回 {refund.points} 共享點
+                      {refund.expires_at && ` · 原效期截止 ${expiry.format(new Date(refund.expires_at))}`}
+                    </p>
+                    {!!refund.items?.length && (
+                      <ul aria-label="退點商品明細">
+                        {refund.items.map((item, index) => (
+                          <li key={index}>{item.title} · {item.quantity} 件 · 退回 {item.points} 共享點</li>
+                        ))}
+                      </ul>
+                    )}
+                  </Fragment>
+                ))}
+                <p>訂單編號 {order.order_id}</p>
+                {order.tracking_reference && <p>物流單號 {order.tracking_reference}</p>}
+                {['delivery_exception', 'return_received', 'return_partial', 'return_installment',
+                  'return_complete', 'return_restocked', 'return_refunded', 'return_inspected'].includes(order.status) && (
+                  <ReturnQuantities orderId={order.order_id} />
+                )}
+                {order.tracking_reference && <DeliveryTimeline orderId={order.order_id} />}
+                {['dispatched', 'delivered'].includes(order.status) && (
+                  <DeliveryIssueForm orderId={order.order_id} refresh={loadOrders} />
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}

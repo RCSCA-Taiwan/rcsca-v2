@@ -7,9 +7,9 @@ function captureBrowserErrors(page: Page) {
   });
   page.on("pageerror", (error) => errors.push(`page: ${error.message}`));
   page.on("response", (response) => {
-    if (response.status() === 401) {
+    if (response.status() === 401 || response.status() === 404) {
       const url = new URL(response.url());
-      errors.push(`http: 401 ${url.origin}${url.pathname}`);
+      errors.push(`http: ${response.status()} ${response.request().resourceType()} ${url.origin}${url.pathname}`);
     }
   });
   return errors;

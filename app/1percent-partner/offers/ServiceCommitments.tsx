@@ -1,0 +1,288 @@
+'use client';
+
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { prepareCommunityImage } from '../../../lib/community-images';
+import ServiceSharePhotos from '../../components/ServiceSharePhotos';
+import { getFulfillmentClient } from '../../../lib/reward-fulfillment-api';
+
+type Workspace = {
+  enterprises: { id: string; name: string; can_submit: boolean }[];
+  plans: { id: string; enterprise_id: string; resource_type: 'product' | 'service'; title: string; period_year: number;
+    period_quarter: number | null; committed_quantity: number; status: string;
+    approved_points: number | null; points_review_note: string | null; supplement_request_id: string | null }[];
+};
+
+type PhotoUploads = { files: File[]; paths: string[] };
+
+const renewalErrors: Record<string, string> = {
+  invalid_product_share_renewal: '請核對年度、季度、數量及市價佐證。',
+  product_share_renewal_period_not_later: '新承諾週期須在原週期結束後開始。',
+  product_share_renewal_source_not_approved: '原承諾尚未核准，請重新讀取共享承諾。',
+  product_share_renewal_already_submitted: '這筆商品承諾已有相同期別的提案。',
+  product_share_renewal_request_mismatch: '送審資料已變更，請重新讀取後再確認。',
+};
+
+const statuses: Record<string, string> = {
+  needs_info: '待補件', proposed: '待審核', accepted: '已核准，待驗收', completed: '已完成', withdrawn: '已退回或撤回',
+};
+
+export default function ServiceCommitments() {
+  const [data, setData] = useState<Workspace | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState(false);
+  useEffect(() => { setReady(true); }, []);
+  const [notice, setNotice] = useState('');
+  const [renewalPlan, setRenewalPlan] = useState<string | null>(null);
+  const running = useRef(false);
+  const photoUploads = useRef<PhotoUploads>({ files: [], paths: [] });
+  const supplementUploads = useRef(new WeakMap<HTMLFormElement, PhotoUploads>());
+  const request = useRef<{ payload: string; id: string } | null>(null);
+
+  async function load() {
+    const result = await getFulfillmentClient().rpc('partner_service_share_workspace_v2');
+    if (result.error) throw result.error;
+    setData(result.data as unknown as Workspace);
+  }
+
+  async function run(action: () => Promise<void>, fallback: string) {
+    if (running.current) return;
+    running.current = true;
+    setBusy(true);
+    try {
+      await action();
+    } catch (error) {
+      const code = (error as { message?: string })?.message;
+      setNotice(code === 'enterprise_editor_required'
+        ? '須由已核准企業的管理員或編輯者送審。'
+        : code === 'service_share_photo_limit' ? '同一筆承諾含首次送審及補件最多五張照片，請減少本次附圖。'
+        : code === 'invalid_service_share_photos' ? '照片無法附加，請重新選擇照片。'
+        : code === 'invalid_product_share_evidence' ? '其他商品佐證最多 2,000 字。'
+        : code === 'product_share_evidence_mismatch' ? '補件已送出，請重新讀取承諾確認已送出的佐證。'
+        : code === 'invalid_service_share_plan' ? '請核對服務說明、規格、期別、名額與市價佐證。'
+        : (code && renewalErrors[code]) || fallback);
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function uploadPhotos(client: ReturnType<typeof getFulfillmentClient>, uploads: PhotoUploads) {
+    if (uploads.files.length > uploads.paths.length) {
+      const { data, error } = await client.auth.getUser();
+      if (error || !data.user) throw error ?? Error('login_required');
+      for (const file of uploads.files.slice(uploads.paths.length)) {
+        const prepared = await prepareCommunityImage(file);
+        try {
+          const path = `${data.user.id}/${crypto.randomUUID()}.jpg`;
+          const upload = await client.storage.from('service-share-photos').upload(path,prepared.blob,{contentType:'image/jpeg'});
+          if (upload.error) throw upload.error;
+          uploads.paths.push(path);
+        } finally {
+          URL.revokeObjectURL(prepared.url);
+        }
+      }
+    }
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const field = (key: string) => String(fields.get(key) ?? '').trim();
+    const args = {
+      p_enterprise: field('enterprise'), p_title: field('title'), p_description: field('description'),
+      p_specification: field('specification'), p_year: Number(field('year')), p_quarter: Number(field('quarter')) || null,
+      p_quantity: Number(field('quantity')), p_reference_value: Number(field('value')), p_reference_evidence: field('evidence'),
+    };
+    const files = fields.getAll('photos').filter((file): file is File => file instanceof File && !!file.name);
+    if (files.length > 5) {
+      setNotice('每筆承諾最多五張照片。');
+      return;
+    }
+    void run(async () => {
+      const client = getFulfillmentClient();
+      await uploadPhotos(client, photoUploads.current);
+      const argsWithPhotos = { ...args, p_photos: photoUploads.current.paths };
+      const payload = JSON.stringify(argsWithPhotos);
+      if (request.current?.payload !== payload) request.current = { payload, id: crypto.randomUUID() };
+      const { error } = await client.rpc('partner_submit_service_share_with_photos_v2', {
+        ...argsWithPhotos, p_operation: request.current.id,
+      });
+      if (error) throw error;
+      request.current = null;
+      photoUploads.current = { files: [], paths: [] };
+      form.reset();
+      try {
+        await load();
+        setNotice('服務承諾已送交協會審核。');
+      } catch {
+        setNotice('服務承諾已送審。清單更新失敗，請重新讀取。');
+      }
+    }, '送審結果尚未確認。保留原欄位重送會沿用同一筆請求。');
+  }
+
+  function resubmit(event: FormEvent<HTMLFormElement>, planId: string, requestId: string, product: boolean) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const content = String(fields.get('supplement') ?? '').trim();
+    const evidence = String(fields.get('productEvidence') ?? '').trim();
+    if (!content) {
+      setNotice('請填寫補件內容。');
+      return;
+    }
+    const uploads = supplementUploads.current.get(form) ?? {files: [], paths: []};
+    if (uploads.files.length > 5) {
+      setNotice('每筆承諾最多五張照片。');
+      return;
+    }
+    void run(async () => {
+      const client = getFulfillmentClient();
+      await uploadPhotos(client, uploads);
+      const args = { p_plan: planId, p_request: requestId, p_content: content, p_photos: uploads.paths };
+      const payload = JSON.stringify({ ...args, evidence });
+      if (request.current?.payload !== payload) request.current = { payload, id: crypto.randomUUID() };
+      const submission = { ...args, p_operation: request.current.id };
+      const { error } = product
+        ? await client.rpc('partner_resubmit_product_share_v2', { ...submission, p_evidence: evidence })
+        : await client.rpc('partner_resubmit_service_share_with_photos_v2', submission);
+      if (error?.message === 'service_share_plan_changed') {
+        setNotice('補件狀態已變更，請重新讀取承諾。');
+        return;
+      }
+      if (error) throw error;
+      request.current = null;
+      supplementUploads.current.delete(form);
+      form.reset();
+      try {
+        await load();
+        setNotice('補件已送出，原承諾已回到待審核。');
+      } catch {
+        setNotice('補件已送出。清單更新失敗，請重新讀取。');
+      }
+    }, '補件結果尚未確認。保留原欄位重送會沿用同一筆請求。');
+  }
+
+  function renew(event: FormEvent<HTMLFormElement>, planId: string) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const field = (key: string) => String(fields.get(key) ?? '').trim();
+    const value = field('value');
+    const evidence = field('referenceEvidence');
+    if (Boolean(value) !== Boolean(evidence)) {
+      setNotice('參考市價與市價佐證需一起填寫。');
+      return;
+    }
+    const args = {
+      p_source_plan: planId, p_year: Number(field('year')), p_quarter: Number(field('quarter')) || null,
+      p_quantity: Number(field('quantity')), p_reference_value: value ? Number(value) : null,
+      p_reference_evidence: evidence, p_evidence: field('productEvidence'),
+    };
+    void run(async () => {
+      const payload = JSON.stringify(args);
+      if (request.current?.payload !== payload) request.current = { payload, id: crypto.randomUUID() };
+      const { error } = await getFulfillmentClient().rpc('partner_renew_product_share_v2', {
+        ...args, p_operation: request.current.id,
+      });
+      if (error) throw error;
+      request.current = null;
+      setRenewalPlan(null);
+      try {
+        await load();
+        setNotice('新一期商品承諾已送交協會審核。');
+      } catch {
+        setNotice('新一期商品承諾已送審。清單更新失敗，請重新讀取。');
+      }
+    }, '送審結果尚未確認。保留原欄位重送會沿用同一筆請求。');
+  }
+
+  const companies = data?.enterprises.filter(company => company.can_submit) ?? [];
+
+  return <section className="panel" aria-labelledby="partner-share-plan-heading">
+    <h2 id="partner-share-plan-heading">企業共享承諾</h2>
+    <p>依季度或年度提交服務承諾，或從已核准商品承諾提出新一期承諾，由協會審核。</p>
+    <button type="button" disabled={!ready || busy} onClick={() => void run(async () => {
+      await load();
+      setNotice('');
+    }, '無法讀取企業共享承諾，請重試。')}>讀取共享承諾</button>
+    {data && <>
+      {companies.length > 0 ? (
+        <form className="partnerComposerGrid" onSubmit={submit}>
+          <label>企業<select name="enterprise" required defaultValue=""><option value="">請選擇</option>
+            {companies.map(company => <option key={company.id} value={company.id}>{company.name}</option>)}
+          </select></label>
+          <label>服務名稱<input name="title" required maxLength={180}/></label>
+          <label>服務介紹<textarea name="description" required maxLength={4000}/></label>
+          <label>服務規格<textarea name="specification" required maxLength={4000}
+            placeholder="例如時長、地點、包含項目、適用日期與預約條件"/></label>
+          <label>年度<input name="year" type="number" required min="2026" max="2100"/></label>
+          <label>承諾週期<select name="quarter" defaultValue=""><option value="">整年度</option>
+            {[1, 2, 3, 4].map(quarter => <option key={quarter} value={quarter}>第 {quarter} 季</option>)}
+          </select></label>
+          <label>承諾名額<input name="quantity" type="number" required min="1" max="2147483647"/></label>
+          <label>參考市價（新台幣）<input name="value" type="number" required min="1" max="9999999999"/></label>
+          <label>市價佐證<textarea name="evidence" required maxLength={2000}/></label>
+          <label>服務照片（最多五張）<input name="photos" type="file" multiple disabled={busy}
+            accept="image/jpeg,image/png,image/webp" onChange={event => {
+              photoUploads.current = { files: Array.from(event.target.files ?? []), paths: [] };
+            }}/></label>
+          <button disabled={busy}>送出服務承諾</button>
+        </form>
+      ) : <p>已核准企業的管理員或編輯者可送審。</p>}
+      {data.plans.length === 0 && <p>目前沒有共享承諾紀錄。</p>}
+      {data.plans.map(plan => <article key={plan.id}>
+        <h3>{plan.title}</h3>
+        <ServiceSharePhotos planId={plan.id} product={plan.resource_type === 'product'}/>
+        <p>{data.enterprises.find(company => company.id === plan.enterprise_id)?.name} · {plan.period_year} 年{plan.period_quarter ? `第 ${plan.period_quarter} 季` : '度'} · {plan.committed_quantity} {plan.resource_type === 'product' ? '份' : '席'} · {statuses[plan.status]}</p>
+        {plan.approved_points != null && <p>核定 {plan.approved_points} 點</p>}
+        {plan.points_review_note && <p>審核說明：{plan.points_review_note}</p>}
+        {plan.resource_type === 'product' && ['accepted', 'completed'].includes(plan.status)
+          && (plan.period_year < 2100 || (plan.period_quarter ?? 4) < 4)
+          && companies.some(company => company.id === plan.enterprise_id) && (
+          <>
+            <button type="button" disabled={busy} aria-expanded={renewalPlan === plan.id}
+              onClick={() => setRenewalPlan(current => current === plan.id ? null : plan.id)}>填寫新一期商品承諾</button>
+            {renewalPlan === plan.id && (
+              <form className="partnerComposerGrid" onSubmit={event => renew(event, plan.id)}>
+                <label>新一期年度<input name="year" type="number" min={plan.period_year} max="2100"
+                  defaultValue={plan.period_quarter && plan.period_quarter < 4 ? plan.period_year : plan.period_year + 1}
+                  required disabled={busy}/></label>
+                <label>新一期週期<select name="quarter" aria-label="新一期週期" disabled={busy}
+                  defaultValue={plan.period_quarter && plan.period_quarter < 4 ? plan.period_quarter + 1 : ''}>
+                  <option value="">整年度</option>
+                  {[1, 2, 3, 4].map(quarter => <option key={quarter} value={quarter}>第 {quarter} 季</option>)}
+                </select></label>
+                <label>新一期承諾數量<input name="quantity" type="number" min="1" max="2147483647" required disabled={busy}/></label>
+                <label>新一期參考市價（新台幣）<input name="value" type="number" min="1" max="9999999999" disabled={busy}/></label>
+                <label>新一期市價佐證<textarea name="referenceEvidence" maxLength={2000} disabled={busy}/></label>
+                <label>新一期其他商品佐證<textarea name="productEvidence" maxLength={2000} disabled={busy}/></label>
+                <button disabled={busy}>送出新一期商品承諾</button>
+              </form>
+            )}
+          </>
+        )}
+        {plan.status === 'needs_info' && plan.supplement_request_id && companies.some(company => company.id === plan.enterprise_id) && (
+          <form key={plan.supplement_request_id} className="partnerComposerGrid" onSubmit={event => {
+            if (plan.supplement_request_id) resubmit(event, plan.id, plan.supplement_request_id, plan.resource_type === 'product');
+          }}>
+            <label>補件內容<textarea name="supplement" required maxLength={4000} disabled={busy}/></label>
+            {plan.resource_type === 'product' && (
+              <label htmlFor={`product-evidence-${plan.id}`}>其他商品佐證（選填）
+                <textarea id={`product-evidence-${plan.id}`} name="productEvidence" maxLength={2000} disabled={busy}
+                  placeholder="例如規格文件編號、包裝標示或品管紀錄"/>
+              </label>
+            )}
+            <label>補件照片（整筆承諾合計最多五張）<input type="file" multiple disabled={busy}
+              accept="image/jpeg,image/png,image/webp" onChange={event => {
+                if (event.currentTarget.form) supplementUploads.current.set(event.currentTarget.form, {
+                  files: Array.from(event.currentTarget.files ?? []), paths: [],
+                });
+              }}/></label>
+            <button disabled={busy}>補件並送回審核</button>
+          </form>
+        )}
+      </article>)}
+    </>}
+    {notice && <p role="status">{notice}</p>}
+  </section>;
+}
