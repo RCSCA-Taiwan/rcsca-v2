@@ -1062,6 +1062,16 @@ try {
   expect(zeroPayoutReceipt.get('測試商品撥款金額')).toBe('0');
   expect(zeroPayoutReceipt.get('測試交易識別碼')).toBe('');
   console.log('PASS: mobile payout receipt CSV preserves confirmed positive and zero amounts');
+  const payoutRegister=historyAdminPage.getByRole('region',{name:'團購撥款驗收清單',exact:true});
+  await payoutRegister.getByRole('button',{name:'查詢已確認撥款驗收',exact:true}).click();
+  const registeredPayouts=payoutRegister.getByRole('listitem');
+  await expect(registeredPayouts).toHaveCount(2);
+  await expect(registeredPayouts.nth(0)).toContainText(zeroSnapshot);
+  await expect(registeredPayouts.nth(0)).toContainText('商品零額，無銀行交易');
+  await expect(registeredPayouts.nth(1)).toContainText(secondSnapshot);
+  await expect(registeredPayouts.nth(1)).toContainText('TEST-mobile-payout');
+  await expect(registeredPayouts.nth(1)).toContainText('539.5');
+  console.log('PASS: mobile payout register lists confirmed receipts across campaigns');
   expect(sql(`select count(*) from private.group_buy_payout_confirmation_previews_v2
     where proposal_id='${zeroCampaign}' and snapshot_id='${zeroSnapshot}' and amount=0 and reference is null;`)).toBe('1');
   expect(sql(`select count(*) from public.group_buy_v2_settlements where proposal_id='${zeroCampaign}';`)).toBe('0');

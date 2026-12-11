@@ -5,6 +5,7 @@ import type {Json} from '../../../../lib/database.types';
 import AgreedDeductionPreview from './AgreedDeductionPreview';
 import DeliveryClearanceHistory from './DeliveryClearanceHistory';
 import DeliveryClearancePreviewForm from './DeliveryClearancePreviewForm';
+import PayoutPreviewRegister from './PayoutPreviewRegister';
 import NegativeBalanceHistory from './NegativeBalanceHistory';
 import NegativeBalancePreview from './NegativeBalancePreview';
 import SettlementApprovalPreview from './SettlementApprovalPreview';
@@ -156,6 +157,7 @@ export default function GroupBuyFormalSettlementPage() {
         </li>)}</ul> : <p role="status">目前沒有可查核的檔次。</p>)}
         {campaigns && offset > 0 && <button type="button" disabled={busy} onClick={() => void loadCampaigns(offset - pageSize)}>上一頁</button>}
         {campaigns && hasMore && <button type="button" disabled={busy} onClick={() => void loadCampaigns(offset + pageSize)}>下一頁</button>}
+        <PayoutPreviewRegister disabled={!hydrated || busy} />
         {selection && review && <section aria-label="結算明細">
           <h2>{selection.campaign.title}</h2>
           <p role="status">{statuses[review.status] ?? '狀態待確認'}</p>
