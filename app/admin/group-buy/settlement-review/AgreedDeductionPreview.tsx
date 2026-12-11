@@ -147,6 +147,7 @@ export default function AgreedDeductionPreview({proposalId,snapshotId,current}: 
     } catch (error) {
       const code = (error as {message?:string})?.message;
       setMessage(code === 'group_buy_settlement_approval_snapshot_stale' ? '快照已變更，請重新查詢檔次。'
+        : code === 'group_buy_deduction_snapshot_already_approved' ? '快照已核准，無法新增代扣款關聯。'
         : code === 'group_buy_deduction_snapshot_amount_mismatch' ? '代扣查核紀錄與快照的金額基準不同。'
         : '無法確認關聯，請重新查詢歷次代扣款查核。');
     } finally {

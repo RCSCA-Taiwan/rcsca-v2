@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(258);
+select plan(263);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -668,7 +668,7 @@ select is((select note from public.admin_group_buy_settlement_approval_preview_v
 reset role;
 select is((select count(*) from public.group_buy_v2_settlements where proposal_id='f2000000-0000-4000-8000-000000000042'),
  0::bigint,'approval preview creates no operational settlement');
-create function pg_temp.confirm_payout_preview(p_amount numeric default 380,p_reference text default 'TEST-payout-01')
+create function pg_temp.confirm_payout_preview(p_amount numeric default 359.50,p_reference text default 'TEST-payout-01')
 returns uuid language sql as $$
  select public.admin_confirm_group_buy_payout_preview_v2('f2000000-0000-4000-8000-000000000042',
   current_setting('test.second_formal_snapshot')::uuid,p_amount,p_reference);
@@ -685,6 +685,11 @@ select throws_ok($q$select pg_temp.confirm_payout_preview(p_reference=>'real-ban
  'group_buy_payout_preview_invalid_evidence','only synthetic references are accepted');
 select throws_ok('select pg_temp.confirm_payout_preview(500)','P0001','group_buy_payout_preview_amount_mismatch',
  'shipping is excluded from product payout');
+select throws_ok('select pg_temp.confirm_payout_preview(380)','P0001','group_buy_payout_preview_amount_mismatch',
+ 'payout cannot ignore the linked deduction');
+select is((select expected_payout_amount from public.admin_group_buy_settlement_approval_preview_v4(
+ 'f2000000-0000-4000-8000-000000000042',current_setting('test.second_formal_snapshot')::uuid)),359.50::numeric,
+ 'the approval receipt shows the net amount after deduction');
 select is(pg_temp.confirm_payout_preview(),current_setting('test.second_formal_snapshot')::uuid,'staff confirms approved payout');
 select is(pg_temp.confirm_payout_preview(),current_setting('test.second_formal_snapshot')::uuid,'retry returns the original payout');
 select throws_ok($q$select pg_temp.confirm_payout_preview(p_reference=>'TEST-other')$q$,'P0001',
@@ -704,7 +709,7 @@ insert into public.group_buy_v2_orders(
  id,proposal_id,buyer_id,request_id,quantity,unit_price,shipping_fee,expires_at,status,
  paid_at,verified_by,payment_reference,shipped_at,delivered_at
 ) values ('f5100000-0000-4000-8000-000000000090','f2000000-0000-4000-8000-000000000090',
- 'f1000000-0000-4000-8000-000000000002',gen_random_uuid(),20,50,120,now()+interval '1 hour','delivered',
+ 'f1000000-0000-4000-8000-000000000002',gen_random_uuid(),21,50,120,now()+interval '1 hour','delivered',
  now()-interval '4 days','f1000000-0000-4000-8000-000000000003','fixture-zero-bank',now()-interval '3 days',now()-interval '1 day');
 insert into private.group_buy_settlement_approval_preview_campaigns_v2 values ('f2000000-0000-4000-8000-000000000090');
 select private.group_buy_record_delivery_clearance_v2('f5100000-0000-4000-8000-000000000090',gen_random_uuid(),'Fixture clearance');
@@ -717,6 +722,10 @@ create function pg_temp.close_zero_preview(p_reference text default null) return
 $$;
 set local role authenticated;
 select throws_ok('select pg_temp.close_zero_preview()','P0001','group_buy_payout_preview_requires_approval','zero merchandise requires approval');
+select set_config('test.zero_deduction',public.admin_record_group_buy_agreed_deduction_evidence_preview_v2(
+ 'f2000000-0000-4000-8000-000000000090',gen_random_uuid(),50,50,120,'Fixture deduction makes payout zero')::text,true);
+select public.admin_link_group_buy_deduction_snapshot_preview_v2('f2000000-0000-4000-8000-000000000090',
+ current_setting('test.zero_snapshot')::uuid,current_setting('test.zero_deduction')::uuid);
 select public.admin_approve_group_buy_settlement_preview_v2('f2000000-0000-4000-8000-000000000090',
  current_setting('test.zero_snapshot')::uuid,'Fixture zero approval');
 select throws_ok($q$select pg_temp.close_zero_preview('TEST-incorrect')$q$,'P0001','group_buy_payout_preview_invalid_evidence',
@@ -729,5 +738,39 @@ select is((select count(*) from private.group_buy_payout_confirmation_previews_v
  'zero close records no bank reference');
 select is((select count(*) from public.group_buy_v2_settlements where proposal_id='f2000000-0000-4000-8000-000000000090'),
  0::bigint,'zero close stays outside operational settlement');
+insert into public.group_buy_proposals_v2(
+ id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,
+ scheduled_week,weekly_slot,status,proposer_category,required_reward_item_quantity,fee_base_snapshot,fee_per_order_snapshot
+) values ('f2000000-0000-4000-8000-000000000091','f1000000-0000-4000-8000-000000000002','Negative linked deduction',100,50,50,
+ 'fixture','fixture','2099-06-01',2,'closed','individual_member',2,1000,0);
+insert into public.group_buy_v2_orders(
+ id,proposal_id,buyer_id,request_id,quantity,unit_price,shipping_fee,expires_at,status,
+ paid_at,verified_by,payment_reference,shipped_at,delivered_at
+) select 'f5100000-0000-4000-8000-000000000091','f2000000-0000-4000-8000-000000000091',
+ buyer_id,gen_random_uuid(),quantity,unit_price,shipping_fee,expires_at,status,
+ paid_at,verified_by,'fixture-negative-linked-bank',shipped_at,delivered_at
+ from public.group_buy_v2_orders where id='f5100000-0000-4000-8000-000000000090';
+insert into private.group_buy_settlement_approval_preview_campaigns_v2 values ('f2000000-0000-4000-8000-000000000091');
+select private.group_buy_record_delivery_clearance_v2('f5100000-0000-4000-8000-000000000091',gen_random_uuid(),'Fixture clearance');
+select private.group_buy_record_shipping_reconciliation_v2('f2000000-0000-4000-8000-000000000091',gen_random_uuid(),120,0,'Fixture shipping');
+select set_config('test.negative_linked_snapshot',private.group_buy_capture_formal_settlement_snapshot_v2(
+ 'f2000000-0000-4000-8000-000000000091',gen_random_uuid())::text,true);
+set local role authenticated;
+select set_config('test.negative_linked_deduction',public.admin_record_group_buy_agreed_deduction_evidence_preview_v2(
+ 'f2000000-0000-4000-8000-000000000091',gen_random_uuid(),51,50,120,'Fixture deduction exceeds product amount')::text,true);
+select public.admin_link_group_buy_deduction_snapshot_preview_v2('f2000000-0000-4000-8000-000000000091',
+ current_setting('test.negative_linked_snapshot')::uuid,current_setting('test.negative_linked_deduction')::uuid);
+select public.admin_approve_group_buy_settlement_preview_v2('f2000000-0000-4000-8000-000000000091',
+ current_setting('test.negative_linked_snapshot')::uuid,'Fixture approval with negative payout held');
+select is((select payout_enabled from public.admin_group_buy_settlement_approval_preview_v4(
+ 'f2000000-0000-4000-8000-000000000091',current_setting('test.negative_linked_snapshot')::uuid)),false,
+ 'negative calculated payout cannot be confirmed in the UI');
+select throws_ok($q$select public.admin_confirm_group_buy_payout_preview_v2('f2000000-0000-4000-8000-000000000091',
+ current_setting('test.negative_linked_snapshot')::uuid,0,null)$q$,'P0001','group_buy_payout_preview_negative_balance',
+ 'negative calculated payout cannot be closed as zero');
+select throws_ok($q$select public.admin_link_group_buy_deduction_snapshot_preview_v2('f2000000-0000-4000-8000-000000000090',
+ current_setting('test.negative_linked_snapshot')::uuid,gen_random_uuid())$q$,'P0001','group_buy_settlement_approval_snapshot_stale',
+ 'links cannot cross campaign boundaries');
+reset role;
 select * from finish();
 rollback;

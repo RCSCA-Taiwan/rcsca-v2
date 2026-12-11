@@ -993,17 +993,18 @@ try {
   await expect(approvalPanel.getByRole('button',{name:'記錄撥款驗收',exact:true})).toHaveCount(0);
   sql(`insert into public.group_buy_v2_staff_permissions(user_id,permission) values('${historyAdmin.id}','confirm_payout');`);
   await settlementCampaignButton.click();
-  await approvalPanel.getByLabel('測試商品撥款金額',{exact:true}).fill('720');
+  await approvalPanel.getByLabel('測試商品撥款金額',{exact:true}).fill('600');
   await approvalPanel.getByLabel('測試交易識別碼',{exact:true}).fill('TEST-mobile-payout');
   await approvalPanel.getByRole('button',{name:'記錄撥款驗收',exact:true}).click();
   await expect(approvalPanel.getByRole('status')).toHaveText('測試撥款金額須等於核准的商品淨額。');
-  await approvalPanel.getByLabel('測試商品撥款金額',{exact:true}).fill('600');
+  await expect(approvalPanel).toContainText('代扣後測試商品撥款金額 NT$ 539.5');
+  await approvalPanel.getByLabel('測試商品撥款金額',{exact:true}).fill('539.50');
   await approvalPanel.getByRole('button',{name:'記錄撥款驗收',exact:true}).click();
   await expect(approvalPanel.getByRole('status')).toHaveText('已記錄撥款驗收。');
   await settlementCampaignButton.click();
   await expect(approvalPanel).toContainText('TEST-mobile-payout');
   expect(sql(`select count(*) from private.group_buy_payout_confirmation_previews_v2
-    where proposal_id='${settlementCampaign}' and snapshot_id='${secondSnapshot}' and amount=600;`)).toBe('1');
+    where proposal_id='${settlementCampaign}' and snapshot_id='${secondSnapshot}' and amount=539.50;`)).toBe('1');
   expect(sql(`select count(*) from public.group_buy_v2_settlements where proposal_id='${settlementCampaign}';`)).toBe('0');
   const zeroCampaign=randomUUID(), zeroOrder=randomUUID(), zeroTitle='Synthetic zero merchandise payout';
   sql(`insert into public.group_buy_proposals_v2(
