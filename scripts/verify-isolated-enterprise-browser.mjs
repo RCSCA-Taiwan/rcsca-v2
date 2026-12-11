@@ -958,6 +958,15 @@ try {
   await expect(deductionEntries.nth(1)).toContainText('Synthetic prior agreement on the test deduction');
   await expect(deductionEntries.nth(1)).toContainText('601');
   console.log('PASS: mobile deduction evidence history preserves separate agreements and amounts');
+  await deductionEntries.nth(0).getByRole('button',{name:'連結目前快照以驗收',exact:true}).click();
+  await expect(deductionPanel.getByRole('status')).toHaveText('已保存代扣款與快照的驗收關聯。');
+  await settlementCampaignButton.click();
+  await deductionHistory.getByRole('button',{name:'查詢歷次代扣款查核',exact:true}).click();
+  await expect(deductionEntries.nth(0)).toContainText('已連結目前顯示的結算快照');
+  await expect(deductionEntries.nth(1).getByRole('button')).toHaveCount(0);
+  expect(sql(`select count(*) from private.group_buy_deduction_snapshot_links_v2 where snapshot_id='${secondSnapshot}';`)).toBe('1');
+  expect(sql(`select count(*) from public.group_buy_v2_settlements where proposal_id='${settlementCampaign}';`)).toBe('0');
+  console.log('PASS: mobile deduction evidence linked to the current snapshot survives reload');
   const approvalPanel=snapshotPanel.getByRole('region',{name:'結算核准驗收',exact:true});
   await approvalPanel.getByLabel('核准驗收說明',{exact:true}).fill('Synthetic snapshot reviewed');
   await approvalPanel.getByRole('button',{name:'記錄結算核准驗收',exact:true}).click();

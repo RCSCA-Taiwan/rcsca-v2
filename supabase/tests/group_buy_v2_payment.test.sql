@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(249);
+select plan(255);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -635,6 +635,23 @@ select is((select count(*) from public.admin_group_buy_agreed_deduction_evidence
  0::bigint,'history stays scoped to the selected campaign');
 select throws_ok($q$select public.admin_group_buy_agreed_deduction_evidence_history_v2('f2000000-0000-4000-8000-000000000042',-1)$q$,
  'P0001','group_buy_settlement_invalid_page','deduction history rejects invalid offsets');
+select throws_ok($q$select public.admin_link_group_buy_deduction_snapshot_preview_v2('f2000000-0000-4000-8000-000000000042',
+ current_setting('test.formal_snapshot')::uuid,'f4700000-0000-4000-8000-000000000079')$q$,
+ 'P0001','group_buy_settlement_approval_snapshot_stale','an older snapshot cannot receive an evidence link');
+select throws_ok($q$select public.admin_link_group_buy_deduction_snapshot_preview_v2('f2000000-0000-4000-8000-000000000042',
+ current_setting('test.second_formal_snapshot')::uuid,gen_random_uuid())$q$,
+ 'P0001','group_buy_deduction_snapshot_amount_mismatch','an unknown evidence record cannot be linked');
+select is(public.admin_link_group_buy_deduction_snapshot_preview_v2('f2000000-0000-4000-8000-000000000042',
+ current_setting('test.second_formal_snapshot')::uuid,'f4700000-0000-4000-8000-000000000079'),
+ 'f4700000-0000-4000-8000-000000000079'::uuid,'current snapshot can reference matching evidence');
+select is(public.admin_link_group_buy_deduction_snapshot_preview_v2('f2000000-0000-4000-8000-000000000042',
+ current_setting('test.second_formal_snapshot')::uuid,'f4700000-0000-4000-8000-000000000079'),
+ 'f4700000-0000-4000-8000-000000000079'::uuid,'identical snapshot link retries safely');
+select throws_ok($q$select public.admin_link_group_buy_deduction_snapshot_preview_v2('f2000000-0000-4000-8000-000000000042',
+ current_setting('test.second_formal_snapshot')::uuid,'f4700000-0000-4000-8000-000000000080')$q$,
+ 'P0001','group_buy_deduction_snapshot_already_linked','an existing evidence link cannot be overwritten');
+select is(public.admin_group_buy_deduction_snapshot_link_preview_v2('f2000000-0000-4000-8000-000000000042',
+ current_setting('test.second_formal_snapshot')::uuid),'f4700000-0000-4000-8000-000000000079'::uuid,'the original evidence link is retrievable');
 select is(pg_temp.approve_preview(),current_setting('test.second_formal_snapshot')::uuid,'staff approves the current review');
 select is(pg_temp.approve_preview(),current_setting('test.second_formal_snapshot')::uuid,'identical approval retries');
 select throws_ok($q$select pg_temp.approve_preview(p_note=>'Different note')$q$,

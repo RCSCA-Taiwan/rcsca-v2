@@ -22,7 +22,8 @@ function EvidenceDetails({evidence,label}: {evidence:Evidence;label?:string}) {
   </dl>;
 }
 
-export default function AgreedDeductionPreview({proposalId}: {proposalId:string}) {
+export default function AgreedDeductionPreview({proposalId,snapshotId,current}: {proposalId:string;snapshotId:string|null;current:boolean}) {
+  const [linked,setLinked] = useState<string|null>(null);
   const [enabled,setEnabled] = useState(false);
   const [estimate,setEstimate] = useState<(Estimate & {requestId:string})|null>(null);
   const [history,setHistory] = useState<{rows:(Evidence & {request_id:string})[];offset:number}|null>(null);
@@ -115,13 +116,39 @@ export default function AgreedDeductionPreview({proposalId}: {proposalId:string}
     setBusy(true);
     setMessage('');
     try {
-      const {data,error} = await getFulfillmentClient().rpc('admin_group_buy_agreed_deduction_evidence_history_v2',
-        {p_proposal:proposalId,p_offset:offset});
-      if (error) throw error;
-      setHistory({rows:data ?? [],offset});
+      const client = getFulfillmentClient();
+      const [records,link] = await Promise.all([
+        client.rpc('admin_group_buy_agreed_deduction_evidence_history_v2',{p_proposal:proposalId,p_offset:offset}),
+        snapshotId ? client.rpc('admin_group_buy_deduction_snapshot_link_preview_v2',{p_proposal:proposalId,p_snapshot:snapshotId}) : null,
+      ]);
+      if (records.error || link?.error) throw records.error ?? link?.error;
+      setHistory({rows:records.data ?? [],offset});
+      setLinked(link?.data ?? null);
     } catch {
       setHistory(null);
       setMessage('無法讀取歷次代扣款查核紀錄，請重新查詢檔次。');
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function linkSnapshot(requestId:string) {
+    if (!snapshotId || !current || running.current || linked) return;
+    running.current = true;
+    setBusy(true);
+    setMessage('');
+    try {
+      const {data,error} = await getFulfillmentClient().rpc('admin_link_group_buy_deduction_snapshot_preview_v2',
+        {p_proposal:proposalId,p_snapshot:snapshotId,p_request:requestId});
+      if (error || !data) throw error ?? new Error('Missing snapshot link');
+      setLinked(data);
+      setMessage('已保存代扣款與快照的驗收關聯。');
+    } catch (error) {
+      const code = (error as {message?:string})?.message;
+      setMessage(code === 'group_buy_settlement_approval_snapshot_stale' ? '快照已變更，請重新查詢檔次。'
+        : code === 'group_buy_deduction_snapshot_amount_mismatch' ? '代扣查核紀錄與快照的金額基準不同。'
+        : '無法確認關聯，請重新查詢歷次代扣款查核。');
     } finally {
       running.current = false;
       setBusy(false);
@@ -155,6 +182,9 @@ export default function AgreedDeductionPreview({proposalId}: {proposalId:string}
       <button type="button" disabled={busy} onClick={() => void loadHistory(0)}>查詢歷次代扣款查核</button>
       {history && (history.rows.length ? <ol>{history.rows.slice(0,pageSize).map(item => <li key={item.request_id}>
         <EvidenceDetails evidence={item} />
+        {linked===item.request_id ? <p>已連結目前顯示的結算快照</p> :
+          current && snapshotId && !linked && <button type="button" disabled={busy || Boolean(estimate)}
+            onClick={() => void linkSnapshot(item.request_id)}>連結目前快照以驗收</button>}
       </li>)}</ol> : <p>此頁沒有代扣款查核紀錄。</p>)}
       {!!history?.offset && <button type="button" disabled={busy}
         onClick={() => void loadHistory(history.offset-pageSize)}>上一頁代扣款查核</button>}
