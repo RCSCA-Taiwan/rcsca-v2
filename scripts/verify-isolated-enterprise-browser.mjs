@@ -1093,13 +1093,37 @@ try {
   await searchRegister.click();
   await expect(registeredPayouts).toHaveCount(1);
   await expect(registeredPayouts.first()).toContainText(zeroSnapshot);
+  const registerDownload=payoutRegister.getByRole('button',{name:'下載此頁撥款驗收清單 CSV',exact:true});
+  async function readRegisterDownload() {
+    const downloadPromise=historyAdminPage.waitForEvent('download');
+    await registerDownload.click();
+    const download=await downloadPromise;
+    expect(download.suggestedFilename()).toBe('group-buy-payout-preview-register-page-1.csv');
+    const stream=await download.createReadStream();
+    if(!stream)throw new Error('Payout register CSV download missing');
+    const chunks=[];
+    for await(const chunk of stream)chunks.push(chunk);
+    const csv=Buffer.concat(chunks).toString('utf8');
+    expect(csv[0]).toBe('\uFEFF');
+    return parseCSVMatrix(csv.slice(1));
+  }
+  const zeroRegisterCsv=await readRegisterDownload();
+  expect(zeroRegisterCsv).toHaveLength(2);
+  expect(zeroRegisterCsv[1]).toEqual([zeroTitle,zeroCampaign,zeroSnapshot,expect.stringMatching(/^\d{4}-/),
+    '商品零額，無銀行交易','TWD','0','']);
   await registerKind.selectOption('positive');
   await registerLookup.fill('TEST-mobile-payout');
   await searchRegister.click();
   await expect(registeredPayouts.first()).toContainText(secondSnapshot);
+  const positiveRegisterCsv=await readRegisterDownload();
+  expect(positiveRegisterCsv).toHaveLength(2);
+  expect(positiveRegisterCsv[1]).toEqual([settlementTitle,settlementCampaign,secondSnapshot,expect.stringMatching(/^\d{4}-/),
+    '測試撥款','TWD','539.5','TEST-mobile-payout']);
   await registerLookup.fill('TEST-mobile');
   await searchRegister.click();
   await expect(registeredPayouts).toHaveCount(0);
+  await expect(registerDownload).toHaveCount(0);
+  console.log('PASS: mobile payout register CSV exports only the filtered page and preserves zero amounts');
   console.log('PASS: mobile payout register filters zero receipts and finds exact test references');
   expect(sql(`select count(*) from private.group_buy_payout_confirmation_previews_v2
     where proposal_id='${zeroCampaign}' and snapshot_id='${zeroSnapshot}' and amount=0 and reference is null;`)).toBe('1');

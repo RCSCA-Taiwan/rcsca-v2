@@ -1,6 +1,7 @@
 'use client';
 
 import {useRef,useState,type FormEvent} from 'react';
+import {csvCell} from '../../../../lib/spreadsheet-csv.mjs';
 import SnapshotBreakdown from './SnapshotBreakdown';
 import {getFulfillmentClient} from '../../../../lib/reward-fulfillment-api';
 
@@ -43,6 +44,28 @@ export default function PayoutPreviewRegister({disabled}: {disabled:boolean}) {
     void load(0,{kind:String(fields.get('kind')),lookup:String(fields.get('lookup')).trim()});
   }
 
+  function downloadPage() {
+    if (!page?.rows.length || disabled || busy) return;
+    const rows = [
+      ['檔次名稱','檔次編號','快照編號','確認時間（ISO 8601）','驗收方式','幣別','測試商品撥款金額','測試交易識別碼'],
+      ...page.rows.slice(0,pageSize).map(receipt => [
+        receipt.title,receipt.proposal_id,receipt.snapshot_id,receipt.confirmed_at,
+        receipt.amount === 0 ? '商品零額，無銀行交易' : '測試撥款','TWD',receipt.amount,receipt.reference,
+      ]),
+    ];
+    const csv = '\uFEFF' + rows.map(row => row.map(value =>
+      typeof value === 'number' ? String(value) : csvCell(value)
+    ).join(',')).join('\r\n') + '\r\n';
+    const url = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `group-buy-payout-preview-register-page-${page.offset/pageSize+1}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url),1000);
+  }
+
   return <section aria-label="團購撥款驗收清單" aria-busy={busy}>
     <h2>團購撥款驗收清單</h2>
     <form className="partnerComposerGrid" onSubmit={search}>
@@ -53,6 +76,9 @@ export default function PayoutPreviewRegister({disabled}: {disabled:boolean}) {
       <label>快照編號或測試交易識別碼<input name="lookup" maxLength={69} disabled={disabled || busy} /></label>
       <button disabled={disabled || busy}>查詢已確認撥款驗收</button>
     </form>
+    {!!page?.rows.length && <button type="button" disabled={disabled || busy} onClick={downloadPage}>
+      下載此頁撥款驗收清單 CSV
+    </button>}
     {error && <p role="status">無法讀取撥款驗收清單，請確認結算權限後重試。</p>}
     {page && (page.rows.length ? <ol>{page.rows.slice(0,pageSize).map(receipt => <li key={receipt.snapshot_id}>
       <h3>{receipt.title}</h3>
