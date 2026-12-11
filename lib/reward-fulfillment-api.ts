@@ -22,6 +22,7 @@ type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Fun
  admin_group_buy_shipping_reconciliation_history_v2:{Args:{p_proposal:string;p_offset:number};Returns:{id:string;recorded_at:string;received:number;refunded:number;evidence:string}[]};
  admin_group_buy_shipping_orders_v2:{Args:{p_proposal:string;p_offset:number};Returns:{order_id:string;received:number;refunded:number;balance:number}[]};
  admin_group_buy_snapshot_breakdown_v2:{Args:{p_proposal:string;p_snapshot:string};Returns:{verified_order_count:number|null;eligible_order_count:number|null;gross_product_receipts:number|null;refunded_product_amount:number|null;base_fee:number|null;per_order_fee:number|null;service_fee:number|null;gross_shipping_receipts:number|null;refunded_shipping_amount:number|null;shipping_reconciliation?:{recorded_at:string;evidence:string}|null}|null};
+ admin_group_buy_snapshot_deduction_evidence_v2:{Args:{p_proposal:string;p_snapshot:string};Returns:{deduction:number;net_after_deduction:number;evidence:string;recorded_at:string}|null};
  admin_group_buy_deduction_snapshot_link_preview_v2:{Args:{p_proposal:string;p_snapshot:string};Returns:string|null};
  admin_link_group_buy_deduction_snapshot_preview_v2:{Args:{p_proposal:string;p_snapshot:string;p_request:string};Returns:string};
  admin_group_buy_agreed_deduction_evidence_history_v2:{Args:{p_proposal:string;p_offset:number};Returns:{request_id:string;recorded_at:string;product_net:number;deduction:number;net_after_deduction:number;shipping_balance:number;evidence:string}[]};

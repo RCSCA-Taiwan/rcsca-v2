@@ -21,10 +21,13 @@ type Breakdown = Record<(typeof fields)[number][0], number | null> & {
   shipping_reconciliation?: {recorded_at:string;evidence:string} | null;
 };
 
+type Deduction = {deduction:number;net_after_deduction:number;evidence:string;recorded_at:string};
+
 type Snapshot = {id:string;captured_at:string;product_net:number;shipping_balance:number};
 
 export default function SnapshotBreakdown({proposalId, snapshot}: {proposalId:string; snapshot:Snapshot}) {
   const [breakdown, setBreakdown] = useState<Breakdown | null>(null);
+  const [deduction, setDeduction] = useState<Deduction | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -32,11 +35,16 @@ export default function SnapshotBreakdown({proposalId, snapshot}: {proposalId:st
     setBusy(true);
     setMessage('');
     try {
-      const {data, error} = await getFulfillmentClient().rpc('admin_group_buy_snapshot_breakdown_v2', {
-        p_proposal: proposalId, p_snapshot: snapshot.id,
-      });
-      if (error || !data) throw error ?? new Error('Snapshot unavailable');
-      setBreakdown(data);
+      const client = getFulfillmentClient();
+      const args = {p_proposal:proposalId,p_snapshot:snapshot.id};
+      const [amounts,evidence] = await Promise.all([
+        client.rpc('admin_group_buy_snapshot_breakdown_v2',args),
+        client.rpc('admin_group_buy_snapshot_deduction_evidence_v2',args),
+      ]);
+      if (amounts.error || !amounts.data || evidence.error)
+        throw amounts.error ?? evidence.error ?? new Error('Snapshot unavailable');
+      setBreakdown(amounts.data);
+      setDeduction(evidence.data);
     } catch {
       setMessage('無法讀取快照金額明細，請確認結算權限後重試。');
     } finally {
@@ -58,6 +66,12 @@ export default function SnapshotBreakdown({proposalId, snapshot}: {proposalId:st
       ['運費餘額',snapshot.shipping_balance],
       ['原運費核對時間（ISO 8601）',shipping?.recorded_at],
       ['原運費核對依據',shipping?.evidence],
+      ...(deduction ? [
+        ['驗收代扣款',deduction.deduction],
+        ['驗收代扣後商品淨額',deduction.net_after_deduction],
+        ['代扣依據登錄時間（ISO 8601）',deduction.recorded_at],
+        ['驗收代扣款依據',deduction.evidence],
+      ] : []),
     ];
     const csv = '\uFEFF' + rows.map(row => row.map(value =>
       typeof value === 'number' ? String(value) : csvCell(value)
@@ -89,6 +103,13 @@ export default function SnapshotBreakdown({proposalId, snapshot}: {proposalId:st
         </div>
       </>}
     </dl>
+    {deduction && <dl aria-label="快照代扣款驗收明細">
+      <dt>驗收代扣款</dt><dd>{currency.format(deduction.deduction)}</dd>
+      <dt>驗收代扣後商品淨額</dt><dd>{currency.format(deduction.net_after_deduction)}</dd>
+      <dt>代扣依據登錄時間（台灣時間）</dt>
+      <dd><time dateTime={deduction.recorded_at}>{time.format(new Date(deduction.recorded_at))}</time></dd>
+      <dt>驗收代扣款依據</dt><dd style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{deduction.evidence}</dd>
+    </dl>}
     <button type="button" onClick={downloadBreakdown}>下載快照金額明細 CSV</button>
   </> : <>
     <button type="button" disabled={busy} onClick={() => void loadBreakdown()}>查看快照金額明細</button>
