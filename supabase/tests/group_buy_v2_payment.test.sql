@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(276);
+select plan(281);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -748,6 +748,16 @@ select results_eq($q$select snapshot_id,product_net,shipping_balance,amount
  from public.admin_group_buy_payout_preview_register_v3(1)$q$,
  $e$select current_setting('test.second_formal_snapshot')::uuid,380::numeric,110::numeric,359.50::numeric$e$,
  'register binds the original snapshot amounts and confirmed payout');
+select is((select snapshot_id from public.admin_group_buy_payout_preview_register_v4(0,'positive','')),
+ current_setting('test.second_formal_snapshot')::uuid,'positive filter excludes the newer zero receipt before paging');
+select is((select snapshot_id from public.admin_group_buy_payout_preview_register_v4(0,'zero','')),
+ current_setting('test.zero_snapshot')::uuid,'zero filter returns the closed receipt');
+select is((select reference from public.admin_group_buy_payout_preview_register_v4(0,'all',upper(current_setting('test.second_formal_snapshot')))),
+ 'TEST-payout-01','snapshot lookup accepts uppercase UUIDs');
+select is((select count(*) from public.admin_group_buy_payout_preview_register_v4(0,'all','TEST-payout')),
+ 0::bigint,'test transfer lookup requires the full reference');
+select throws_ok($q$select public.admin_group_buy_payout_preview_register_v4(0,'other','')$q$,'P0001',
+ 'group_buy_payout_register_invalid_filter','unsupported payout kind is rejected');
 select throws_ok('select public.admin_group_buy_payout_preview_register_v2(-1)','P0001',
  'group_buy_settlement_invalid_page','payout register rejects invalid offsets');
 select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000002","role":"authenticated"}',true);

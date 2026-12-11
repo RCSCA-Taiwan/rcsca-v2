@@ -1086,6 +1086,21 @@ try {
   await expect(paidRegisterRow).not.toContainText('Shipping verified after payout preview');
   await expect(paidRegisterRow.locator('dl[aria-label="快照代扣款驗收明細"]')).toContainText('539.5');
   console.log('PASS: mobile payout register opens the confirmed snapshot after a newer snapshot is captured');
+  const registerKind=payoutRegister.getByLabel('驗收類型',{exact:true});
+  const registerLookup=payoutRegister.getByLabel('快照編號或測試交易識別碼',{exact:true});
+  const searchRegister=payoutRegister.getByRole('button',{name:'查詢已確認撥款驗收',exact:true});
+  await registerKind.selectOption('zero');
+  await searchRegister.click();
+  await expect(registeredPayouts).toHaveCount(1);
+  await expect(registeredPayouts.first()).toContainText(zeroSnapshot);
+  await registerKind.selectOption('positive');
+  await registerLookup.fill('TEST-mobile-payout');
+  await searchRegister.click();
+  await expect(registeredPayouts.first()).toContainText(secondSnapshot);
+  await registerLookup.fill('TEST-mobile');
+  await searchRegister.click();
+  await expect(registeredPayouts).toHaveCount(0);
+  console.log('PASS: mobile payout register filters zero receipts and finds exact test references');
   expect(sql(`select count(*) from private.group_buy_payout_confirmation_previews_v2
     where proposal_id='${zeroCampaign}' and snapshot_id='${zeroSnapshot}' and amount=0 and reference is null;`)).toBe('1');
   expect(sql(`select count(*) from public.group_buy_v2_settlements where proposal_id='${zeroCampaign}';`)).toBe('0');

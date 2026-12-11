@@ -1,6 +1,6 @@
 'use client';
 
-import {useRef,useState} from 'react';
+import {useRef,useState,type FormEvent} from 'react';
 import SnapshotBreakdown from './SnapshotBreakdown';
 import {getFulfillmentClient} from '../../../../lib/reward-fulfillment-api';
 
@@ -8,25 +8,26 @@ type Receipt = {
   proposal_id:string;snapshot_id:string;title:string;confirmed_at:string;amount:number;reference:string|null;
   captured_at:string;product_net:number;shipping_balance:number;
 };
+type Filters = {kind:string;lookup:string};
 const pageSize = 25;
 const currency = new Intl.NumberFormat('zh-TW',{style:'currency',currency:'TWD',maximumFractionDigits:2});
 const dateTime = new Intl.DateTimeFormat('zh-TW',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Taipei'});
 
 export default function PayoutPreviewRegister({disabled}: {disabled:boolean}) {
   const running = useRef(false);
-  const [page,setPage] = useState<{rows:Receipt[];offset:number}|null>(null);
+  const [page,setPage] = useState<{rows:Receipt[];offset:number;filters:Filters}|null>(null);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState(false);
 
-  async function load(offset:number) {
+  async function load(offset:number,filters:Filters) {
     if (disabled || running.current) return;
     running.current = true;
     setBusy(true);
     setError(false);
     try {
-      const {data,error} = await getFulfillmentClient().rpc('admin_group_buy_payout_preview_register_v3',{p_offset:offset});
+      const {data,error} = await getFulfillmentClient().rpc('admin_group_buy_payout_preview_register_v4',{p_offset:offset,p_kind:filters.kind,p_lookup:filters.lookup});
       if (error) throw error;
-      setPage({rows:data ?? [],offset});
+      setPage({rows:data ?? [],offset,filters});
     } catch {
       setPage(null);
       setError(true);
@@ -36,9 +37,21 @@ export default function PayoutPreviewRegister({disabled}: {disabled:boolean}) {
     }
   }
 
+  function search(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    void load(0,{kind:String(fields.get('kind')),lookup:String(fields.get('lookup')).trim()});
+  }
+
   return <section aria-label="團購撥款驗收清單" aria-busy={busy}>
     <h2>團購撥款驗收清單</h2>
-    <button type="button" disabled={disabled || busy} onClick={() => void load(0)}>查詢已確認撥款驗收</button>
+    <form className="partnerComposerGrid" onSubmit={search}>
+      <label>驗收類型<select name="kind" defaultValue="all" disabled={disabled || busy}>
+        <option value="all">全部</option><option value="positive">正額測試撥款</option><option value="zero">零額結案</option>
+      </select></label>
+      <label>快照編號或測試交易識別碼<input name="lookup" maxLength={69} disabled={disabled || busy} /></label>
+      <button disabled={disabled || busy}>查詢已確認撥款驗收</button>
+    </form>
     {error && <p role="status">無法讀取撥款驗收清單，請確認結算權限後重試。</p>}
     {page && (page.rows.length ? <ol>{page.rows.slice(0,pageSize).map(receipt => <li key={receipt.snapshot_id}>
       <h3>{receipt.title}</h3>
@@ -64,8 +77,8 @@ export default function PayoutPreviewRegister({disabled}: {disabled:boolean}) {
         }} />
       </details>
     </li>)}</ol> : <p>此頁沒有已確認的撥款驗收紀錄。</p>)}
-    {!!page?.offset && <button type="button" disabled={disabled || busy} onClick={() => void load(page.offset-pageSize)}>上一頁撥款驗收</button>}
+    {!!page?.offset && <button type="button" disabled={disabled || busy} onClick={() => void load(page.offset-pageSize,page.filters)}>上一頁撥款驗收</button>}
     {page && page.rows.length>pageSize && <button type="button" disabled={disabled || busy}
-      onClick={() => void load(page.offset+pageSize)}>下一頁撥款驗收</button>}
+      onClick={() => void load(page.offset+pageSize,page.filters)}>下一頁撥款驗收</button>}
   </section>;
 }
