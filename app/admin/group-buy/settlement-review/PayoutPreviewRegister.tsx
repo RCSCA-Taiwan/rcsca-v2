@@ -46,9 +46,10 @@ export default function PayoutPreviewRegister({disabled}: {disabled:boolean}) {
   return <section aria-label="團購撥款驗收清單" aria-busy={busy}>
     <h2>團購撥款驗收清單</h2>
     <form className="partnerComposerGrid" onSubmit={search}>
-      <label>驗收類型<select name="kind" defaultValue="all" disabled={disabled || busy}>
+      <div><label htmlFor="payout-register-kind">驗收類型</label>
+      <select id="payout-register-kind" name="kind" defaultValue="all" disabled={disabled || busy}>
         <option value="all">全部</option><option value="positive">正額測試撥款</option><option value="zero">零額結案</option>
-      </select></label>
+      </select></div>
       <label>快照編號或測試交易識別碼<input name="lookup" maxLength={69} disabled={disabled || busy} /></label>
       <button disabled={disabled || busy}>查詢已確認撥款驗收</button>
     </form>
