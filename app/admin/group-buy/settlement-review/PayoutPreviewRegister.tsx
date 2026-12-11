@@ -1,9 +1,13 @@
 'use client';
 
 import {useRef,useState} from 'react';
+import SnapshotBreakdown from './SnapshotBreakdown';
 import {getFulfillmentClient} from '../../../../lib/reward-fulfillment-api';
 
-type Receipt = {proposal_id:string;snapshot_id:string;title:string;confirmed_at:string;amount:number;reference:string|null};
+type Receipt = {
+  proposal_id:string;snapshot_id:string;title:string;confirmed_at:string;amount:number;reference:string|null;
+  captured_at:string;product_net:number;shipping_balance:number;
+};
 const pageSize = 25;
 const currency = new Intl.NumberFormat('zh-TW',{style:'currency',currency:'TWD',maximumFractionDigits:2});
 const dateTime = new Intl.DateTimeFormat('zh-TW',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Taipei'});
@@ -20,7 +24,7 @@ export default function PayoutPreviewRegister({disabled}: {disabled:boolean}) {
     setBusy(true);
     setError(false);
     try {
-      const {data,error} = await getFulfillmentClient().rpc('admin_group_buy_payout_preview_register_v2',{p_offset:offset});
+      const {data,error} = await getFulfillmentClient().rpc('admin_group_buy_payout_preview_register_v3',{p_offset:offset});
       if (error) throw error;
       setPage({rows:data ?? [],offset});
     } catch {
@@ -47,6 +51,18 @@ export default function PayoutPreviewRegister({disabled}: {disabled:boolean}) {
           ? <><dt>測試交易識別碼</dt><dd style={{overflowWrap:'anywhere'}}>{receipt.reference}</dd></>
           : <><dt>結案方式</dt><dd>商品零額，無銀行交易</dd></>}
       </dl>
+      <details>
+        <summary>查看已驗收快照</summary>
+        <dl>
+          <dt>原快照商品淨額</dt><dd>{currency.format(receipt.product_net)}</dd>
+          <dt>原快照運費餘額</dt><dd>{currency.format(receipt.shipping_balance)}</dd>
+          <dt>快照保存時間（台灣時間）</dt>
+          <dd><time dateTime={receipt.captured_at}>{dateTime.format(new Date(receipt.captured_at))}</time></dd>
+        </dl>
+        <SnapshotBreakdown proposalId={receipt.proposal_id} snapshot={{
+          id:receipt.snapshot_id,captured_at:receipt.captured_at,product_net:receipt.product_net,shipping_balance:receipt.shipping_balance,
+        }} />
+      </details>
     </li>)}</ol> : <p>此頁沒有已確認的撥款驗收紀錄。</p>)}
     {!!page?.offset && <button type="button" disabled={disabled || busy} onClick={() => void load(page.offset-pageSize)}>上一頁撥款驗收</button>}
     {page && page.rows.length>pageSize && <button type="button" disabled={disabled || busy}

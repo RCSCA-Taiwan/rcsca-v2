@@ -1072,6 +1072,20 @@ try {
   await expect(registeredPayouts.nth(1)).toContainText('TEST-mobile-payout');
   await expect(registeredPayouts.nth(1)).toContainText('539.5');
   console.log('PASS: mobile payout register lists confirmed receipts across campaigns');
+  const laterPayoutSnapshot=sql(`select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
+    select private.group_buy_record_shipping_reconciliation_v2('${settlementCampaign}','${randomUUID()}',120,0,'Shipping verified after payout preview');
+    select private.group_buy_capture_formal_settlement_snapshot_v2('${settlementCampaign}','${randomUUID()}');`).split('\n').at(-1);
+  expect(laterPayoutSnapshot).toMatch(/^[a-f0-9-]{36}$/);
+  expect(laterPayoutSnapshot).not.toBe(secondSnapshot);
+  await payoutRegister.getByRole('button',{name:'查詢已確認撥款驗收',exact:true}).click();
+  const paidRegisterRow=registeredPayouts.nth(1);
+  await paidRegisterRow.getByText('查看已驗收快照',{exact:true}).click();
+  await paidRegisterRow.getByRole('button',{name:'查看快照金額明細',exact:true}).click();
+  await expect(paidRegisterRow).toContainText(secondSnapshot);
+  await expect(paidRegisterRow).toContainText('Independent second shipping check');
+  await expect(paidRegisterRow).not.toContainText('Shipping verified after payout preview');
+  await expect(paidRegisterRow.locator('dl[aria-label="快照代扣款驗收明細"]')).toContainText('539.5');
+  console.log('PASS: mobile payout register opens the confirmed snapshot after a newer snapshot is captured');
   expect(sql(`select count(*) from private.group_buy_payout_confirmation_previews_v2
     where proposal_id='${zeroCampaign}' and snapshot_id='${zeroSnapshot}' and amount=0 and reference is null;`)).toBe('1');
   expect(sql(`select count(*) from public.group_buy_v2_settlements where proposal_id='${zeroCampaign}';`)).toBe('0');
