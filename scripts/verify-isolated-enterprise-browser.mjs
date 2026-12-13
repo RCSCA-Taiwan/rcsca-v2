@@ -1066,6 +1066,11 @@ try {
   await payoutRegister.getByRole('button',{name:'查詢已確認撥款驗收',exact:true}).click();
   const registeredPayouts=payoutRegister.getByRole('listitem');
   await expect(registeredPayouts).toHaveCount(2);
+  const registerTotals=payoutRegister.locator('dl[aria-label="符合條件的撥款驗收合計"] dd');
+  await expect(registerTotals.nth(0)).toHaveText('2');
+  await expect(registerTotals.nth(1)).toHaveText('1');
+  await expect(registerTotals.nth(2)).toHaveText('1');
+  await expect(registerTotals.nth(3)).toContainText('539.5');
   await expect(registeredPayouts.nth(0)).toContainText(zeroSnapshot);
   await expect(registeredPayouts.nth(0)).toContainText('商品零額，無銀行交易');
   await expect(registeredPayouts.nth(1)).toContainText(secondSnapshot);
@@ -1139,6 +1144,13 @@ try {
   await expect(payoutRegister.getByRole('status')).toHaveText('開始日期不得晚於結束日期。');
   await expect(registerDownload).toHaveCount(0);
   console.log('PASS: mobile payout register filters Taiwan confirmation dates and exports matching receipts');
+  await registerThrough.fill(confirmedLocalDate);
+  await searchRegister.click();
+  await expect(registerTotals.nth(0)).toHaveText('1');
+  await expect(registerTotals.nth(1)).toHaveText('1');
+  await expect(registerTotals.nth(2)).toHaveText('0');
+  await expect(registerTotals.nth(3)).toContainText('539.5');
+  console.log('PASS: mobile payout register totals follow the applied date and reference filters');
   console.log('PASS: mobile payout register filters zero receipts and finds exact test references');
   expect(sql(`select count(*) from private.group_buy_payout_confirmation_previews_v2
     where proposal_id='${zeroCampaign}' and snapshot_id='${zeroSnapshot}' and amount=0 and reference is null;`)).toBe('1');

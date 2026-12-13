@@ -9,6 +9,7 @@ type Receipt = {
   proposal_id:string;snapshot_id:string;title:string;confirmed_at:string;amount:number;reference:string|null;
   captured_at:string;product_net:number;shipping_balance:number;
 };
+type Totals = {count:number;positive:number;zero:number;amount:number};
 type Filters = {kind:string;lookup:string;from:string;through:string};
 const pageSize = 25;
 const currency = new Intl.NumberFormat('zh-TW',{style:'currency',currency:'TWD',maximumFractionDigits:2});
@@ -16,7 +17,7 @@ const dateTime = new Intl.DateTimeFormat('zh-TW',{dateStyle:'medium',timeStyle:'
 
 export default function PayoutPreviewRegister({disabled}: {disabled:boolean}) {
   const running = useRef(false);
-  const [page,setPage] = useState<{rows:Receipt[];offset:number;filters:Filters}|null>(null);
+  const [page,setPage] = useState<{rows:Receipt[];offset:number;filters:Filters;totals:Totals}|null>(null);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
 
@@ -26,11 +27,11 @@ export default function PayoutPreviewRegister({disabled}: {disabled:boolean}) {
     setBusy(true);
     setError('');
     try {
-      const {data,error} = await getFulfillmentClient().rpc('admin_group_buy_payout_preview_register_v5',{
+      const {data,error} = await getFulfillmentClient().rpc('admin_group_buy_payout_preview_register_v6',{
         p_offset:offset,p_kind:filters.kind,p_lookup:filters.lookup,p_from:filters.from || null,p_through:filters.through || null,
       });
-      if (error) throw error;
-      setPage({rows:data ?? [],offset,filters});
+      if (error || !data) throw error ?? new Error('Missing payout register results');
+      setPage({...data,offset,filters});
     } catch (error) {
       setPage(null);
       setError((error as {message?:string})?.message === 'group_buy_payout_register_invalid_dates'
@@ -84,6 +85,12 @@ export default function PayoutPreviewRegister({disabled}: {disabled:boolean}) {
     {!!page?.rows.length && <button type="button" disabled={disabled || busy} onClick={downloadPage}>
       下載此頁撥款驗收清單 CSV
     </button>}
+    {page && <dl aria-label="符合條件的撥款驗收合計">
+      <dt>符合條件總筆數</dt><dd>{page.totals.count}</dd>
+      <dt>正額測試撥款筆數</dt><dd>{page.totals.positive}</dd>
+      <dt>零額結案筆數</dt><dd>{page.totals.zero}</dd>
+      <dt>測試商品撥款總額</dt><dd>{currency.format(page.totals.amount)}</dd>
+    </dl>}
     {error && <p role="status">{error}</p>}
     {page && (page.rows.length ? <ol>{page.rows.slice(0,pageSize).map(receipt => <li key={receipt.snapshot_id}>
       <h3>{receipt.title}</h3>
