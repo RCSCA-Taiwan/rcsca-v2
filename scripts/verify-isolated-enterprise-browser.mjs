@@ -1124,6 +1124,21 @@ try {
   await expect(registeredPayouts).toHaveCount(0);
   await expect(registerDownload).toHaveCount(0);
   console.log('PASS: mobile payout register CSV exports only the filtered page and preserves zero amounts');
+  const confirmedLocalDate=sql(`select to_char(confirmed_at at time zone 'Asia/Taipei','YYYY-MM-DD')
+    from private.group_buy_payout_confirmation_previews_v2 where snapshot_id='${secondSnapshot}';`);
+  const registerFrom=payoutRegister.getByLabel('確認起日（台灣時間）',{exact:true});
+  const registerThrough=payoutRegister.getByLabel('確認迄日（台灣時間）',{exact:true});
+  await registerLookup.fill('TEST-mobile-payout');
+  await registerFrom.fill(confirmedLocalDate);
+  await registerThrough.fill(confirmedLocalDate);
+  await searchRegister.click();
+  await expect(registeredPayouts.first()).toContainText(secondSnapshot);
+  expect(await readRegisterDownload()).toEqual(positiveRegisterCsv);
+  await registerThrough.fill('2000-01-01');
+  await searchRegister.click();
+  await expect(payoutRegister.getByRole('status')).toHaveText('開始日期不得晚於結束日期。');
+  await expect(registerDownload).toHaveCount(0);
+  console.log('PASS: mobile payout register filters Taiwan confirmation dates and exports matching receipts');
   console.log('PASS: mobile payout register filters zero receipts and finds exact test references');
   expect(sql(`select count(*) from private.group_buy_payout_confirmation_previews_v2
     where proposal_id='${zeroCampaign}' and snapshot_id='${zeroSnapshot}' and amount=0 and reference is null;`)).toBe('1');
