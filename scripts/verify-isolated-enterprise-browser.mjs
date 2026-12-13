@@ -730,6 +730,15 @@ try {
   await expect(resolvedDispute.locator('time')).toHaveAttribute('datetime',/\d{4}-\d{2}-\d{2}T/);
   await expect(resolvedDispute.getByRole('button')).toHaveCount(0);
   console.log('PASS: mobile dispute resolution history preserves the original complaint and outcome after reload');
+  const reviewedRefunds=historyAdminPage.getByRole('region',{name:'團購已審退款紀錄',exact:true});
+  await reviewedRefunds.getByRole('button',{name:'查詢已審退款',exact:true}).click();
+  const reviewedRefund=reviewedRefunds.locator('article').filter({hasText:groupRefund});
+  await expect(reviewedRefund).toContainText('已登錄退款');
+  await expect(reviewedRefund).toContainText('Synthetic statement verified');
+  await expect(reviewedRefund).toContainText(`synthetic-refund-${groupRefund}`);
+  await expect(reviewedRefund.locator('dt').filter({hasText:'申請商品退款'}).locator('xpath=following-sibling::dd[1]')).toContainText('60');
+  await expect(reviewedRefund.locator('dt').filter({hasText:'申請運費退款'}).locator('xpath=following-sibling::dd[1]')).toContainText('10');
+  console.log('PASS: mobile refund review history preserves itemized amounts and evidence after reload');
   sql(`delete from private.group_buy_formal_dispute_resolution_preview_v2 where dispute_id='${refundDispute}';
     delete from private.group_buy_formal_refund_request_preview_v2 where dispute_id='${refundDispute}';
     delete from private.group_buy_formal_refund_preview_v2 where refund_id='${groupRefund}';

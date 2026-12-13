@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(293);
+select plan(297);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -178,6 +178,8 @@ set local role authenticated;
 select throws_ok($q$select public.admin_review_group_buy_formal_refund_preview_v2(
  current_setting('test.formal_refund')::uuid,'paid',70,'fixture-formal-refund-1','Fixture review',false)$q$,
  'P0001','group_buy_refund_transfer_confirmation_required','explicit bank transfer confirmation required');
+select is((select count(*) from public.admin_group_buy_refund_preview_history_v2(0)
+ where refund_id=current_setting('test.formal_refund')::uuid),0::bigint,'pending refund is excluded from history');
 select throws_ok($q$select public.admin_review_group_buy_formal_refund_preview_v2(
  current_setting('test.formal_refund')::uuid,'paid',60,'fixture-formal-refund-1','Fixture review',true)$q$,
  'P0001','group_buy_refund_amount_mismatch','bank transfer must include agreed shipping refund');
@@ -187,9 +189,16 @@ select is((select count(*) from public.admin_group_buy_formal_refund_queue_v2(0)
  where refund_id=current_setting('test.formal_refund')::uuid),0::bigint,'reviewed refund leaves the pending queue');
 select is(public.admin_review_group_buy_formal_refund_preview_v2(current_setting('test.formal_refund')::uuid,
  'paid',70,'fixture-formal-refund-1','Fixture review',true),'paid','identical refund retry succeeds');
+select results_eq(
+ $q$select product_amount,shipping_amount,status,review_note,reference from public.admin_group_buy_refund_preview_history_v2(0)
+ where refund_id=current_setting('test.formal_refund')::uuid$q$,
+ $e$values (60::numeric,10::numeric,'paid'::text,'Fixture review'::text,'fixture-formal-refund-1'::text)$e$,
+ 'review history preserves the itemized paid receipt and verification');
 select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000004","role":"authenticated"}',true);
 select throws_ok('select public.admin_group_buy_formal_refund_queue_v2(0)','P0001',
  'group_buy_refund_staff_required','seller cannot read the refund queue');
+select throws_ok('select public.admin_group_buy_refund_preview_history_v2(0)','P0001',
+ 'group_buy_refund_staff_required','seller cannot read reviewed refund evidence');
 select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
 reset role;
 delete from public.admin_roles where user_id='f1000000-0000-4000-8000-000000000003' and role_key='admin';
@@ -217,6 +226,13 @@ select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-00000000
 reset role;
 select is(private.group_buy_review_formal_refund_v2(current_setting('test.formal_later_refund')::uuid,'rejected',null,null,'Fixture review'),'rejected','unused refund can be rejected after review');
 set local role authenticated;
+reset role;
+insert into private.group_buy_formal_refund_preview_v2 values(current_setting('test.formal_later_refund')::uuid) on conflict do nothing;
+set local role authenticated;
+select results_eq(
+ $q$select status,reference from public.admin_group_buy_refund_preview_history_v2(0)
+ where refund_id=current_setting('test.formal_later_refund')::uuid$q$,
+ $e$values ('rejected'::text,null::text)$e$,'rejected refund history has no transfer reference');
 select is(public.admin_resolve_group_buy_formal_dispute_preview_v2(current_setting('test.formal_dispute')::uuid,'Agreed partial refund recorded'),
  current_setting('test.formal_dispute')::uuid,'authorized staff resolves the enrolled dispute');
 select is(public.admin_resolve_group_buy_formal_dispute_preview_v2(current_setting('test.formal_dispute')::uuid,'Agreed partial refund recorded'),
