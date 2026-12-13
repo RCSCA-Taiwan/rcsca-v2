@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(289);
+select plan(293);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -778,6 +778,12 @@ select is(public.admin_group_buy_payout_preview_register_v6(0,'zero','','2026-06
  '{"count":1,"positive":0,"zero":1,"amount":0}'::jsonb,'totals use both local dates and the payout kind');
 select is(public.admin_group_buy_payout_preview_register_v6(0,'positive','TEST-unknown',null,null),
  '{"rows":[],"totals":{"count":0,"positive":0,"zero":0,"amount":0}}'::jsonb,'empty filters return zero totals and no rows');
+select is(jsonb_array_length(public.admin_group_buy_payout_preview_export_v2('all','',null,null)),2,
+ 'full export contains both confirmed receipts');
+select is(public.admin_group_buy_payout_preview_export_v2('zero','','2026-06-12','2026-06-12')->0->>'snapshot_id',
+ current_setting('test.zero_snapshot'),'full export inherits the kind and local dates');
+select is(public.admin_group_buy_payout_preview_export_v2('positive','TEST-unknown',null,null),'[]'::jsonb,
+ 'full export has no rows when a reference does not match');
 select throws_ok('select public.admin_group_buy_payout_preview_register_v2(-1)','P0001',
  'group_buy_settlement_invalid_page','payout register rejects invalid offsets');
 select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
@@ -787,6 +793,8 @@ select throws_ok('select public.admin_group_buy_payout_preview_register_v3(0)','
  'group_buy_settlement_staff_required','ordinary admins cannot read registered snapshot amounts');
 select throws_ok($q$select public.admin_group_buy_payout_preview_register_v6(0,'all','',null,null)$q$,'P0001',
  'group_buy_settlement_staff_required','ordinary admins cannot read payout totals');
+select throws_ok($q$select public.admin_group_buy_payout_preview_export_v2('all','',null,null)$q$,'P0001',
+ 'group_buy_settlement_staff_required','ordinary admins cannot export payout receipts');
 select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
 reset role;
 insert into public.group_buy_proposals_v2(

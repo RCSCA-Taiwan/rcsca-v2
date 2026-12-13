@@ -1151,6 +1151,18 @@ try {
   await expect(registerTotals.nth(2)).toHaveText('0');
   await expect(registerTotals.nth(3)).toContainText('539.5');
   console.log('PASS: mobile payout register totals follow the applied date and reference filters');
+  const fullRegisterDownload=payoutRegister.getByRole('button',{name:'下載全部符合條件的撥款驗收 CSV',exact:true});
+  await registerLookup.fill('TEST-unsubmitted');
+  const fullDownloadPromise=historyAdminPage.waitForEvent('download');
+  await fullRegisterDownload.click();
+  const fullDownload=await fullDownloadPromise;
+  expect(fullDownload.suggestedFilename()).toBe('group-buy-payout-preview-register-filtered.csv');
+  const fullStream=await fullDownload.createReadStream();
+  if(!fullStream)throw new Error('Full payout register CSV download missing');
+  const fullChunks=[];
+  for await(const chunk of fullStream)fullChunks.push(chunk);
+  expect(parseCSVMatrix(Buffer.concat(fullChunks).toString('utf8').slice(1))).toEqual(positiveRegisterCsv);
+  console.log('PASS: mobile full payout register CSV uses the submitted filters instead of draft changes');
   console.log('PASS: mobile payout register filters zero receipts and finds exact test references');
   expect(sql(`select count(*) from private.group_buy_payout_confirmation_previews_v2
     where proposal_id='${zeroCampaign}' and snapshot_id='${zeroSnapshot}' and amount=0 and reference is null;`)).toBe('1');

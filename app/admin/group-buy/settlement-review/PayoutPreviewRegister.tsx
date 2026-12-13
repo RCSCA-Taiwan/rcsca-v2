@@ -48,11 +48,10 @@ export default function PayoutPreviewRegister({disabled}: {disabled:boolean}) {
     void load(0,{kind:String(fields.get('kind')),lookup:String(fields.get('lookup')).trim(),from:String(fields.get('from')),through:String(fields.get('through'))});
   }
 
-  function downloadPage() {
-    if (!page?.rows.length || disabled || busy) return;
+  function downloadReceipts(receipts:Pick<Receipt,'title'|'proposal_id'|'snapshot_id'|'confirmed_at'|'amount'|'reference'>[],filename:string) {
     const rows = [
       ['檔次名稱','檔次編號','快照編號','確認時間（ISO 8601）','驗收方式','幣別','測試商品撥款金額','測試交易識別碼'],
-      ...page.rows.slice(0,pageSize).map(receipt => [
+      ...receipts.map(receipt => [
         receipt.title,receipt.proposal_id,receipt.snapshot_id,receipt.confirmed_at,
         receipt.amount === 0 ? '商品零額，無銀行交易' : '測試撥款','TWD',receipt.amount,receipt.reference,
       ]),
@@ -63,11 +62,37 @@ export default function PayoutPreviewRegister({disabled}: {disabled:boolean}) {
     const url = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
     const link = document.createElement('a');
     link.href = url;
-    link.download = `group-buy-payout-preview-register-page-${page.offset/pageSize+1}.csv`;
+    link.download = filename;
     document.body.appendChild(link);
     link.click();
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url),1000);
+  }
+
+  function downloadPage() {
+    if (!page?.rows.length || disabled || busy) return;
+    downloadReceipts(page.rows.slice(0,pageSize),`group-buy-payout-preview-register-page-${page.offset/pageSize+1}.csv`);
+  }
+
+  async function downloadAll() {
+    if (!page?.totals.count || disabled || running.current) return;
+    const {filters} = page;
+    running.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      const {data,error} = await getFulfillmentClient().rpc('admin_group_buy_payout_preview_export_v2',{
+        p_kind:filters.kind,p_lookup:filters.lookup,p_from:filters.from || null,p_through:filters.through || null,
+      });
+      if (error) throw error;
+      if (data?.length) downloadReceipts(data,'group-buy-payout-preview-register-filtered.csv');
+      else setError('目前沒有符合條件的紀錄，請重新查詢。');
+    } catch {
+      setError('無法匯出符合條件的撥款驗收紀錄。');
+    } finally {
+      setBusy(false);
+      running.current = false;
+    }
   }
 
   return <section aria-label="團購撥款驗收清單" aria-busy={busy}>
@@ -84,6 +109,9 @@ export default function PayoutPreviewRegister({disabled}: {disabled:boolean}) {
     </form>
     {!!page?.rows.length && <button type="button" disabled={disabled || busy} onClick={downloadPage}>
       下載此頁撥款驗收清單 CSV
+    </button>}
+    {!!page?.totals.count && <button type="button" disabled={disabled || busy} onClick={() => void downloadAll()}>
+      下載全部符合條件的撥款驗收 CSV
     </button>}
     {page && <dl aria-label="符合條件的撥款驗收合計">
       <dt>符合條件總筆數</dt><dd>{page.totals.count}</dd>
