@@ -1,6 +1,7 @@
 'use client';
 
 import {useRef, useState, type FormEvent} from 'react';
+import {csvCell} from '../../../../lib/spreadsheet-csv.mjs';
 import {getFulfillmentClient} from '../../../../lib/reward-fulfillment-api';
 
 type ReviewedRefund = {
@@ -43,6 +44,29 @@ export default function RefundPreviewHistory({ready}: {ready:boolean}) {
     void load(0,{status:String(fields.get('status')),lookup:String(fields.get('lookup')).trim()});
   }
 
+  function downloadPage() {
+    if (!page?.rows.length || running.current) return;
+    const rows = [
+      ['檔次名稱','退款編號','訂單編號','審查結果','幣別','申請商品退款','申請運費退款',
+        '審查時間（ISO 8601）','退款原因','查核說明','退款交易識別碼'],
+      ...page.rows.slice(0,pageSize).map(refund => [
+        refund.title,refund.refund_id,refund.order_id,refund.status==='paid' ? '已登錄退款' : '已拒絕退款',
+        'TWD',refund.product_amount,refund.shipping_amount,refund.reviewed_at,refund.reason,refund.review_note,refund.reference,
+      ]),
+    ];
+    const csv = '\uFEFF' + rows.map(row => row.map(value =>
+      typeof value === 'number' ? String(value) : csvCell(value)
+    ).join(',')).join('\r\n') + '\r\n';
+    const url = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `group-buy-refund-preview-history-page-${page.offset/pageSize+1}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url),1000);
+  }
+
   return <section aria-label="團購已審退款紀錄" aria-busy={busy}>
     <h2>團購已審退款紀錄</h2>
     <form className="partnerComposerGrid" onSubmit={search}>
@@ -57,6 +81,9 @@ export default function RefundPreviewHistory({ready}: {ready:boolean}) {
       <label>退款編號或訂單編號<input name="lookup" maxLength={36} disabled={!ready || busy} /></label>
       <button disabled={!ready || busy}>查詢已審退款</button>
     </form>
+    {!!page?.rows.length && <button type="button" disabled={busy} onClick={downloadPage}>
+      下載此頁已審退款 CSV
+    </button>}
     {message && <p role="status">{message}</p>}
     {page?.rows.length === 0 && <p>此頁沒有已審退款驗收紀錄。</p>}
     {page?.rows.slice(0,pageSize).map(refund => <article className="portalCard" key={refund.refund_id} style={{overflowWrap:'anywhere'}}>
