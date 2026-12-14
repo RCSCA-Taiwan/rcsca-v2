@@ -1,6 +1,6 @@
 'use client';
 
-import {useRef, useState} from 'react';
+import {useRef, useState, type FormEvent} from 'react';
 import {csvCell} from '../../../../lib/spreadsheet-csv.mjs';
 import {getFulfillmentClient} from '../../../../lib/reward-fulfillment-api';
 
@@ -10,26 +10,33 @@ const time = new Intl.DateTimeFormat('zh-TW',{dateStyle:'medium',timeStyle:'shor
 
 export default function DisputeResolutionHistory({ready}: {ready:boolean}) {
   const running = useRef(false);
-  const [page,setPage] = useState<{rows:Resolution[];offset:number}|null>(null);
+  const [page,setPage] = useState<{rows:Resolution[];offset:number;lookup:string}|null>(null);
   const [busy,setBusy] = useState(false);
   const [message,setMessage] = useState('');
 
-  async function load(offset:number) {
+  async function load(offset:number,lookup:string) {
     if (running.current) return;
     running.current = true;
     setBusy(true);
     setMessage('');
     try {
-      const {data,error} = await getFulfillmentClient().rpc('admin_group_buy_dispute_resolution_history_v2',{p_offset:offset});
+      const {data,error} = await getFulfillmentClient().rpc('admin_group_buy_dispute_resolution_history_v3',{p_offset:offset,p_lookup:lookup});
       if (error) throw error;
-      setPage({rows:data ?? [],offset});
-    } catch {
+      setPage({rows:data ?? [],offset,lookup});
+    } catch (error) {
       setPage(null);
-      setMessage('無法查詢結案紀錄，請確認團購爭議處理權限。');
+      setMessage((error as {message?:string})?.message === 'group_buy_dispute_history_invalid_lookup'
+        ? '請輸入完整的爭議編號或訂單編號。' : '無法查詢結案紀錄，請確認團購爭議處理權限。');
     } finally {
       running.current = false;
       setBusy(false);
     }
+  }
+
+  function search(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const lookup = String(new FormData(event.currentTarget).get('lookup')).trim();
+    void load(0,lookup);
   }
 
   function downloadPage() {
@@ -53,7 +60,10 @@ export default function DisputeResolutionHistory({ready}: {ready:boolean}) {
 
   return <section aria-label="團購爭議結案紀錄" aria-busy={busy}>
     <h2>團購爭議結案紀錄</h2>
-    <button type="button" disabled={!ready || busy} onClick={() => void load(0)}>查詢已結案爭議</button>
+    <form className="partnerComposerGrid" onSubmit={search}>
+      <label>爭議編號或訂單編號<input name="lookup" disabled={!ready || busy} /></label>
+      <button disabled={!ready || busy}>查詢已結案爭議</button>
+    </form>
     {!!page?.rows.length && <button type="button" disabled={!ready || busy} onClick={downloadPage}>
       下載此頁爭議結案 CSV
     </button>}
@@ -62,6 +72,7 @@ export default function DisputeResolutionHistory({ready}: {ready:boolean}) {
     {page?.rows.slice(0,pageSize).map(dispute => <article className="portalCard" key={dispute.dispute_id} style={{overflowWrap:'anywhere'}}>
       <h3>{dispute.title}</h3>
       <dl>
+        <dt>爭議編號</dt><dd>{dispute.dispute_id}</dd>
         <dt>訂單編號</dt><dd>{dispute.order_id}</dd>
         <dt>原申訴</dt><dd style={{whiteSpace:'pre-wrap'}}>{dispute.reason}</dd>
         <dt>結案說明</dt><dd style={{whiteSpace:'pre-wrap'}}>{dispute.resolution}</dd>
@@ -69,7 +80,7 @@ export default function DisputeResolutionHistory({ready}: {ready:boolean}) {
         <dd><time dateTime={dispute.resolved_at}>{time.format(new Date(dispute.resolved_at))}</time></dd>
       </dl>
     </article>)}
-    {!!page?.offset && <button type="button" disabled={busy} onClick={() => void load(page.offset-pageSize)}>上一頁結案紀錄</button>}
-    {page && page.rows.length>pageSize && <button type="button" disabled={busy} onClick={() => void load(page.offset+pageSize)}>下一頁結案紀錄</button>}
+    {!!page?.offset && <button type="button" disabled={busy} onClick={() => void load(page.offset-pageSize,page.lookup)}>上一頁結案紀錄</button>}
+    {page && page.rows.length>pageSize && <button type="button" disabled={busy} onClick={() => void load(page.offset+pageSize,page.lookup)}>下一頁結案紀錄</button>}
   </section>;
 }

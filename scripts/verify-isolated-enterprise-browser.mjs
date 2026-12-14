@@ -747,6 +747,20 @@ try {
   expect(disputeCsvRows).toContainEqual([settlementTitle,refundDispute,settlementOrder,'Synthetic dispute',
     'Synthetic dispute resolved after refund',expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/)]);
   console.log('PASS: mobile dispute resolution CSV preserves complaint and final resolution');
+  const disputeLookup=disputeHistory.getByLabel('爭議編號或訂單編號',{exact:true});
+  const searchDisputes=disputeHistory.getByRole('button',{name:'查詢已結案爭議',exact:true});
+  await disputeLookup.fill('00000000-0000-0000-0000-000000000000');
+  await searchDisputes.click();
+  await expect(disputeHistory).toContainText('此頁沒有已結案的驗收爭議。');
+  await expect(disputeCsvButton).toHaveCount(0);
+  await disputeLookup.fill(settlementOrder);
+  await searchDisputes.click();
+  await expect(resolvedDispute).toContainText(refundDispute);
+  await disputeLookup.fill(refundDispute.slice(0,8));
+  await searchDisputes.click();
+  await expect(disputeHistory.getByRole('status')).toHaveText('請輸入完整的爭議編號或訂單編號。');
+  await expect(disputeCsvButton).toHaveCount(0);
+  console.log('PASS: mobile dispute resolution history finds an exact order and rejects partial identifiers');
   const reviewedRefunds=historyAdminPage.getByRole('region',{name:'團購已審退款紀錄',exact:true});
   await reviewedRefunds.getByRole('button',{name:'查詢已審退款',exact:true}).click();
   const reviewedRefund=reviewedRefunds.locator('article').filter({hasText:groupRefund});

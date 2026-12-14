@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(301);
+select plan(306);
 insert into auth.users(id) values ('f1000000-0000-4000-8000-000000000002');
 insert into public.group_buy_proposals_v2(id,proposer_user_id,title,retail_price,group_price,quantity_limit,fulfillment_terms,return_terms,scheduled_week,weekly_slot,status)
 values ('f2000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000002','Payment fixture',100,80,50,'fixture','fixture','2099-01-05',1,'open');
@@ -222,6 +222,8 @@ select throws_ok($q$select public.admin_resolve_group_buy_formal_dispute_preview
  'P0001','group_buy_dispute_staff_required','buyer cannot resolve a formal dispute');
 select throws_ok('select public.admin_group_buy_dispute_resolution_history_v2(0)','P0001',
  'group_buy_dispute_staff_required','buyer cannot read resolved dispute evidence');
+select throws_ok($q$select public.admin_group_buy_dispute_resolution_history_v3(0,'')$q$,'P0001',
+ 'group_buy_dispute_staff_required','buyer cannot use the resolved dispute lookup');
 select set_config('request.jwt.claims','{"sub":"f1000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
 reset role;
 select is(private.group_buy_review_formal_refund_v2(current_setting('test.formal_later_refund')::uuid,'rejected',null,null,'Fixture review'),'rejected','unused refund can be rejected after review');
@@ -254,6 +256,14 @@ select ok((select resolved_at is not null from public.admin_group_buy_dispute_re
 select is((select count(*) from public.admin_group_buy_dispute_resolution_history_v2(1)),0::bigint,'history supports paging past the only enrolled case');
 select throws_ok('select public.admin_group_buy_dispute_resolution_history_v2(-1)','P0001',
  'group_buy_dispute_invalid_page','resolution history rejects invalid offsets');
+select is((select dispute_id from public.admin_group_buy_dispute_resolution_history_v3(0,upper(current_setting('test.formal_dispute')))),
+ current_setting('test.formal_dispute')::uuid,'lookup accepts uppercase dispute identifiers');
+select is((select dispute_id from public.admin_group_buy_dispute_resolution_history_v3(0,' f5100000-0000-4000-8000-000000000001 ')),
+ current_setting('test.formal_dispute')::uuid,'lookup accepts the exact order identifier with surrounding spaces');
+select is((select count(*) from public.admin_group_buy_dispute_resolution_history_v3(0,'00000000-0000-0000-0000-000000000000')),
+ 0::bigint,'unmatched identifiers return no resolved cases');
+select throws_ok($q$select public.admin_group_buy_dispute_resolution_history_v3(0,'abc')$q$,'P0001',
+ 'group_buy_dispute_history_invalid_lookup','partial dispute and order identifiers are rejected');
 reset role;
 select is((select count(*) from public.audit_logs where action='group_buy_formal_dispute_preview_resolved_v2'
  and subject_id=current_setting('test.formal_dispute')),1::bigint,'the retry does not duplicate the resolution audit event');
