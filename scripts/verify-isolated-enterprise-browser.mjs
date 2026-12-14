@@ -808,6 +808,12 @@ try {
   await expect(resolvedDispute).toContainText(refundDispute);
   await expect(disputeCsvButton).toBeVisible();
   console.log('PASS: mobile reviewed refund links to resolved disputes for the same order');
+  await resolvedDispute.getByRole('link',{name:'查閱此訂單的已審退款',exact:true}).click();
+  await expect(refundHistoryLookup).toHaveValue(settlementOrder);
+  await expect(refundHistoryStatus).toHaveValue('all');
+  await expect(reviewedRefund).toContainText('Synthetic statement verified');
+  await expect(refundCsvButton).toBeVisible();
+  console.log('PASS: mobile resolved dispute links to reviewed refunds for the same order');
   sql(`delete from private.group_buy_formal_dispute_resolution_preview_v2 where dispute_id='${refundDispute}';
     delete from private.group_buy_formal_refund_request_preview_v2 where dispute_id='${refundDispute}';
     delete from private.group_buy_formal_refund_preview_v2 where refund_id='${groupRefund}';

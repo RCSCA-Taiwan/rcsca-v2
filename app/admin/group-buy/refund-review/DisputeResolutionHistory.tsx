@@ -83,6 +83,7 @@ export default function DisputeResolutionHistory({ready}: {ready:boolean}) {
       <dl>
         <dt>爭議編號</dt><dd>{dispute.dispute_id}</dd>
         <dt>訂單編號</dt><dd>{dispute.order_id}</dd>
+        <dt>退款紀錄</dt><dd><a href={`?refundOrder=${encodeURIComponent(dispute.order_id)}#reviewed-refund-history`}>查閱此訂單的已審退款</a></dd>
         <dt>原申訴</dt><dd style={{whiteSpace:'pre-wrap'}}>{dispute.reason}</dd>
         <dt>結案說明</dt><dd style={{whiteSpace:'pre-wrap'}}>{dispute.resolution}</dd>
         <dt>結案時間（台灣時間）</dt>
