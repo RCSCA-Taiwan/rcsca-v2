@@ -1,6 +1,7 @@
 'use client';
 
 import {useRef, useState} from 'react';
+import {csvCell} from '../../../../lib/spreadsheet-csv.mjs';
 import {getFulfillmentClient} from '../../../../lib/reward-fulfillment-api';
 
 type Resolution = {dispute_id:string;order_id:string;title:string;reason:string;resolution:string;resolved_at:string};
@@ -31,9 +32,31 @@ export default function DisputeResolutionHistory({ready}: {ready:boolean}) {
     }
   }
 
+  function downloadPage() {
+    if (!ready || !page?.rows.length || running.current) return;
+    const rows = [
+      ['檔次名稱','爭議編號','訂單編號','原申訴','結案說明','結案時間（ISO 8601）'],
+      ...page.rows.slice(0,pageSize).map(dispute => [
+        dispute.title,dispute.dispute_id,dispute.order_id,dispute.reason,dispute.resolution,dispute.resolved_at,
+      ]),
+    ];
+    const csv = '\uFEFF' + rows.map(row => row.map(value => csvCell(value)).join(',')).join('\r\n') + '\r\n';
+    const url = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `group-buy-dispute-resolution-history-page-${page.offset/pageSize+1}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url),1000);
+  }
+
   return <section aria-label="團購爭議結案紀錄" aria-busy={busy}>
     <h2>團購爭議結案紀錄</h2>
     <button type="button" disabled={!ready || busy} onClick={() => void load(0)}>查詢已結案爭議</button>
+    {!!page?.rows.length && <button type="button" disabled={!ready || busy} onClick={downloadPage}>
+      下載此頁爭議結案 CSV
+    </button>}
     {message && <p role="status">{message}</p>}
     {page?.rows.length === 0 && <p>此頁沒有已結案的驗收爭議。</p>}
     {page?.rows.slice(0,pageSize).map(dispute => <article className="portalCard" key={dispute.dispute_id} style={{overflowWrap:'anywhere'}}>

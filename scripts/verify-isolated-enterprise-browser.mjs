@@ -723,6 +723,8 @@ try {
   console.log('PASS: mobile gated dispute resolution requires completed refund review');
   await historyAdminPage.reload();
   const disputeHistory=historyAdminPage.getByRole('region',{name:'團購爭議結案紀錄',exact:true});
+  const disputeCsvButton=disputeHistory.getByRole('button',{name:'下載此頁爭議結案 CSV',exact:true});
+  await expect(disputeCsvButton).toHaveCount(0);
   await disputeHistory.getByRole('button',{name:'查詢已結案爭議',exact:true}).click();
   const resolvedDispute=disputeHistory.locator('article').filter({hasText:'Synthetic dispute resolved after refund'});
   await expect(resolvedDispute).toContainText(settlementOrder);
@@ -730,6 +732,21 @@ try {
   await expect(resolvedDispute.locator('time')).toHaveAttribute('datetime',/\d{4}-\d{2}-\d{2}T/);
   await expect(resolvedDispute.getByRole('button')).toHaveCount(0);
   console.log('PASS: mobile dispute resolution history preserves the original complaint and outcome after reload');
+  const disputeCsvDownload=historyAdminPage.waitForEvent('download');
+  await disputeCsvButton.click();
+  const disputeCsvFile=await disputeCsvDownload;
+  expect(disputeCsvFile.suggestedFilename()).toBe('group-buy-dispute-resolution-history-page-1.csv');
+  const disputeCsvStream=await disputeCsvFile.createReadStream();
+  if(!disputeCsvStream)throw new Error('Dispute resolution CSV download missing');
+  const disputeCsvChunks=[];
+  for await(const chunk of disputeCsvStream)disputeCsvChunks.push(chunk);
+  const disputeCsv=Buffer.concat(disputeCsvChunks).toString('utf8');
+  expect(disputeCsv[0]).toBe('\uFEFF');
+  const disputeCsvRows=parseCSVMatrix(disputeCsv.slice(1));
+  expect(disputeCsvRows[0]).toEqual(['檔次名稱','爭議編號','訂單編號','原申訴','結案說明','結案時間（ISO 8601）']);
+  expect(disputeCsvRows).toContainEqual([settlementTitle,refundDispute,settlementOrder,'Synthetic dispute',
+    'Synthetic dispute resolved after refund',expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/)]);
+  console.log('PASS: mobile dispute resolution CSV preserves complaint and final resolution');
   const reviewedRefunds=historyAdminPage.getByRole('region',{name:'團購已審退款紀錄',exact:true});
   await reviewedRefunds.getByRole('button',{name:'查詢已審退款',exact:true}).click();
   const reviewedRefund=reviewedRefunds.locator('article').filter({hasText:groupRefund});
