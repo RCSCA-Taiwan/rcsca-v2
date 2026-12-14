@@ -801,6 +801,13 @@ try {
   await expect(reviewedRefunds.getByRole('status')).toHaveText('請輸入完整的退款編號或訂單編號。');
   await expect(refundCsvButton).toHaveCount(0);
   console.log('PASS: mobile reviewed refund history filters by result and exact order ID');
+  await refundHistoryLookup.fill(settlementOrder);
+  await searchRefundHistory.click();
+  await reviewedRefund.getByRole('link',{name:'查閱此訂單的爭議結案',exact:true}).click();
+  await expect(disputeLookup).toHaveValue(settlementOrder);
+  await expect(resolvedDispute).toContainText(refundDispute);
+  await expect(disputeCsvButton).toBeVisible();
+  console.log('PASS: mobile reviewed refund links to resolved disputes for the same order');
   sql(`delete from private.group_buy_formal_dispute_resolution_preview_v2 where dispute_id='${refundDispute}';
     delete from private.group_buy_formal_refund_request_preview_v2 where dispute_id='${refundDispute}';
     delete from private.group_buy_formal_refund_preview_v2 where refund_id='${groupRefund}';

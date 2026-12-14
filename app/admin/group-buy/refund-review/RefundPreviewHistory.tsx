@@ -91,6 +91,7 @@ export default function RefundPreviewHistory({ready}: {ready:boolean}) {
       <dl>
         <dt>退款編號</dt><dd>{refund.refund_id}</dd>
         <dt>訂單編號</dt><dd>{refund.order_id}</dd>
+        <dt>爭議紀錄</dt><dd><a href={`?disputeOrder=${encodeURIComponent(refund.order_id)}#dispute-resolution-history`}>查閱此訂單的爭議結案</a></dd>
         <dt>審查結果</dt><dd>{refund.status==='paid' ? '已登錄退款' : '已拒絕退款'}</dd>
         <dt>申請商品退款</dt><dd>{currency.format(refund.product_amount)}</dd>
         <dt>申請運費退款</dt><dd>{currency.format(refund.shipping_amount)}</dd>

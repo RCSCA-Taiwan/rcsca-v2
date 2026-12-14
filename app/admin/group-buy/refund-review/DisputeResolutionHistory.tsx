@@ -1,6 +1,6 @@
 'use client';
 
-import {useRef, useState, type FormEvent} from 'react';
+import {useCallback, useEffect, useRef, useState, type FormEvent} from 'react';
 import {csvCell} from '../../../../lib/spreadsheet-csv.mjs';
 import {getFulfillmentClient} from '../../../../lib/reward-fulfillment-api';
 
@@ -9,12 +9,13 @@ const pageSize = 25;
 const time = new Intl.DateTimeFormat('zh-TW',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Taipei'});
 
 export default function DisputeResolutionHistory({ready}: {ready:boolean}) {
+  const lookupInput = useRef<HTMLInputElement>(null);
   const running = useRef(false);
   const [page,setPage] = useState<{rows:Resolution[];offset:number;lookup:string}|null>(null);
   const [busy,setBusy] = useState(false);
   const [message,setMessage] = useState('');
 
-  async function load(offset:number,lookup:string) {
+  const load = useCallback(async (offset:number,lookup:string) => {
     if (running.current) return;
     running.current = true;
     setBusy(true);
@@ -31,7 +32,15 @@ export default function DisputeResolutionHistory({ready}: {ready:boolean}) {
       running.current = false;
       setBusy(false);
     }
-  }
+  },[]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const order = new URLSearchParams(window.location.search).get('disputeOrder');
+    if (!order || !lookupInput.current) return;
+    lookupInput.current.value = order;
+    void load(0,order);
+  },[ready,load]);
 
   function search(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -58,10 +67,10 @@ export default function DisputeResolutionHistory({ready}: {ready:boolean}) {
     window.setTimeout(() => URL.revokeObjectURL(url),1000);
   }
 
-  return <section aria-label="團購爭議結案紀錄" aria-busy={busy}>
+  return <section id="dispute-resolution-history" aria-label="團購爭議結案紀錄" aria-busy={busy}>
     <h2>團購爭議結案紀錄</h2>
     <form className="partnerComposerGrid" onSubmit={search}>
-      <label>爭議編號或訂單編號<input name="lookup" disabled={!ready || busy} /></label>
+      <label>爭議編號或訂單編號<input ref={lookupInput} name="lookup" disabled={!ready || busy} /></label>
       <button disabled={!ready || busy}>查詢已結案爭議</button>
     </form>
     {!!page?.rows.length && <button type="button" disabled={!ready || busy} onClick={downloadPage}>
