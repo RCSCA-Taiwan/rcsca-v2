@@ -793,8 +793,11 @@ try {
   expect(refundCsv[0]).toBe('\uFEFF');
   const refundCsvRows=parseCSVMatrix(refundCsv.slice(1));
   expect(refundCsvRows).toHaveLength(2);
+  expect(refundCsvRows[0].at(-1)).toBe('已登錄退款金額');
+  await expect(reviewedRefunds.getByText(/^當頁已登錄退款合計：/)).toContainText('70');
+  await expect(reviewedRefund.locator('dt').filter({hasText:'已登錄退款金額'}).locator('xpath=following-sibling::dd[1]')).toContainText('70');
   expect(refundCsvRows[1]).toEqual([settlementTitle,groupRefund,settlementOrder,'已登錄退款','TWD','60','10',
-    expect.stringMatching(/^\d{4}-/),'Synthetic partial refund','Synthetic statement verified',`synthetic-refund-${groupRefund}`]);
+    expect.stringMatching(/^\d{4}-/),'Synthetic partial refund','Synthetic statement verified',`synthetic-refund-${groupRefund}`,'70']);
   console.log('PASS: mobile reviewed refund CSV preserves filtered outcome and itemized amounts');
   await refundHistoryLookup.fill(groupRefund.slice(0,8));
   await searchRefundHistory.click();

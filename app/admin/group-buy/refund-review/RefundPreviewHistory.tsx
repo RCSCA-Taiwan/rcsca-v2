@@ -13,6 +13,12 @@ const pageSize = 25;
 const currency = new Intl.NumberFormat('zh-TW',{style:'currency',currency:'TWD',maximumFractionDigits:2});
 const time = new Intl.DateTimeFormat('zh-TW',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Taipei'});
 
+function recordedRefundCents(refund:ReviewedRefund) {
+  return refund.status === 'paid'
+    ? Math.round(refund.product_amount * 100) + Math.round(refund.shipping_amount * 100)
+    : 0;
+}
+
 export default function RefundPreviewHistory({ready}: {ready:boolean}) {
   const lookupInput = useRef<HTMLInputElement>(null);
   const running = useRef(false);
@@ -53,14 +59,17 @@ export default function RefundPreviewHistory({ready}: {ready:boolean}) {
     void load(0,{status:String(fields.get('status')),lookup:String(fields.get('lookup')).trim()});
   }
 
+  const visibleRefunds = page?.rows.slice(0,pageSize) ?? [];
+  const recordedTotal = visibleRefunds.reduce((total,refund) => total + recordedRefundCents(refund),0) / 100;
+
   function downloadPage() {
-    if (!page?.rows.length || running.current) return;
+    if (!ready || !page || !visibleRefunds.length || running.current) return;
     const rows = [
       ['檔次名稱','退款編號','訂單編號','審查結果','幣別','申請商品退款','申請運費退款',
-        '審查時間（ISO 8601）','退款原因','查核說明','退款交易識別碼'],
-      ...page.rows.slice(0,pageSize).map(refund => [
+        '審查時間（ISO 8601）','退款原因','查核說明','退款交易識別碼','已登錄退款金額'],
+      ...visibleRefunds.map(refund => [
         refund.title,refund.refund_id,refund.order_id,refund.status==='paid' ? '已登錄退款' : '已拒絕退款',
-        'TWD',refund.product_amount,refund.shipping_amount,refund.reviewed_at,refund.reason,refund.review_note,refund.reference,
+        'TWD',refund.product_amount,refund.shipping_amount,refund.reviewed_at,refund.reason,refund.review_note,refund.reference,recordedRefundCents(refund) / 100,
       ]),
     ];
     const csv = '\uFEFF' + rows.map(row => row.map(value =>
@@ -90,12 +99,13 @@ export default function RefundPreviewHistory({ready}: {ready:boolean}) {
       <label>退款編號或訂單編號<input ref={lookupInput} name="lookup" maxLength={36} disabled={!ready || busy} /></label>
       <button disabled={!ready || busy}>查詢已審退款</button>
     </form>
-    {!!page?.rows.length && <button type="button" disabled={busy} onClick={downloadPage}>
-      下載此頁已審退款 CSV
-    </button>}
+    {!!visibleRefunds.length && <>
+      <p>當頁已登錄退款合計：{currency.format(recordedTotal)}</p>
+      <button type="button" disabled={!ready || busy} onClick={downloadPage}>下載此頁已審退款 CSV</button>
+    </>}
     {message && <p role="status">{message}</p>}
     {page?.rows.length === 0 && <p>此頁沒有已審退款驗收紀錄。</p>}
-    {page?.rows.slice(0,pageSize).map(refund => <article className="portalCard" key={refund.refund_id} style={{overflowWrap:'anywhere'}}>
+    {visibleRefunds.map(refund => <article className="portalCard" key={refund.refund_id} style={{overflowWrap:'anywhere'}}>
       <h3>{refund.title}</h3>
       <dl>
         <dt>退款編號</dt><dd>{refund.refund_id}</dd>
@@ -104,6 +114,7 @@ export default function RefundPreviewHistory({ready}: {ready:boolean}) {
         <dt>審查結果</dt><dd>{refund.status==='paid' ? '已登錄退款' : '已拒絕退款'}</dd>
         <dt>申請商品退款</dt><dd>{currency.format(refund.product_amount)}</dd>
         <dt>申請運費退款</dt><dd>{currency.format(refund.shipping_amount)}</dd>
+        <dt>已登錄退款金額</dt><dd>{currency.format(recordedRefundCents(refund) / 100)}</dd>
         <dt>退款原因</dt><dd style={{whiteSpace:'pre-wrap'}}>{refund.reason}</dd>
         <dt>查核說明</dt><dd style={{whiteSpace:'pre-wrap'}}>{refund.review_note ?? '未記錄'}</dd>
         {refund.reference && <><dt>退款交易識別碼</dt><dd>{refund.reference}</dd></>}
