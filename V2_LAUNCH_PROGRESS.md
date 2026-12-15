@@ -1104,3 +1104,8 @@
 
 - 清單已載入同一原承諾及相同期別的有效續期提案時，企業編輯者會在送審前收到提示，表單保留已填內容。伺服器繼續驗證所有送件。
 - 提交 `049c52f94af48b58b9a0922bab79da138de76eaf` 通過 [資料庫 CI #492](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49617459902) 與 [全站 CI #703](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49617460003)。手機重複期別提示與數量保留、296 項遷移重播、142 項 Playwright 測試及備份還原均通過。此為既有續期驗證改善，整體加權維持 55.15%。
+
+## 2026-12-16 重複續期提示連結既有提案
+
+- 選到清單中已有的續期期別時，企業可從提示直接查看已送出的同一期提案，表單仍保留已填資料。
+- 提交 `01a856ac1dc86b3f6a9fb033c6308d093ac76c95` 通過 [資料庫 CI #494](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49624285151) 與 [全站 CI #705](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49624285153)。手機跳轉及草稿保留、296 項遷移重播、143 項 Playwright 測試和備份還原均通過。整體加權完成度為 55.15%。
