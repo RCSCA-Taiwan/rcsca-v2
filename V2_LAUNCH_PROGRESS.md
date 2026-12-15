@@ -1109,3 +1109,8 @@
 
 - 選到清單中已有的續期期別時，企業可從提示直接查看已送出的同一期提案，表單仍保留已填資料。
 - 提交 `01a856ac1dc86b3f6a9fb033c6308d093ac76c95` 通過 [資料庫 CI #494](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49624285151) 與 [全站 CI #705](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49624285153)。手機跳轉及草稿保留、296 項遷移重播、143 項 Playwright 測試和備份還原均通過。整體加權完成度為 55.15%。
+
+## 2026-12-16 商品續期表單收合後保留資料
+
+- 企業編輯者在同一頁收合再展開續期表單時，系統會保留各承諾已填的資料。送審成功後，該筆表單會清除。
+- 提交 `a28030930738d7d651a3a05bdad3f11c60d62562` 通過 [資料庫 CI #496](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49629717558) 與 [全站 CI #707](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49629717477)。手機收合與重開表單、296 項遷移重播、143 項 Playwright 測試及備份還原均通過。整體加權完成度為 55.15%。
