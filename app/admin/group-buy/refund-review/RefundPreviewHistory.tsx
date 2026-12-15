@@ -70,11 +70,15 @@ export default function RefundPreviewHistory({ready}: {ready:boolean}) {
     if (!ready || !page || !visibleRefunds.length || running.current) return;
     const rows = [
       ['檔次名稱','退款編號','訂單編號','審查結果','幣別','申請商品退款','申請運費退款',
-        '審查時間（ISO 8601）','退款原因','查核說明','退款交易識別碼','已登錄退款金額'],
-      ...visibleRefunds.map(refund => [
-        refund.title,refund.refund_id,refund.order_id,refund.status==='paid' ? '已登錄退款' : '已拒絕退款',
-        'TWD',refund.product_amount,refund.shipping_amount,refund.reviewed_at,refund.reason,refund.review_note,refund.reference,recordedRefundCents(refund).total / 100,
-      ]),
+        '審查時間（ISO 8601）','退款原因','查核說明','退款交易識別碼','已登錄退款金額','已登錄商品退款','已登錄運費退款'],
+      ...visibleRefunds.map(refund => {
+        const {total,product,shipping} = recordedRefundCents(refund);
+        return [
+          refund.title,refund.refund_id,refund.order_id,refund.status==='paid' ? '已登錄退款' : '已拒絕退款',
+          'TWD',refund.product_amount,refund.shipping_amount,refund.reviewed_at,refund.reason,refund.review_note,
+          refund.reference,total / 100,product / 100,shipping / 100,
+        ];
+      }),
     ];
     const csv = '\uFEFF' + rows.map(row => row.map(value =>
       typeof value === 'number' ? String(value) : csvCell(value)

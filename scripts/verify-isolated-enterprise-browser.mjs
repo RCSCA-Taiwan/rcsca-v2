@@ -781,23 +781,26 @@ try {
   await searchRefundHistory.click();
   await expect(reviewedRefund).toBeVisible();
   const refundCsvButton=reviewedRefunds.getByRole('button',{name:'下載此頁已審退款 CSV',exact:true});
-  const refundCsvDownload=historyAdminPage.waitForEvent('download');
-  await refundCsvButton.click();
-  const refundCsvFile=await refundCsvDownload;
-  expect(refundCsvFile.suggestedFilename()).toBe('group-buy-refund-preview-history-page-1.csv');
-  const refundCsvStream=await refundCsvFile.createReadStream();
-  if(!refundCsvStream)throw new Error('Reviewed refund CSV download missing');
-  const refundCsvChunks=[];
-  for await(const chunk of refundCsvStream)refundCsvChunks.push(chunk);
-  const refundCsv=Buffer.concat(refundCsvChunks).toString('utf8');
-  expect(refundCsv[0]).toBe('\uFEFF');
-  const refundCsvRows=parseCSVMatrix(refundCsv.slice(1));
+  async function downloadReviewedRefundRows() {
+    const refundCsvDownload=historyAdminPage.waitForEvent('download');
+    await refundCsvButton.click();
+    const refundCsvFile=await refundCsvDownload;
+    expect(refundCsvFile.suggestedFilename()).toBe('group-buy-refund-preview-history-page-1.csv');
+    const refundCsvStream=await refundCsvFile.createReadStream();
+    if(!refundCsvStream)throw new Error('Reviewed refund CSV download missing');
+    const refundCsvChunks=[];
+    for await(const chunk of refundCsvStream)refundCsvChunks.push(chunk);
+    const refundCsv=Buffer.concat(refundCsvChunks).toString('utf8');
+    expect(refundCsv[0]).toBe('\uFEFF');
+    return parseCSVMatrix(refundCsv.slice(1));
+  }
+  const refundCsvRows=await downloadReviewedRefundRows();
   expect(refundCsvRows).toHaveLength(2);
-  expect(refundCsvRows[0].at(-1)).toBe('已登錄退款金額');
+  expect(refundCsvRows[0].slice(-3)).toEqual(['已登錄退款金額','已登錄商品退款','已登錄運費退款']);
   await expect(reviewedRefunds.getByText(/^當頁已登錄退款合計：/)).toContainText('70');
   await expect(reviewedRefund.locator('dt').filter({hasText:'已登錄退款金額'}).locator('xpath=following-sibling::dd[1]')).toContainText('70');
   expect(refundCsvRows[1]).toEqual([settlementTitle,groupRefund,settlementOrder,'已登錄退款','TWD','60','10',
-    expect.stringMatching(/^\d{4}-/),'Synthetic partial refund','Synthetic statement verified',`synthetic-refund-${groupRefund}`,'70']);
+    expect.stringMatching(/^\d{4}-/),'Synthetic partial refund','Synthetic statement verified',`synthetic-refund-${groupRefund}`,'70','60','10']);
   console.log('PASS: mobile reviewed refund CSV preserves filtered outcome and itemized amounts');
   await refundHistoryLookup.fill(groupRefund.slice(0,8));
   await searchRefundHistory.click();
@@ -831,6 +834,12 @@ try {
   await expect(reviewedRefunds.locator('dt').filter({hasText:'當頁已登錄運費退款'}).locator('xpath=following-sibling::dd[1]'))
     .toHaveText(/^(?:NT)?\$\s*10(?:\.00)?$/);
   console.log('PASS: mobile refund totals separate product and shipping and exclude rejected requests');
+  const mixedRefundCsvRows=await downloadReviewedRefundRows();
+  const rejectedCsvRow=mixedRefundCsvRows.find(row=>row[1]===rejectedRefund);
+  expect(rejectedCsvRow).toEqual([settlementTitle,rejectedRefund,settlementOrder,'已拒絕退款','TWD','12.34','5.67',
+    expect.stringMatching(/^\d{4}-/),'Synthetic rejected request','Synthetic rejection verified','','0','0','0']);
+  expect(mixedRefundCsvRows.find(row=>row[1]===groupRefund)?.slice(-3)).toEqual(['70','60','10']);
+  console.log('PASS: mobile refund CSV separates recorded product and shipping from rejected amounts');
   sql(`delete from private.group_buy_formal_dispute_resolution_preview_v2 where dispute_id='${refundDispute}';
     delete from private.group_buy_formal_refund_request_preview_v2 where dispute_id='${refundDispute}';
     delete from private.group_buy_formal_refund_preview_v2 where refund_id in ('${groupRefund}','${rejectedRefund}');
