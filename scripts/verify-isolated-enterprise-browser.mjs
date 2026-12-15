@@ -1771,6 +1771,8 @@ try {
       await commitmentReview.getByRole('button',{name:'查詢企業及待審承諾',exact:true}).click();
       await commitmentReview.getByRole('combobox',{name:'待審承諾',exact:true}).selectOption(renewedProduct);
       await expect(commitmentReview).toContainText('2028 年第 1 季 · 承諾 3 份');
+      await expect(commitmentReview.getByText(/^來源承諾：2027 年度/)).toContainText('核定 50 點');
+      console.log('PASS: mobile admin renewal review shows prior period and approved points');
       await expect(commitmentReview).toContainText('其他商品佐證：Synthetic 2028 QC record');
       await commitmentReview.getByLabel('核定點數',{exact:true}).fill('55');
       await commitmentReview.getByRole('textbox',{name:'審核原因',exact:true}).fill('Synthetic new period points');

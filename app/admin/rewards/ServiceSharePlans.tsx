@@ -17,6 +17,12 @@ type Plan = {
   period_year: number;
   period_quarter: number | null;
   committed_quantity: number;
+  renewal_source?: {
+    period_year: number;
+    period_quarter: number | null;
+    committed_quantity: number;
+    approved_points: number | null;
+  } | null;
   reference_value_twd: number | null;
   reference_value_evidence: string | null;
   policy_id: string | null;
@@ -191,6 +197,13 @@ export default function ServiceSharePlans() {
           {plan && (
             <>
               <p>{plan.period_year} 年{plan.period_quarter ? `第 ${plan.period_quarter} 季` : '度'} · 承諾 {plan.committed_quantity} {plan.resource_type==='product'?'份':'席'}</p>
+              {plan.renewal_source && <p>
+                來源承諾：{plan.renewal_source.period_year} 年{plan.renewal_source.period_quarter
+                  ? `第 ${plan.renewal_source.period_quarter} 季` : '度'}
+                {' · '}承諾 {plan.renewal_source.committed_quantity} 份
+                {' · '}{plan.renewal_source.approved_points == null
+                  ? '尚無核定點數' : `核定 ${plan.renewal_source.approved_points} 點`}
+              </p>}
               <p>{plan.description}</p>
               <ServiceSharePhotos key={plan.id} planId={plan.id} product={plan.resource_type==='product'}/>
               {plan.specification && <p>{plan.resource_type === 'product' ? '商品規格' : '服務規格'}：{plan.specification}</p>}
