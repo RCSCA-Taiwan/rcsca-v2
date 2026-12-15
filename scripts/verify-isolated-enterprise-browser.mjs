@@ -817,10 +817,24 @@ try {
   await expect(reviewedRefund).toContainText('Synthetic statement verified');
   await expect(refundCsvButton).toBeVisible();
   console.log('PASS: mobile resolved dispute links to reviewed refunds for the same order');
+  const rejectedRefund=randomUUID();
+  sql(`insert into public.group_buy_v2_refunds
+      (id,order_id,request_id,product_amount,shipping_amount,reason,requested_by,status,dispute_id,reviewed_by,reviewed_at,review_note)
+    select '${rejectedRefund}',order_id,'${randomUUID()}',12.34,5.67,'Synthetic rejected request',requested_by,
+      'rejected',dispute_id,reviewed_by,now(),'Synthetic rejection verified'
+    from public.group_buy_v2_refunds where id='${groupRefund}';
+    insert into private.group_buy_formal_refund_preview_v2 (refund_id) values ('${rejectedRefund}');`);
+  await searchRefundHistory.click();
+  await expect(reviewedRefunds.locator('article').filter({hasText:rejectedRefund})).toContainText('已拒絕退款');
+  await expect(reviewedRefunds.locator('dt').filter({hasText:'當頁已登錄商品退款'}).locator('xpath=following-sibling::dd[1]'))
+    .toHaveText(/^(?:NT)?\$\s*60(?:\.00)?$/);
+  await expect(reviewedRefunds.locator('dt').filter({hasText:'當頁已登錄運費退款'}).locator('xpath=following-sibling::dd[1]'))
+    .toHaveText(/^(?:NT)?\$\s*10(?:\.00)?$/);
+  console.log('PASS: mobile refund totals separate product and shipping and exclude rejected requests');
   sql(`delete from private.group_buy_formal_dispute_resolution_preview_v2 where dispute_id='${refundDispute}';
     delete from private.group_buy_formal_refund_request_preview_v2 where dispute_id='${refundDispute}';
-    delete from private.group_buy_formal_refund_preview_v2 where refund_id='${groupRefund}';
-    delete from public.group_buy_v2_refunds where id='${groupRefund}';
+    delete from private.group_buy_formal_refund_preview_v2 where refund_id in ('${groupRefund}','${rejectedRefund}');
+    delete from public.group_buy_v2_refunds where id in ('${groupRefund}','${rejectedRefund}');
     delete from public.group_buy_v2_disputes where id='${refundDispute}';
     delete from public.group_buy_v2_staff_permissions where user_id='${historyAdmin.id}' and permission in ('review_refund','resolve_dispute');`);
   await historyAdminPage.getByRole('link',{name:'返回新制團購後台',exact:true}).click();
