@@ -1119,3 +1119,8 @@
 
 - 企業編輯者可清除目前這筆續期表單。數量及佐證欄位會清空，年度與週期會回到依原承諾計算的預設期別。
 - 提交 `55b5d4e05117a0702fed23b43ac9d9dbe32a132f` 通過 [資料庫 CI #498](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49635692353) 與 [全站 CI #709](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49635692314)。手機重設、296 項遷移重播、143 項 Playwright 測試及備份還原均通過。整體加權完成度為 55.15%。
+
+## 2026-12-16 商品續期請求依原承諾保留重送編號
+
+- 每筆原承諾各自保留送審請求編號。送審暫時失敗後，企業編輯者可保留原資料，沿用同一編號重送相同內容。
+- 提交 `683545983a01cbca2b76e063640e77b00a8246a8` 通過 [資料庫 CI #500](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49646071111) 與 [全站 CI #711](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49646071094)。手機暫時失敗後的佐證保留與同編號重送、296 項遷移重播、143 項 Playwright 測試及備份還原均通過。整體加權完成度為 55.15%。
