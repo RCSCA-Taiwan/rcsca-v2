@@ -1751,6 +1751,12 @@ try {
       await sourceCommitment.getByLabel('新一期參考市價（新台幣）',{exact:true}).fill('280');
       await sourceCommitment.getByLabel('新一期市價佐證',{exact:true}).fill('Synthetic 2028 quote');
       await sourceCommitment.getByLabel('新一期其他商品佐證',{exact:true}).fill('Synthetic 2028 QC record');
+      await sourceCommitment.getByLabel('新一期年度',{exact:true}).fill('2027');
+      await sourceCommitment.getByRole('button',{name:'送出新一期商品承諾',exact:true}).click();
+      await expect(partnerCommitments.getByRole('status')).toHaveText('新承諾週期須在原週期結束後開始。');
+      await expect(sourceCommitment.getByLabel('新一期其他商品佐證',{exact:true})).toHaveValue('Synthetic 2028 QC record');
+      await sourceCommitment.getByLabel('新一期年度',{exact:true}).fill('2028');
+      console.log('PASS: mobile product renewal rejects overlap and preserves draft evidence');
       await sourceCommitment.getByRole('button',{name:'送出新一期商品承諾',exact:true}).click();
       await expect(productCommitment.filter({hasText:'2028 年第 1 季'})).toContainText('3 份 · 待審核');
       await expect(sourceCommitment).toContainText('核定 50 點');

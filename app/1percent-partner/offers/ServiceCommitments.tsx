@@ -163,7 +163,7 @@ export default function ServiceCommitments() {
     }, '補件結果尚未確認。保留原欄位重送會沿用同一筆請求。');
   }
 
-  function renew(event: FormEvent<HTMLFormElement>, planId: string) {
+  function renew(event: FormEvent<HTMLFormElement>, source: Workspace['plans'][number]) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
     const field = (key: string) => String(fields.get(key) ?? '').trim();
@@ -173,8 +173,16 @@ export default function ServiceCommitments() {
       setNotice('參考市價與市價佐證需一起填寫。');
       return;
     }
+    const year = Number(field('year'));
+    const quarter = Number(field('quarter')) || null;
+    const startsAt = year * 4 + (quarter ?? 1);
+    const sourceEndsAt = source.period_year * 4 + (source.period_quarter ?? 4);
+    if (startsAt <= sourceEndsAt) {
+      setNotice(renewalErrors.product_share_renewal_period_not_later);
+      return;
+    }
     const args = {
-      p_source_plan: planId, p_year: Number(field('year')), p_quarter: Number(field('quarter')) || null,
+      p_source_plan: source.id, p_year: year, p_quarter: quarter,
       p_quantity: Number(field('quantity')), p_reference_value: value ? Number(value) : null,
       p_reference_evidence: evidence, p_evidence: field('productEvidence'),
     };
@@ -243,7 +251,7 @@ export default function ServiceCommitments() {
             <button type="button" disabled={busy} aria-expanded={renewalPlan === plan.id}
               onClick={() => setRenewalPlan(current => current === plan.id ? null : plan.id)}>填寫新一期商品承諾</button>
             {renewalPlan === plan.id && (
-              <form className="partnerComposerGrid" onSubmit={event => renew(event, plan.id)}>
+              <form className="partnerComposerGrid" onSubmit={event => renew(event, plan)}>
                 <label>新一期年度<input name="year" type="number" min={plan.period_year} max="2100"
                   defaultValue={plan.period_quarter && plan.period_quarter < 4 ? plan.period_year : plan.period_year + 1}
                   required disabled={busy}/></label>
