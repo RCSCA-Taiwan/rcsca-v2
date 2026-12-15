@@ -1064,3 +1064,8 @@
 
 - 管理員清除連結帶入的查詢條件時，網址也會移除對應的訂單編號。重新整理後，連結原先帶入的條件不會再次套用。
 - 提交 `13cdc6d6a5b073cce2e049d069fe3714fb2cb0d7` 通過 [資料庫 CI #473](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49490428946) 與 [全站 CI #687](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49490428863)。手機兩類查詢清除驗證、293 項遷移重播、143 項 Playwright 測試及備份還原均通過。本次屬已驗收功能修正，整體加權維持 54.35%。
+
+## 2026-12-15 已審退款完整編號驗證
+
+- 已審退款查詢保留貼上的完整編號。超過 UUID 長度的輸入會顯示格式提示，不會以截短後的編號顯示或匯出紀錄。
+- 提交 `8490118fa5177e4364c6c36e9d0b9e98102b76d8` 通過 [資料庫 CI #475](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49495554444) 與 [全站 CI #689](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49495554505)。手機超長編號驗證、293 項遷移重播、142 項 Playwright 測試及備份還原均通過。整體加權維持 54.35%。
