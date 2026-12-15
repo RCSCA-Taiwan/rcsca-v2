@@ -9,7 +9,8 @@ type Workspace = {
   enterprises: { id: string; name: string; can_submit: boolean }[];
   plans: { id: string; enterprise_id: string; resource_type: 'product' | 'service'; title: string; period_year: number;
     period_quarter: number | null; committed_quantity: number; status: string;
-    approved_points: number | null; points_review_note: string | null; supplement_request_id: string | null }[];
+    approved_points: number | null; points_review_note: string | null; supplement_request_id: string | null;
+    renewal_source?: { period_year: number; period_quarter: number | null } | null }[];
 };
 
 type PhotoUploads = { files: File[]; paths: string[] };
@@ -242,6 +243,8 @@ export default function ServiceCommitments() {
         <h3>{plan.title}</h3>
         <ServiceSharePhotos planId={plan.id} product={plan.resource_type === 'product'}/>
         <p>{data.enterprises.find(company => company.id === plan.enterprise_id)?.name} · {plan.period_year} 年{plan.period_quarter ? `第 ${plan.period_quarter} 季` : '度'} · {plan.committed_quantity} {plan.resource_type === 'product' ? '份' : '席'} · {statuses[plan.status]}</p>
+        {plan.renewal_source && <p>續自：{plan.renewal_source.period_year} 年{plan.renewal_source.period_quarter
+          ? `第 ${plan.renewal_source.period_quarter} 季` : '度'}</p>}
         {plan.approved_points != null && <p>核定 {plan.approved_points} 點</p>}
         {plan.points_review_note && <p>審核說明：{plan.points_review_note}</p>}
         {plan.resource_type === 'product' && ['accepted', 'completed'].includes(plan.status)

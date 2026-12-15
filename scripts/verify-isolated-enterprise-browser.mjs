@@ -1743,7 +1743,7 @@ try {
       await commitmentReview.getByRole('button',{name:'儲存審核結果',exact:true}).click();
       await expect(commitmentReview.getByRole('status')).toHaveText('商品承諾已核准，待實體驗收。');
       await partnerCommitments.getByRole('button',{name:'讀取共享承諾',exact:true}).click();
-      const sourceCommitment=productCommitment.filter({hasText:'2027 年度'});
+      const sourceCommitment=productCommitment.filter({hasText:/ · 2027 年度 · /});
       await sourceCommitment.getByRole('button',{name:'填寫新一期商品承諾',exact:true}).click();
       await expect(sourceCommitment.getByLabel('新一期年度',{exact:true})).toHaveValue('2028');
       await sourceCommitment.getByLabel('新一期週期',{exact:true}).selectOption('1');
@@ -1760,6 +1760,10 @@ try {
       await sourceCommitment.getByRole('button',{name:'送出新一期商品承諾',exact:true}).click();
       await expect(productCommitment.filter({hasText:'2028 年第 1 季'})).toContainText('3 份 · 待審核');
       await expect(sourceCommitment).toContainText('核定 50 點');
+      await partnerCommitments.getByRole('button',{name:'讀取共享承諾',exact:true}).click();
+      await expect(productCommitment.filter({hasText:'2028 年第 1 季'}).getByText('續自：2027 年度',{exact:true})).toBeVisible();
+      await expect(sourceCommitment.getByText(/^續自：/)).toHaveCount(0);
+      console.log('PASS: mobile product renewal shows the persisted source period');
       const renewedProduct=sql(`select id from public.enterprise_share_plans where renewed_from_plan_id='${productPlan}'
         and status='proposed' and approved_points is null;`);
       if(!renewedProduct) throw new Error('Renewed product plan was not independently staged for review');
