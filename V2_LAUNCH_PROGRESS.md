@@ -1114,3 +1114,8 @@
 
 - 企業編輯者在同一頁收合再展開續期表單時，系統會保留各承諾已填的資料。送審成功後，該筆表單會清除。
 - 提交 `a28030930738d7d651a3a05bdad3f11c60d62562` 通過 [資料庫 CI #496](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49629717558) 與 [全站 CI #707](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49629717477)。手機收合與重開表單、296 項遷移重播、143 項 Playwright 測試及備份還原均通過。整體加權完成度為 55.15%。
+
+## 2026-12-16 重設商品續期表單
+
+- 企業編輯者可清除目前這筆續期表單。數量及佐證欄位會清空，年度與週期會回到依原承諾計算的預設期別。
+- 提交 `55b5d4e05117a0702fed23b43ac9d9dbe32a132f` 通過 [資料庫 CI #498](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49635692353) 與 [全站 CI #709](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49635692314)。手機重設、296 項遷移重播、143 項 Playwright 測試及備份還原均通過。整體加權完成度為 55.15%。
