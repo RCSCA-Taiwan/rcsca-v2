@@ -1059,3 +1059,8 @@
 
 - 爭議結案清單顯示目前套用的查詢編號。從退款紀錄帶入的訂單也會顯示於結果上方，管理員可清除條件並重新查詢第一頁的全部結案紀錄。
 - 提交 `e68362417331991143f70cf5f9dae7a94d10928a` 通過 [資料庫 CI #471](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49484736323) 與 [全站 CI #685](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49484736337)。手機帶入與重設編號、293 項遷移重播、142 項 Playwright 測試及備份還原均通過。會員團購由 62% 調整為 63%，整體加權 54.35%。
+
+## 2026-12-15 清除退款與爭議連結的查詢條件
+
+- 管理員清除連結帶入的查詢條件時，網址也會移除對應的訂單編號。重新整理後，連結原先帶入的條件不會再次套用。
+- 提交 `13cdc6d6a5b073cce2e049d069fe3714fb2cb0d7` 通過 [資料庫 CI #473](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49490428946) 與 [全站 CI #687](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49490428863)。手機兩類查詢清除驗證、293 項遷移重播、143 項 Playwright 測試及備份還原均通過。本次屬已驗收功能修正，整體加權維持 54.35%。
