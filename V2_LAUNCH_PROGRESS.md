@@ -1069,3 +1069,8 @@
 
 - 已審退款查詢保留貼上的完整編號。超過 UUID 長度的輸入會顯示格式提示，不會以截短後的編號顯示或匯出紀錄。
 - 提交 `8490118fa5177e4364c6c36e9d0b9e98102b76d8` 通過 [資料庫 CI #475](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49495554444) 與 [全站 CI #689](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49495554505)。手機超長編號驗證、293 項遷移重播、142 項 Playwright 測試及備份還原均通過。整體加權維持 54.35%。
+
+## 2026-12-15 商品承諾續期送審前驗證
+
+- 企業編輯者選擇與原承諾重疊的期別時，表單會在送審前提示並保留已填資料。修正期別後可使用原佐證繼續送審，伺服器仍驗證新一期起點晚於原期結束。
+- 提交 `18efab2967d27dc9e6751add718f75a4b7ea6369` 通過 [資料庫 CI #477](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49499212022) 與 [全站 CI #691](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49499211944)。手機期別驗證、佐證保留與後續送審、293 項遷移重播、143 項 Playwright 測試及備份還原均通過。此為既有續期功能的驗證改善，整體加權維持 54.35%。
