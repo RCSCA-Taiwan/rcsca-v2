@@ -34,6 +34,7 @@ export default function ServiceCommitments() {
   useEffect(() => { setReady(true); }, []);
   const [notice, setNotice] = useState<ReactNode>('');
   const [renewalPlan, setRenewalPlan] = useState<string | null>(null);
+  const [openRenewalDrafts, setOpenRenewalDrafts] = useState<Set<string>>(() => new Set());
   const running = useRef(false);
   const photoUploads = useRef<PhotoUploads>({ files: [], paths: [] });
   const supplementUploads = useRef(new WeakMap<HTMLFormElement, PhotoUploads>());
@@ -205,6 +206,11 @@ export default function ServiceCommitments() {
       if (error) throw error;
       request.current = null;
       setRenewalPlan(null);
+      setOpenRenewalDrafts(current => {
+        const remaining = new Set(current);
+        remaining.delete(source.id);
+        return remaining;
+      });
       try {
         await load();
         setNotice('新一期商品承諾已送交協會審核。');
@@ -272,23 +278,28 @@ export default function ServiceCommitments() {
           && companies.some(company => company.id === plan.enterprise_id) && (
           <>
             <button type="button" disabled={busy} aria-expanded={renewalPlan === plan.id}
-              onClick={() => setRenewalPlan(current => current === plan.id ? null : plan.id)}>填寫新一期商品承諾</button>
-            {renewalPlan === plan.id && (
-              <form className="partnerComposerGrid" onSubmit={event => renew(event, plan)}>
-                <label>新一期年度<input name="year" type="number" min={plan.period_year} max="2100"
-                  defaultValue={plan.period_quarter && plan.period_quarter < 4 ? plan.period_year : plan.period_year + 1}
-                  required disabled={busy}/></label>
-                <label>新一期週期<select name="quarter" aria-label="新一期週期" disabled={busy}
-                  defaultValue={plan.period_quarter == null ? '' : plan.period_quarter % 4 + 1}>
-                  <option value="">整年度</option>
-                  {[1, 2, 3, 4].map(quarter => <option key={quarter} value={quarter}>第 {quarter} 季</option>)}
-                </select></label>
-                <label>新一期承諾數量<input name="quantity" type="number" min="1" max="2147483647" required disabled={busy}/></label>
-                <label>新一期參考市價（新台幣）<input name="value" type="number" min="1" max="9999999999" disabled={busy}/></label>
-                <label>新一期市價佐證<textarea name="referenceEvidence" maxLength={2000} disabled={busy}/></label>
-                <label>新一期其他商品佐證<textarea name="productEvidence" maxLength={2000} disabled={busy}/></label>
-                <button disabled={busy}>送出新一期商品承諾</button>
-              </form>
+              onClick={() => {
+                setOpenRenewalDrafts(current => current.has(plan.id) ? current : new Set(current).add(plan.id));
+                setRenewalPlan(current => current === plan.id ? null : plan.id);
+              }}>填寫新一期商品承諾</button>
+            {openRenewalDrafts.has(plan.id) && (
+              <div hidden={renewalPlan !== plan.id}>
+                <form className="partnerComposerGrid" onSubmit={event => renew(event, plan)}>
+                  <label>新一期年度<input name="year" type="number" min={plan.period_year} max="2100"
+                    defaultValue={plan.period_quarter && plan.period_quarter < 4 ? plan.period_year : plan.period_year + 1}
+                    required disabled={busy}/></label>
+                  <label>新一期週期<select name="quarter" aria-label="新一期週期" disabled={busy}
+                    defaultValue={plan.period_quarter == null ? '' : plan.period_quarter % 4 + 1}>
+                    <option value="">整年度</option>
+                    {[1, 2, 3, 4].map(quarter => <option key={quarter} value={quarter}>第 {quarter} 季</option>)}
+                  </select></label>
+                  <label>新一期承諾數量<input name="quantity" type="number" min="1" max="2147483647" required disabled={busy}/></label>
+                  <label>新一期參考市價（新台幣）<input name="value" type="number" min="1" max="9999999999" disabled={busy}/></label>
+                  <label>新一期市價佐證<textarea name="referenceEvidence" maxLength={2000} disabled={busy}/></label>
+                  <label>新一期其他商品佐證<textarea name="productEvidence" maxLength={2000} disabled={busy}/></label>
+                  <button disabled={busy}>送出新一期商品承諾</button>
+                </form>
+              </div>
             )}
           </>
         )}
