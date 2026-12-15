@@ -66,6 +66,15 @@ export default function RefundPreviewHistory({ready}: {ready:boolean}) {
     return {product:totals.product + product,shipping:totals.shipping + shipping};
   },{product:0,shipping:0});
 
+  function resetSearch() {
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('refundOrder')) {
+      url.searchParams.delete('refundOrder');
+      window.history.replaceState(window.history.state,'',url);
+    }
+    void load(0,{status:'all',lookup:''});
+  }
+
   function downloadPage() {
     if (!ready || !page || !visibleRefunds.length || running.current) return;
     const rows = [
@@ -95,7 +104,7 @@ export default function RefundPreviewHistory({ready}: {ready:boolean}) {
 
   return <section id="reviewed-refund-history" aria-label="團購已審退款紀錄" aria-busy={busy}>
     <h2>團購已審退款紀錄</h2>
-    <form className="partnerComposerGrid" onSubmit={search} onReset={() => void load(0,{status:'all',lookup:''})}>
+    <form className="partnerComposerGrid" onSubmit={search} onReset={resetSearch}>
       <div>
         <label htmlFor="refund-history-status">退款結果</label>
         <select id="refund-history-status" name="status" defaultValue="all" disabled={!ready || busy}>

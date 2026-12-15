@@ -48,6 +48,15 @@ export default function DisputeResolutionHistory({ready}: {ready:boolean}) {
     void load(0,lookup);
   }
 
+  function resetSearch() {
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('disputeOrder')) {
+      url.searchParams.delete('disputeOrder');
+      window.history.replaceState(window.history.state,'',url);
+    }
+    void load(0,'');
+  }
+
   function downloadPage() {
     if (!ready || !page?.rows.length || running.current) return;
     const rows = [
@@ -69,7 +78,7 @@ export default function DisputeResolutionHistory({ready}: {ready:boolean}) {
 
   return <section id="dispute-resolution-history" aria-label="團購爭議結案紀錄" aria-busy={busy}>
     <h2>團購爭議結案紀錄</h2>
-    <form className="partnerComposerGrid" onSubmit={search} onReset={() => void load(0,'')}>
+    <form className="partnerComposerGrid" onSubmit={search} onReset={resetSearch}>
       <label>爭議編號或訂單編號<input ref={lookupInput} name="lookup" disabled={!ready || busy} /></label>
       <button disabled={!ready || busy}>查詢已結案爭議</button>
       <button type="reset" disabled={!ready || busy}>清除爭議篩選</button>
