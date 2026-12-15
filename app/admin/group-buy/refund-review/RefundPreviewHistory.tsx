@@ -113,7 +113,7 @@ export default function RefundPreviewHistory({ready}: {ready:boolean}) {
           <option value="rejected">已拒絕退款</option>
         </select>
       </div>
-      <label>退款編號或訂單編號<input ref={lookupInput} name="lookup" maxLength={36} disabled={!ready || busy} /></label>
+      <label>退款編號或訂單編號<input ref={lookupInput} name="lookup" disabled={!ready || busy} /></label>
       <button disabled={!ready || busy}>查詢已審退款</button>
       <button type="reset" disabled={!ready || busy}>清除退款篩選</button>
     </form>

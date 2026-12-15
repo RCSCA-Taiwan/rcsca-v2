@@ -807,6 +807,13 @@ try {
   await expect(reviewedRefunds.getByRole('status')).toHaveText('請輸入完整的退款編號或訂單編號。');
   await expect(refundCsvButton).toHaveCount(0);
   console.log('PASS: mobile reviewed refund history filters by result and exact order ID');
+  const invalidRefundLookup=`${settlementOrder}0`;
+  await refundHistoryLookup.fill(invalidRefundLookup);
+  await expect(refundHistoryLookup).toHaveValue(invalidRefundLookup);
+  await searchRefundHistory.click();
+  await expect(reviewedRefunds.getByRole('status')).toHaveText('請輸入完整的退款編號或訂單編號。');
+  await expect(refundCsvButton).toHaveCount(0);
+  console.log('PASS: mobile refund lookup rejects overlong IDs without truncating them');
   await refundHistoryLookup.fill(settlementOrder);
   await searchRefundHistory.click();
   await reviewedRefund.getByRole('link',{name:'查閱此訂單的爭議結案',exact:true}).click();
