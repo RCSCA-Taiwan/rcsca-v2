@@ -69,13 +69,15 @@ export default function DisputeResolutionHistory({ready}: {ready:boolean}) {
 
   return <section id="dispute-resolution-history" aria-label="團購爭議結案紀錄" aria-busy={busy}>
     <h2>團購爭議結案紀錄</h2>
-    <form className="partnerComposerGrid" onSubmit={search}>
+    <form className="partnerComposerGrid" onSubmit={search} onReset={() => void load(0,'')}>
       <label>爭議編號或訂單編號<input ref={lookupInput} name="lookup" disabled={!ready || busy} /></label>
       <button disabled={!ready || busy}>查詢已結案爭議</button>
+      <button type="reset" disabled={!ready || busy}>清除爭議篩選</button>
     </form>
     {!!page?.rows.length && <button type="button" disabled={!ready || busy} onClick={downloadPage}>
       下載此頁爭議結案 CSV
     </button>}
+    {page && !busy && <p>{page.lookup ? `查詢編號：${page.lookup}` : '查詢結果：全部結案紀錄'}</p>}
     {message && <p role="status">{message}</p>}
     {page?.rows.length === 0 && <p>此頁沒有已結案的驗收爭議。</p>}
     {page?.rows.slice(0,pageSize).map(dispute => <article className="portalCard" key={dispute.dispute_id} style={{overflowWrap:'anywhere'}}>

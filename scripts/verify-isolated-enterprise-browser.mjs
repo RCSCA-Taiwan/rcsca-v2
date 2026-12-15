@@ -814,6 +814,11 @@ try {
   await expect(resolvedDispute).toContainText(refundDispute);
   await expect(disputeCsvButton).toBeVisible();
   console.log('PASS: mobile reviewed refund links to resolved disputes for the same order');
+  await expect(disputeHistory.getByText(`查詢編號：${settlementOrder}`,{exact:true})).toBeVisible();
+  await disputeHistory.getByRole('button',{name:'清除爭議篩選',exact:true}).click();
+  await expect(disputeLookup).toHaveValue('');
+  await expect(disputeHistory.getByText('查詢結果：全部結案紀錄',{exact:true})).toBeVisible();
+  console.log('PASS: mobile dispute history shows and resets the linked order filter');
   await resolvedDispute.getByRole('link',{name:'查閱此訂單的已審退款',exact:true}).click();
   await expect(refundHistoryLookup).toHaveValue(settlementOrder);
   await expect(refundHistoryStatus).toHaveValue('all');
