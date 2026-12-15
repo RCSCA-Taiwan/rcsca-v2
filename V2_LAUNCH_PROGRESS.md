@@ -1099,3 +1099,8 @@
 
 - 原商品承諾為第四季時，續期表單預選次年第一季。年度承諾仍預選次年整年度。
 - 提交 `e1dfeb86c3729a0daabe2ee0bc4b8bdb72413389` 通過 [資料庫 CI #490](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49605750582) 與 [全站 CI #701](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49605751166)。首輪全站後段的客服案件路由斷言失敗，工作隨後取消，重跑後手機期別預選、296 項遷移重播、143 項 Playwright 測試及備份還原均通過。此為既有續期功能修正，整體加權維持 55.15%。
+
+## 2026-12-16 商品續期重複期別提示
+
+- 清單已載入同一原承諾及相同期別的有效續期提案時，企業編輯者會在送審前收到提示，表單保留已填內容。伺服器繼續驗證所有送件。
+- 提交 `049c52f94af48b58b9a0922bab79da138de76eaf` 通過 [資料庫 CI #492](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49617459902) 與 [全站 CI #703](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49617460003)。手機重複期別提示與數量保留、296 項遷移重播、142 項 Playwright 測試及備份還原均通過。此為既有續期驗證改善，整體加權維持 55.15%。
