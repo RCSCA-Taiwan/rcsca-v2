@@ -1758,17 +1758,22 @@ try {
       await sourceCommitment.getByLabel('新一期年度',{exact:true}).fill('2028');
       console.log('PASS: mobile product renewal rejects overlap and preserves draft evidence');
       await sourceCommitment.getByRole('button',{name:'送出新一期商品承諾',exact:true}).click();
-      await expect(productCommitment.filter({hasText:'2028 年第 1 季'})).toContainText('3 份 · 待審核');
+      await expect(productCommitment.filter({hasText:/ · 2028 年第 1 季 · /})).toContainText('3 份 · 待審核');
       await expect(sourceCommitment).toContainText('核定 50 點');
       await partnerCommitments.getByRole('button',{name:'讀取共享承諾',exact:true}).click();
-      await expect(productCommitment.filter({hasText:'2028 年第 1 季'}).getByText('續自：2027 年度',{exact:true})).toBeVisible();
+      await expect(productCommitment.filter({hasText:/ · 2028 年第 1 季 · /}).getByText('續自：2027 年度',{exact:true})).toBeVisible();
       await expect(sourceCommitment.getByText(/^續自：/)).toHaveCount(0);
       console.log('PASS: mobile product renewal shows the persisted source period');
-      const sourceLink=productCommitment.filter({hasText:'2028 年第 1 季'}).getByRole('link',{name:'查看原商品承諾',exact:true});
+      const sourceLink=productCommitment.filter({hasText:/ · 2028 年第 1 季 · /}).getByRole('link',{name:'查看原商品承諾',exact:true});
       await expect(sourceLink).toHaveAttribute('href',`#share-commitment-${productPlan}`);
       await sourceLink.click();
       await expect(sourceCommitment).toBeFocused();
       console.log('PASS: mobile product renewal link focuses the original commitment');
+      const followupLink=sourceCommitment.getByRole('link',{name:'查看後續承諾：2028 年第 1 季',exact:true});
+      await expect(followupLink.locator('..')).toContainText('待審核');
+      await followupLink.click();
+      await expect(productCommitment.filter({hasText:/ · 2028 年第 1 季 · /})).toBeFocused();
+      console.log('PASS: mobile original commitment links back to the pending renewal');
       const renewedProduct=sql(`select id from public.enterprise_share_plans where renewed_from_plan_id='${productPlan}'
         and status='proposed' and approved_points is null;`);
       if(!renewedProduct) throw new Error('Renewed product plan was not independently staged for review');

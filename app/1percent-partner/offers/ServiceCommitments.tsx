@@ -239,7 +239,9 @@ export default function ServiceCommitments() {
         </form>
       ) : <p>已核准企業的管理員或編輯者可送審。</p>}
       {data.plans.length === 0 && <p>目前沒有共享承諾紀錄。</p>}
-      {data.plans.map(plan => <article key={plan.id} id={`share-commitment-${plan.id}`} tabIndex={-1}>
+      {data.plans.map(plan => {
+        const renewals = data.plans.filter(item => item.renewal_source?.id === plan.id);
+        return <article key={plan.id} id={`share-commitment-${plan.id}`} tabIndex={-1}>
         <h3>{plan.title}</h3>
         <ServiceSharePhotos planId={plan.id} product={plan.resource_type === 'product'}/>
         <p>{data.enterprises.find(company => company.id === plan.enterprise_id)?.name} · {plan.period_year} 年{plan.period_quarter ? `第 ${plan.period_quarter} 季` : '度'} · {plan.committed_quantity} {plan.resource_type === 'product' ? '份' : '席'} · {statuses[plan.status]}</p>
@@ -247,6 +249,13 @@ export default function ServiceCommitments() {
           ? `第 ${plan.renewal_source.period_quarter} 季` : '度'}</p>}
         {plan.renewal_source?.id && data.plans.some(item => item.id === plan.renewal_source?.id)
           && <a href={`#share-commitment-${plan.renewal_source.id}`}>查看原商品承諾</a>}
+        {renewals.length > 0 && <ul aria-label="後續商品承諾">
+          {renewals.map(item => <li key={item.id}>
+            <a href={`#share-commitment-${item.id}`}>查看後續承諾：{item.period_year} 年{item.period_quarter
+              ? `第 ${item.period_quarter} 季` : '度'}</a>
+            {' · '}{statuses[item.status]}
+          </li>)}
+        </ul>}
         {plan.approved_points != null && <p>核定 {plan.approved_points} 點</p>}
         {plan.points_review_note && <p>審核說明：{plan.points_review_note}</p>}
         {plan.resource_type === 'product' && ['accepted', 'completed'].includes(plan.status)
@@ -294,7 +303,8 @@ export default function ServiceCommitments() {
             <button disabled={busy}>補件並送回審核</button>
           </form>
         )}
-      </article>)}
+      </article>;
+      })}
     </>}
     {notice && <p role="status">{notice}</p>}
   </section>;
