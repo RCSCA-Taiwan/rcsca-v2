@@ -1094,3 +1094,8 @@
 
 - 企業可在原商品承諾查看目前清單中的後續期別及審核狀態。點擊期別可直接定位對應提案，與續期提案連回原承諾的功能搭配使用。
 - 提交 `8865f12762142a862ef82587248da83e9c14db61` 通過 [資料庫 CI #488](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49599859311) 與 [全站 CI #699](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49599859407)。手機查閱待審續期與跳轉焦點、296 項遷移重播、143 項 Playwright 測試及備份還原均通過。企業註冊與共享承諾由 64% 調整為 65%，整體加權 55.15%。
+
+## 2026-12-16 商品季度承諾跨年續期預選
+
+- 原商品承諾為第四季時，續期表單預選次年第一季。年度承諾仍預選次年整年度。
+- 提交 `e1dfeb86c3729a0daabe2ee0bc4b8bdb72413389` 通過 [資料庫 CI #490](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49605750582) 與 [全站 CI #701](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49605751166)。首輪全站後段的客服案件路由斷言失敗，工作隨後取消，重跑後手機期別預選、296 項遷移重播、143 項 Playwright 測試及備份還原均通過。此為既有續期功能修正，整體加權維持 55.15%。
