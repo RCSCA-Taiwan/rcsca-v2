@@ -284,7 +284,8 @@ export default function ServiceCommitments() {
               }}>填寫新一期商品承諾</button>
             {openRenewalDrafts.has(plan.id) && (
               <div hidden={renewalPlan !== plan.id}>
-                <form className="partnerComposerGrid" onSubmit={event => renew(event, plan)}>
+                <form className="partnerComposerGrid" onSubmit={event => renew(event, plan)}
+                  onReset={() => setNotice('已清除這筆續期表單。')}>
                   <label>新一期年度<input name="year" type="number" min={plan.period_year} max="2100"
                     defaultValue={plan.period_quarter && plan.period_quarter < 4 ? plan.period_year : plan.period_year + 1}
                     required disabled={busy}/></label>
@@ -298,6 +299,7 @@ export default function ServiceCommitments() {
                   <label>新一期市價佐證<textarea name="referenceEvidence" maxLength={2000} disabled={busy}/></label>
                   <label>新一期其他商品佐證<textarea name="productEvidence" maxLength={2000} disabled={busy}/></label>
                   <button disabled={busy}>送出新一期商品承諾</button>
+                  <button type="reset" disabled={busy}>清除這筆續期表單</button>
                 </form>
               </div>
             )}

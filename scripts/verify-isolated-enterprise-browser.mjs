@@ -1789,8 +1789,14 @@ try {
       await sourceCommitment.getByRole('button',{name:'填寫新一期商品承諾',exact:true}).click();
       await expect(sourceCommitment.getByLabel('新一期承諾數量',{exact:true})).toBeVisible();
       await expect(sourceCommitment.getByLabel('新一期承諾數量',{exact:true})).toHaveValue('4');
-      await sourceCommitment.getByRole('button',{name:'填寫新一期商品承諾',exact:true}).click();
       console.log('PASS: mobile product renewal preserves edits after closing and reopening the form');
+      await sourceCommitment.getByRole('button',{name:'清除這筆續期表單',exact:true}).click();
+      await expect(sourceCommitment.getByLabel('新一期承諾數量',{exact:true})).toHaveValue('');
+      await expect(sourceCommitment.getByLabel('新一期年度',{exact:true})).toHaveValue('2028');
+      await expect(sourceCommitment.getByLabel('新一期週期',{exact:true})).toHaveValue('');
+      await expect(partnerCommitments.getByRole('status')).toHaveText('已清除這筆續期表單。');
+      await sourceCommitment.getByRole('button',{name:'填寫新一期商品承諾',exact:true}).click();
+      console.log('PASS: mobile product renewal can reset a retained draft to period defaults');
       console.log('PASS: mobile product renewal detects a loaded duplicate period and preserves edits');
       const renewedProduct=sql(`select id from public.enterprise_share_plans where renewed_from_plan_id='${productPlan}'
         and status='proposed' and approved_points is null;`);
