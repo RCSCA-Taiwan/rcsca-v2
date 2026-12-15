@@ -270,7 +270,7 @@ export default function ServiceCommitments() {
                   defaultValue={plan.period_quarter && plan.period_quarter < 4 ? plan.period_year : plan.period_year + 1}
                   required disabled={busy}/></label>
                 <label>新一期週期<select name="quarter" aria-label="新一期週期" disabled={busy}
-                  defaultValue={plan.period_quarter && plan.period_quarter < 4 ? plan.period_quarter + 1 : ''}>
+                  defaultValue={plan.period_quarter == null ? '' : plan.period_quarter % 4 + 1}>
                   <option value="">整年度</option>
                   {[1, 2, 3, 4].map(quarter => <option key={quarter} value={quarter}>第 {quarter} 季</option>)}
                 </select></label>

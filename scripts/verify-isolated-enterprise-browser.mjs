@@ -1746,6 +1746,7 @@ try {
       const sourceCommitment=productCommitment.filter({hasText:/ · 2027 年度 · /});
       await sourceCommitment.getByRole('button',{name:'填寫新一期商品承諾',exact:true}).click();
       await expect(sourceCommitment.getByLabel('新一期年度',{exact:true})).toHaveValue('2028');
+      await expect(sourceCommitment.getByLabel('新一期週期',{exact:true})).toHaveValue('');
       await sourceCommitment.getByLabel('新一期週期',{exact:true}).selectOption('1');
       await sourceCommitment.getByLabel('新一期承諾數量',{exact:true}).fill('3');
       await sourceCommitment.getByLabel('新一期參考市價（新台幣）',{exact:true}).fill('280');
@@ -1796,6 +1797,18 @@ try {
       await periodSelect.selectOption({label:`${signupCompany}｜Synthetic registration product｜2028 年第 1 季`});
       await expect(periodSelect).toHaveValue(renewedProduct);
       await expect(periodIntake).toContainText('承諾 3 份｜已驗收 0 份｜每份核定 55 點');
+      // Use the already-approved synthetic proposal to cover year rollover.
+      sql(`update public.enterprise_share_plans set period_quarter=4 where id='${renewedProduct}';`);
+      try {
+        await partnerCommitments.getByRole('button',{name:'讀取共享承諾',exact:true}).click();
+        const fourthQuarter=productCommitment.filter({hasText:/ · 2028 年第 4 季 · /});
+        await fourthQuarter.getByRole('button',{name:'填寫新一期商品承諾',exact:true}).click();
+        await expect(fourthQuarter.getByLabel('新一期年度',{exact:true})).toHaveValue('2029');
+        await expect(fourthQuarter.getByLabel('新一期週期',{exact:true})).toHaveValue('1');
+        console.log('PASS: mobile fourth-quarter product renewal defaults to next year first quarter');
+      } finally {
+        sql(`update public.enterprise_share_plans set period_quarter=1 where id='${renewedProduct}';`);
+      }
       await supplementReviewPage.close();
       await page.goto('http://127.0.0.1:3301/1percent-network/directory');
       await page.getByRole('textbox',{name:'搜尋名稱、產業、地區或服務',exact:true}).fill(signupCompany);
