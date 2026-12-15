@@ -1775,6 +1775,14 @@ try {
       await followupLink.click();
       await expect(productCommitment.filter({hasText:/ · 2028 年第 1 季 · /})).toBeFocused();
       console.log('PASS: mobile original commitment links back to the pending renewal');
+      await sourceCommitment.getByRole('button',{name:'填寫新一期商品承諾',exact:true}).click();
+      await sourceCommitment.getByLabel('新一期週期',{exact:true}).selectOption('1');
+      await sourceCommitment.getByLabel('新一期承諾數量',{exact:true}).fill('4');
+      await sourceCommitment.getByRole('button',{name:'送出新一期商品承諾',exact:true}).click();
+      await expect(partnerCommitments.getByRole('status')).toHaveText('這筆商品承諾已有相同期別的提案。');
+      await expect(sourceCommitment.getByLabel('新一期承諾數量',{exact:true})).toHaveValue('4');
+      await sourceCommitment.getByRole('button',{name:'填寫新一期商品承諾',exact:true}).click();
+      console.log('PASS: mobile product renewal detects a loaded duplicate period and preserves edits');
       const renewedProduct=sql(`select id from public.enterprise_share_plans where renewed_from_plan_id='${productPlan}'
         and status='proposed' and approved_points is null;`);
       if(!renewedProduct) throw new Error('Renewed product plan was not independently staged for review');

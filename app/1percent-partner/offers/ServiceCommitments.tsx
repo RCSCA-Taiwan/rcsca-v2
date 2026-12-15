@@ -182,6 +182,12 @@ export default function ServiceCommitments() {
       setNotice(renewalErrors.product_share_renewal_period_not_later);
       return;
     }
+    const existing = data?.plans.some(plan => plan.renewal_source?.id === source.id
+      && plan.period_year === year && plan.period_quarter === quarter && plan.status !== 'withdrawn');
+    if (existing) {
+      setNotice(renewalErrors.product_share_renewal_already_submitted);
+      return;
+    }
     const args = {
       p_source_plan: source.id, p_year: year, p_quarter: quarter,
       p_quantity: Number(field('quantity')), p_reference_value: value ? Number(value) : null,
