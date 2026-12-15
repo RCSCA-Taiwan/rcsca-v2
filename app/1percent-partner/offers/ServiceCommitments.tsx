@@ -38,6 +38,7 @@ export default function ServiceCommitments() {
   const running = useRef(false);
   const photoUploads = useRef<PhotoUploads>({ files: [], paths: [] });
   const supplementUploads = useRef(new WeakMap<HTMLFormElement, PhotoUploads>());
+  const renewalRequests = useRef(new Map<string, { payload: string; id: string }>());
   const request = useRef<{ payload: string; id: string } | null>(null);
 
   async function load() {
@@ -199,12 +200,14 @@ export default function ServiceCommitments() {
     };
     void run(async () => {
       const payload = JSON.stringify(args);
-      if (request.current?.payload !== payload) request.current = { payload, id: crypto.randomUUID() };
+      const previous = renewalRequests.current.get(source.id);
+      const operation = previous?.payload === payload ? previous : { payload, id: crypto.randomUUID() };
+      renewalRequests.current.set(source.id, operation);
       const { error } = await getFulfillmentClient().rpc('partner_renew_product_share_v2', {
-        ...args, p_operation: request.current.id,
+        ...args, p_operation: operation.id,
       });
       if (error) throw error;
-      request.current = null;
+      renewalRequests.current.delete(source.id);
       setRenewalPlan(null);
       setOpenRenewalDrafts(current => {
         const remaining = new Set(current);

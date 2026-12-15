@@ -1758,8 +1758,21 @@ try {
       await expect(sourceCommitment.getByLabel('新一期其他商品佐證',{exact:true})).toHaveValue('Synthetic 2028 QC record');
       await sourceCommitment.getByLabel('新一期年度',{exact:true}).fill('2028');
       console.log('PASS: mobile product renewal rejects overlap and preserves draft evidence');
+      const renewalEndpoint='**/rest/v1/rpc/partner_renew_product_share_v2';
+      let firstRenewalOperation;
+      await page.route(renewalEndpoint,async route=>{
+        firstRenewalOperation=route.request().postDataJSON().p_operation;
+        await route.fulfill({status:503,json:{message:'Synthetic renewal response unavailable'}});
+      },{times:1});
+      await sourceCommitment.getByRole('button',{name:'送出新一期商品承諾',exact:true}).click();
+      await expect(partnerCommitments.getByRole('status')).toHaveText('送審結果尚未確認。保留原欄位重送會沿用同一筆請求。');
+      await expect(sourceCommitment.getByLabel('新一期其他商品佐證',{exact:true})).toHaveValue('Synthetic 2028 QC record');
+      const retryRenewal=page.waitForRequest(request=>request.url().endsWith('/rpc/partner_renew_product_share_v2'));
       await sourceCommitment.getByRole('button',{name:'送出新一期商品承諾',exact:true}).click();
       await expect(productCommitment.filter({hasText:/ · 2028 年第 1 季 · /})).toContainText('3 份 · 待審核');
+      expect(firstRenewalOperation).toBeTruthy();
+      expect((await retryRenewal).postDataJSON().p_operation).toBe(firstRenewalOperation);
+      console.log('PASS: mobile product renewal retry retains evidence and reuses the operation ID');
       await expect(sourceCommitment).toContainText('核定 50 點');
       await partnerCommitments.getByRole('button',{name:'讀取共享承諾',exact:true}).click();
       await expect(productCommitment.filter({hasText:/ · 2028 年第 1 季 · /}).getByText('續自：2027 年度',{exact:true})).toBeVisible();
