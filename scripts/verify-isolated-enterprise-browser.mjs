@@ -840,6 +840,16 @@ try {
     expect.stringMatching(/^\d{4}-/),'Synthetic rejected request','Synthetic rejection verified','','0','0','0']);
   expect(mixedRefundCsvRows.find(row=>row[1]===groupRefund)?.slice(-3)).toEqual(['70','60','10']);
   console.log('PASS: mobile refund CSV separates recorded product and shipping from rejected amounts');
+  await refundHistoryStatus.selectOption('rejected');
+  await searchRefundHistory.click();
+  await expect(reviewedRefunds.getByText(/^查詢結果：已拒絕退款/)).toContainText(settlementOrder);
+  await expect(reviewedRefund).toHaveCount(0);
+  await reviewedRefunds.getByRole('button',{name:'清除退款篩選',exact:true}).click();
+  await expect(refundHistoryLookup).toHaveValue('');
+  await expect(refundHistoryStatus).toHaveValue('all');
+  await expect(reviewedRefunds.getByText('查詢結果：全部審查結果',{exact:true})).toBeVisible();
+  await expect(reviewedRefund).toBeVisible();
+  console.log('PASS: mobile reviewed refund search displays applied filters and clears both together');
   sql(`delete from private.group_buy_formal_dispute_resolution_preview_v2 where dispute_id='${refundDispute}';
     delete from private.group_buy_formal_refund_request_preview_v2 where dispute_id='${refundDispute}';
     delete from private.group_buy_formal_refund_preview_v2 where refund_id in ('${groupRefund}','${rejectedRefund}');

@@ -95,7 +95,7 @@ export default function RefundPreviewHistory({ready}: {ready:boolean}) {
 
   return <section id="reviewed-refund-history" aria-label="團購已審退款紀錄" aria-busy={busy}>
     <h2>團購已審退款紀錄</h2>
-    <form className="partnerComposerGrid" onSubmit={search}>
+    <form className="partnerComposerGrid" onSubmit={search} onReset={() => void load(0,{status:'all',lookup:''})}>
       <div>
         <label htmlFor="refund-history-status">退款結果</label>
         <select id="refund-history-status" name="status" defaultValue="all" disabled={!ready || busy}>
@@ -106,6 +106,7 @@ export default function RefundPreviewHistory({ready}: {ready:boolean}) {
       </div>
       <label>退款編號或訂單編號<input ref={lookupInput} name="lookup" maxLength={36} disabled={!ready || busy} /></label>
       <button disabled={!ready || busy}>查詢已審退款</button>
+      <button type="reset" disabled={!ready || busy}>清除退款篩選</button>
     </form>
     {!!visibleRefunds.length && <>
       <p>當頁已登錄退款合計：{currency.format((recorded.product + recorded.shipping) / 100)}</p>
@@ -115,6 +116,10 @@ export default function RefundPreviewHistory({ready}: {ready:boolean}) {
       </dl>
       <button type="button" disabled={!ready || busy} onClick={downloadPage}>下載此頁已審退款 CSV</button>
     </>}
+    {page && !busy && <p>
+      查詢結果：{page.filters.status === 'paid' ? '已登錄退款' : page.filters.status === 'rejected' ? '已拒絕退款' : '全部審查結果'}
+      {page.filters.lookup && <>｜編號 {page.filters.lookup}</>}
+    </p>}
     {message && <p role="status">{message}</p>}
     {page?.rows.length === 0 && <p>此頁沒有已審退款驗收紀錄。</p>}
     {visibleRefunds.map(refund => <article className="portalCard" key={refund.refund_id} style={{overflowWrap:'anywhere'}}>
