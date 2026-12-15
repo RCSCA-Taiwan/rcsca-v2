@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { prepareCommunityImage } from '../../../lib/community-images';
 import ServiceSharePhotos from '../../components/ServiceSharePhotos';
 import { getFulfillmentClient } from '../../../lib/reward-fulfillment-api';
@@ -32,7 +32,7 @@ export default function ServiceCommitments() {
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
   useEffect(() => { setReady(true); }, []);
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<ReactNode>('');
   const [renewalPlan, setRenewalPlan] = useState<string | null>(null);
   const running = useRef(false);
   const photoUploads = useRef<PhotoUploads>({ files: [], paths: [] });
@@ -182,10 +182,13 @@ export default function ServiceCommitments() {
       setNotice(renewalErrors.product_share_renewal_period_not_later);
       return;
     }
-    const existing = data?.plans.some(plan => plan.renewal_source?.id === source.id
+    const existing = data?.plans.find(plan => plan.renewal_source?.id === source.id
       && plan.period_year === year && plan.period_quarter === quarter && plan.status !== 'withdrawn');
     if (existing) {
-      setNotice(renewalErrors.product_share_renewal_already_submitted);
+      setNotice(<>
+        {renewalErrors.product_share_renewal_already_submitted}{' '}
+        <a href={`#share-commitment-${existing.id}`}>查看已送出的同一期提案</a>
+      </>);
       return;
     }
     const args = {

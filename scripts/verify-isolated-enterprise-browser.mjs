@@ -1779,7 +1779,10 @@ try {
       await sourceCommitment.getByLabel('新一期週期',{exact:true}).selectOption('1');
       await sourceCommitment.getByLabel('新一期承諾數量',{exact:true}).fill('4');
       await sourceCommitment.getByRole('button',{name:'送出新一期商品承諾',exact:true}).click();
-      await expect(partnerCommitments.getByRole('status')).toHaveText('這筆商品承諾已有相同期別的提案。');
+      const duplicateNotice=partnerCommitments.getByRole('status');
+      await expect(duplicateNotice).toContainText('這筆商品承諾已有相同期別的提案。');
+      await duplicateNotice.getByRole('link',{name:'查看已送出的同一期提案',exact:true}).click();
+      await expect(productCommitment.filter({hasText:/ · 2028 年第 1 季 · /})).toBeFocused();
       await expect(sourceCommitment.getByLabel('新一期承諾數量',{exact:true})).toHaveValue('4');
       await sourceCommitment.getByRole('button',{name:'填寫新一期商品承諾',exact:true}).click();
       console.log('PASS: mobile product renewal detects a loaded duplicate period and preserves edits');
