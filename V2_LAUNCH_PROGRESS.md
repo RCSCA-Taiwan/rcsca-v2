@@ -1179,3 +1179,8 @@
 
 - 手機驗收涵蓋清單讀取失敗、仍顯示原補件要求，以及再次讀取後恢復原提案連結。確認訊息會採用清單載入的最新審核狀態。
 - 提交 `ba67e27946c11d388a9506387792e127ea014c97` 通過 [資料庫 CI #523](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49833792187) 與 [全站 CI #734](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49833792073)。296 項遷移重播、143 項 Playwright 測試及備份還原均通過。整體加權完成度為 55.15%。
+
+## 2026-12-17 商品續期補件重送照片驗收
+
+- 手機隔離測試確認，首次補件已儲存照片但成功回應未送達時，重送沿用原請求編號及照片路徑，資料庫只保留一筆補件歷程和一筆照片關聯。
+- 驗收提交 `432b30ce71adc90baa2d5df0325eeaf1a5c48ebf` 通過 [資料庫 CI #525](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49843239361) 與 [全站 CI #736](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49843239366)。296 項遷移重播、142 項 Playwright 測試及備份還原均通過。整體加權完成度為 55.15%。
