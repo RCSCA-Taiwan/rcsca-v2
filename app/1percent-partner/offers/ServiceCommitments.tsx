@@ -181,7 +181,8 @@ export default function ServiceCommitments() {
     }
     supplementAwaitingReadback.current = null;
     setNotice(<>
-      補件已送出，原承諾已回到待審核。{' '}
+      {proposal.status === 'proposed' ? '補件已送出，原承諾已回到待審核。'
+        : `補件已送出。原承諾目前狀態：${statuses[proposal.status] ?? '請查看承諾'}。`}{' '}
       <a href={`#share-commitment-${planId}`}>查看本次補件的承諾</a>
     </>);
   }

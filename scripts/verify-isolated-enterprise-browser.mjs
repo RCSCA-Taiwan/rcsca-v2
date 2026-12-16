@@ -1883,10 +1883,21 @@ try {
       expect((await supplementRetry).postDataJSON().p_operation).toBe(supplementOperation);
       const supplementNotice=partnerCommitments.getByRole('status');
       await expect(supplementNotice).toHaveText('補件已送出。清單更新失敗，請重新讀取。');
+      await page.route('**/rest/v1/rpc/partner_service_share_workspace_v2',async route=>{
+        const response=await route.fetch();
+        const workspace=await response.json();
+        const supplemented=workspace.plans.find(plan=>plan.id===renewedProduct);
+        expect(supplemented.status).toBe('proposed');
+        supplemented.status='needs_info';
+        await route.fulfill({response,json:workspace});
+      },{times:1});
+      await partnerCommitments.getByRole('button',{name:'讀取共享承諾',exact:true}).click();
+      await expect(supplementNotice).toHaveText('補件已送出。清單尚未顯示更新，可重新讀取。');
+      await expect(supplementNotice.getByRole('link')).toHaveCount(0);
       await partnerCommitments.getByRole('button',{name:'讀取共享承諾',exact:true}).click();
       await supplementNotice.getByRole('link',{name:'查看本次補件的承諾',exact:true}).click();
       await expect(renewalSupplement).toBeFocused();
-      console.log('PASS: mobile supplement restores its proposal link after a failed list refresh');
+      console.log('PASS: mobile supplement restores its proposal link after failed and stale list refreshes');
       expect(sql(`select count(*) from private.service_share_supplement_history_v2 where plan_id='${renewedProduct}';`)).toBe('1');
       console.log('PASS: mobile renewal supplement recovers from a lost success response without duplicating history');
       await expect(renewalSupplement).toContainText('待審核');
