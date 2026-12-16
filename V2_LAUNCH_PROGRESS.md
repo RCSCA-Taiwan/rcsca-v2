@@ -1169,3 +1169,8 @@
 
 - 各補件表單各自保留重送用的請求編號。手機隔離驗收讓補件先寫入資料庫，再模擬成功回應遺失。重送相同內容後，原提案回到待審，補件歷程只有一筆。
 - 提交 `2b06748e3862c04afc7cd86652eadd2f27cffe16` 通過 [資料庫 CI #518](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49819039034) 與 [全站 CI #729](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49819038784)。296 項遷移重播、143 項 Playwright 測試及備份還原均通過。整體加權完成度為 55.15%。
+
+## 2026-12-16 商品補件後恢復原提案連結
+
+- 補件成功後若清單更新暫時失敗，企業可重新讀取共享承諾，從確認訊息回到補件的提案。頁面一併核對提案狀態與補件請求編號。
+- 功能提交 `915b6c5739ed1a861deadf2511b3070c86c18285` 的首輪全站測試發現，已送回待審的提案仍保留原補件請求編號。修正提交 `6bdd61a51cb032d23c3d8ad05d4a3fa2832d084a` 通過 [資料庫 CI #521](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49828049057) 與 [全站 CI #732](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49828049000)。手機回查、296 項遷移重播、143 項 Playwright 測試及備份還原均通過。整體加權完成度為 55.15%。
