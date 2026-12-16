@@ -37,6 +37,7 @@ export default function ServiceCommitments() {
   const [openRenewalDrafts, setOpenRenewalDrafts] = useState<Set<string>>(() => new Set());
   const running = useRef(false);
   const photoUploads = useRef<PhotoUploads>({ files: [], paths: [] });
+  const supplementRequests = useRef(new WeakMap<HTMLFormElement, { payload: string; id: string }>());
   const supplementUploads = useRef(new WeakMap<HTMLFormElement, PhotoUploads>());
   const renewalAwaitingReadback = useRef<string | null>(null);
   const renewalRequests = useRef(new Map<string, { payload: string; id: string }>());
@@ -147,8 +148,10 @@ export default function ServiceCommitments() {
       await uploadPhotos(client, uploads);
       const args = { p_plan: planId, p_request: requestId, p_content: content, p_photos: uploads.paths };
       const payload = JSON.stringify({ ...args, evidence });
-      if (request.current?.payload !== payload) request.current = { payload, id: crypto.randomUUID() };
-      const submission = { ...args, p_operation: request.current.id };
+      const previous = supplementRequests.current.get(form);
+      const operation = previous?.payload === payload ? previous : { payload, id: crypto.randomUUID() };
+      supplementRequests.current.set(form, operation);
+      const submission = { ...args, p_operation: operation.id };
       const { error } = product
         ? await client.rpc('partner_resubmit_product_share_v2', { ...submission, p_evidence: evidence })
         : await client.rpc('partner_resubmit_service_share_with_photos_v2', submission);
@@ -157,7 +160,7 @@ export default function ServiceCommitments() {
         return;
       }
       if (error) throw error;
-      request.current = null;
+      supplementRequests.current.delete(form);
       supplementUploads.current.delete(form);
       form.reset();
       try {
