@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { prepareCommunityImage } from '../../../lib/community-images';
 import ServiceSharePhotos from '../../components/ServiceSharePhotos';
@@ -29,6 +29,7 @@ const statuses: Record<string, string> = {
 };
 
 export default function ServiceCommitments() {
+  const filtersId = useId();
   const [yearFilter, setYearFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [data, setData] = useState<Workspace | null>(null);
@@ -319,14 +320,16 @@ export default function ServiceCommitments() {
       {data.plans.length === 0 ? <p>目前沒有共享承諾紀錄。</p> : (
         <fieldset>
           <legend>篩選共享承諾</legend>
-          <label>承諾年度<select value={yearFilter} onChange={event => setYearFilter(event.target.value)}>
+          <label htmlFor={`${filtersId}-year`}>承諾年度</label>
+          <select id={`${filtersId}-year`} value={yearFilter} onChange={event => setYearFilter(event.target.value)}>
             <option value="">所有年度</option>
             {years.map(year => <option key={year} value={year}>{year} 年</option>)}
-          </select></label>
-          <label>承諾狀態<select value={statusFilter} onChange={event => setStatusFilter(event.target.value)}>
+          </select>
+          <label htmlFor={`${filtersId}-status`}>承諾狀態</label>
+          <select id={`${filtersId}-status`} value={statusFilter} onChange={event => setStatusFilter(event.target.value)}>
             <option value="">所有狀態</option>
             {Object.entries(statuses).map(([value,label]) => <option key={value} value={value}>{label}</option>)}
-          </select></label>
+          </select>
           <button type="button" onClick={resetFilters} disabled={!yearFilter && !statusFilter}>清除承諾篩選</button>
           {visiblePlans.size === 0 && <p>沒有符合篩選條件的共享承諾。</p>}
         </fieldset>
