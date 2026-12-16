@@ -44,7 +44,9 @@ export default function ServiceCommitments() {
   async function load() {
     const result = await getFulfillmentClient().rpc('partner_service_share_workspace_v2');
     if (result.error) throw result.error;
-    setData(result.data as unknown as Workspace);
+    const workspace = result.data as unknown as Workspace;
+    setData(workspace);
+    return workspace;
   }
 
   async function run(action: () => Promise<void>, fallback: string) {
@@ -215,8 +217,11 @@ export default function ServiceCommitments() {
         return remaining;
       });
       try {
-        await load();
-        setNotice('新一期商品承諾已送交協會審核。');
+        const workspace = await load();
+        setNotice(workspace.plans.some(plan => plan.id === operation.id) ? <>
+          新一期商品承諾已送交協會審核。{' '}
+          <a href={`#share-commitment-${operation.id}`}>查看本次送審提案</a>
+        </> : '新一期商品承諾已送交協會審核。');
       } catch {
         setNotice('新一期商品承諾已送審。清單更新失敗，請重新讀取。');
       }
