@@ -1774,15 +1774,19 @@ try {
       const storedRenewalCount=()=>sql(`select count(*) from public.enterprise_share_plans
         where renewed_from_plan_id='${productPlan}' and period_year=2028 and period_quarter=1;`);
       expect(storedRenewalCount()).toBe('1');
+      await page.route('**/rest/v1/rpc/partner_service_share_workspace_v2',route=>
+        route.fulfill({status:400,json:{message:'Synthetic renewal list unavailable'}}),{times:1});
       const retryRenewal=page.waitForRequest(request=>request.url().endsWith('/rpc/partner_renew_product_share_v2'));
       await sourceCommitment.getByRole('button',{name:'送出新一期商品承諾',exact:true}).click();
+      await expect(partnerCommitments.getByRole('status')).toHaveText('新一期商品承諾已送審。清單更新失敗，請重新讀取。');
+      await partnerCommitments.getByRole('button',{name:'讀取共享承諾',exact:true}).click();
       await expect(productCommitment.filter({hasText:/ · 2028 年第 1 季 · /})).toContainText('3 份 · 待審核');
       expect((await retryRenewal).postDataJSON().p_operation).toBe(firstRenewalOperation);
       expect(storedRenewalCount()).toBe('1');
       console.log('PASS: mobile product renewal recovers from a lost success response without duplicating the proposal');
       await partnerCommitments.getByRole('status').getByRole('link',{name:'查看本次送審提案',exact:true}).click();
       await expect(productCommitment.filter({hasText:/ · 2028 年第 1 季 · /})).toBeFocused();
-      console.log('PASS: mobile renewal success links to the submitted proposal');
+      console.log('PASS: mobile renewal restores its confirmation link after a failed readback');
       await expect(sourceCommitment).toContainText('核定 50 點');
       await partnerCommitments.getByRole('button',{name:'讀取共享承諾',exact:true}).click();
       await expect(productCommitment.filter({hasText:/ · 2028 年第 1 季 · /}).getByText('續自：2027 年度',{exact:true})).toBeVisible();

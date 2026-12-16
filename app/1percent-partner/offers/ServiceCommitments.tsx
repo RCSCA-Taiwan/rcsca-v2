@@ -38,6 +38,7 @@ export default function ServiceCommitments() {
   const running = useRef(false);
   const photoUploads = useRef<PhotoUploads>({ files: [], paths: [] });
   const supplementUploads = useRef(new WeakMap<HTMLFormElement, PhotoUploads>());
+  const renewalAwaitingReadback = useRef<string | null>(null);
   const renewalRequests = useRef(new Map<string, { payload: string; id: string }>());
   const request = useRef<{ payload: string; id: string } | null>(null);
 
@@ -168,6 +169,13 @@ export default function ServiceCommitments() {
     }, '補件結果尚未確認。保留原欄位重送會沿用同一筆請求。');
   }
 
+  function showRenewalConfirmation(workspace: Workspace, planId: string) {
+    setNotice(workspace.plans.some(plan => plan.id === planId) ? <>
+      新一期商品承諾已送交協會審核。{' '}
+      <a href={`#share-commitment-${planId}`}>查看本次送審提案</a>
+    </> : '新一期商品承諾已送交協會審核。');
+  }
+
   function renew(event: FormEvent<HTMLFormElement>, source: Workspace['plans'][number]) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
@@ -218,11 +226,10 @@ export default function ServiceCommitments() {
       });
       try {
         const workspace = await load();
-        setNotice(workspace.plans.some(plan => plan.id === operation.id) ? <>
-          新一期商品承諾已送交協會審核。{' '}
-          <a href={`#share-commitment-${operation.id}`}>查看本次送審提案</a>
-        </> : '新一期商品承諾已送交協會審核。');
+        renewalAwaitingReadback.current = null;
+        showRenewalConfirmation(workspace, operation.id);
       } catch {
+        renewalAwaitingReadback.current = operation.id;
         setNotice('新一期商品承諾已送審。清單更新失敗，請重新讀取。');
       }
     }, '送審結果尚未確認。保留原欄位重送會沿用同一筆請求。');
@@ -234,8 +241,11 @@ export default function ServiceCommitments() {
     <h2 id="partner-share-plan-heading">企業共享承諾</h2>
     <p>依季度或年度提交服務承諾，或從已核准商品承諾提出新一期承諾，由協會審核。</p>
     <button type="button" disabled={!ready || busy} onClick={() => void run(async () => {
-      await load();
-      setNotice('');
+      const workspace = await load();
+      const planId = renewalAwaitingReadback.current;
+      renewalAwaitingReadback.current = null;
+      if (planId) showRenewalConfirmation(workspace, planId);
+      else setNotice('');
     }, '無法讀取企業共享承諾，請重試。')}>讀取共享承諾</button>
     {data && <>
       {companies.length > 0 ? (
