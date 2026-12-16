@@ -1159,3 +1159,8 @@
 
 - 企業編輯者開啟續期表單時，可核對原商品名稱、期別及承諾數量。表單以商品名稱識別，展開按鈕也標明其控制的表單。
 - 提交 `21ae446bf40691312e1a3505f9a87d35d9e8d56d` 通過 [資料庫 CI #514](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49803592345) 與 [全站 CI #725](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49803592938)。手機來源期別、表單名稱及控制關聯、296 項遷移重播、143 項 Playwright 測試與備份還原均通過。整體加權完成度為 55.15%。
+
+## 2026-12-16 商品續期補件保留原佐證
+
+- 商品補件表單會提示，其他商品佐證留白時可保留原佐證。手機隔離驗收涵蓋協會要求續期補件、企業補充包裝資訊、原提案回到待審及重新核准。原佐證與來源期別均可回查。
+- 提交 `3f40e447b6fae6e7699d080cfa2575a9f14b19ad` 通過 [資料庫 CI #516](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49812803981) 與 [全站 CI #727](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49812803951)。296 項遷移重播、143 項 Playwright 測試與備份還原均通過。整體加權完成度為 55.15%。
