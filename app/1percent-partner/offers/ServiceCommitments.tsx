@@ -303,14 +303,19 @@ export default function ServiceCommitments() {
           && companies.some(company => company.id === plan.enterprise_id) && (
           <>
             <button type="button" disabled={busy} aria-expanded={renewalPlan === plan.id}
+              aria-controls={openRenewalDrafts.has(plan.id) ? `renewal-form-${plan.id}` : undefined}
               onClick={() => {
                 setOpenRenewalDrafts(current => current.has(plan.id) ? current : new Set(current).add(plan.id));
                 setRenewalPlan(current => current === plan.id ? null : plan.id);
               }}>填寫新一期商品承諾</button>
             {openRenewalDrafts.has(plan.id) && (
               <div hidden={renewalPlan !== plan.id}>
-                <form className="partnerComposerGrid" onSubmit={event => renew(event, plan)}
+                <form id={`renewal-form-${plan.id}`} className="partnerComposerGrid"
+                  aria-labelledby={`renewal-heading-${plan.id}`} onSubmit={event => renew(event, plan)}
                   onReset={() => setNotice('已清除這筆續期表單。')}>
+                  <h4 id={`renewal-heading-${plan.id}`}>續期提案：{plan.title}</h4>
+                  <p>來源期別：{plan.period_year} 年{plan.period_quarter ? `第 ${plan.period_quarter} 季` : '度'}
+                    {' · '}原承諾 {plan.committed_quantity} 份</p>
                   <label>新一期年度<input name="year" type="number" min={plan.period_year} max="2100"
                     defaultValue={plan.period_quarter && plan.period_quarter < 4 ? plan.period_year : plan.period_year + 1}
                     required disabled={busy}/></label>

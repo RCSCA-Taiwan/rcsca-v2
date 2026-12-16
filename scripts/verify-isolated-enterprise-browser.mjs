@@ -1745,6 +1745,10 @@ try {
       await partnerCommitments.getByRole('button',{name:'讀取共享承諾',exact:true}).click();
       const sourceCommitment=productCommitment.filter({hasText:/ · 2027 年度 · /});
       await sourceCommitment.getByRole('button',{name:'填寫新一期商品承諾',exact:true}).click();
+      const renewalForm=sourceCommitment.getByRole('form',{name:'續期提案：Synthetic registration product',exact:true});
+      await expect(renewalForm.getByText(/^來源期別：2027 年度/)).toContainText('原承諾');
+      await expect(sourceCommitment.getByRole('button',{name:'填寫新一期商品承諾',exact:true}))
+        .toHaveAttribute('aria-controls',`renewal-form-${productPlan}`);
       await expect(sourceCommitment.getByLabel('新一期年度',{exact:true})).toHaveValue('2028');
       await expect(sourceCommitment.getByLabel('新一期週期',{exact:true})).toHaveValue('');
       await sourceCommitment.getByLabel('新一期週期',{exact:true}).selectOption('1');
