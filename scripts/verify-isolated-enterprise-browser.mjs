@@ -1940,6 +1940,14 @@ try {
       await expect.poll(()=>partnerSupplementPhoto.evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
       await expect(renewalSupplement.getByRole('status')).toHaveCount(0);
       console.log('PASS: mobile commitment photo recovers after an image download fails');
+      const enlargePhoto=renewalSupplement.getByRole('button',{name:'放大商品照片 1',exact:true});
+      await enlargePhoto.click();
+      const enlargedPhoto=renewalSupplement.getByRole('dialog',{name:'商品照片 1',exact:true});
+      await expect(enlargedPhoto.getByRole('img',{name:'商品照片 1',exact:true})).toBeVisible();
+      await enlargedPhoto.getByRole('button',{name:'關閉放大照片',exact:true}).click();
+      await expect(enlargedPhoto).toHaveCount(0);
+      await expect(enlargePhoto).toBeFocused();
+      console.log('PASS: mobile commitment photo opens enlarged and restores focus when closed');
       await renewalSupplement.getByRole('button',{name:'收起商品照片',exact:true}).click();
       await expect(partnerSupplementPhoto).toHaveCount(0);
       await expect(renewalSupplement).toContainText('待審核');
