@@ -24,7 +24,7 @@ const errors: Record<string, string> = {
   invalid_product_order: '請選擇 1 至 50 種商品。',
 };
 
-export default function ProductCheckout({items}: {items: Item[]}) {
+export default function ProductCheckout({items, onViewOrder}: {items: Item[]; onViewOrder: (order: string) => void}) {
   const [request, setRequest] = useState<Request | null>(null);
   const [busy, setBusy] = useState(false);
   const [order, setOrder] = useState('');
@@ -64,7 +64,12 @@ export default function ProductCheckout({items}: {items: Item[]}) {
     }
   }
 
-  if (order) return <p role="status">兌換已送出。訂單編號 {order}</p>;
+  if (order) return (
+    <div>
+      <p role="status">兌換已送出。訂單編號 {order}</p>
+      <button type="button" onClick={() => onViewOrder(order)}>查看這筆商品兌換</button>
+    </div>
+  );
   return (
     <form onSubmit={event => void submit(event)}>
       <h2>結帳驗收</h2>

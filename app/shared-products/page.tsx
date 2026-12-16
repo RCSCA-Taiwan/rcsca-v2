@@ -14,6 +14,7 @@ type Catalog = {
 };
 
 export default function SharedProductsPage() {
+  const [requestedOrder, setRequestedOrder] = useState<{id: string} | null>(null);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [message, setMessage] = useState('讀取商品中…');
@@ -77,13 +78,13 @@ export default function SharedProductsPage() {
               <p aria-live="polite">預估扣除 {total.toLocaleString('zh-TW')} 點</p>
               <p>{catalog.delivery_fee_ntd === null ? '配送費待確認' : `配送費 NT$ ${catalog.delivery_fee_ntd}`}</p>
               {catalog.checkout_enabled && catalog.delivery_fee_ntd === 0
-                ? <ProductCheckout items={items} />
+                ? <ProductCheckout items={items} onViewOrder={id => setRequestedOrder({id})} />
                 : <p>目前開放試算，兌換尚未開放。</p>}
             </>
           )}
         </div>
       </section>
-      <ProductOrderHistory />
+      <ProductOrderHistory requestedOrder={requestedOrder} />
     </main>
   );
 }

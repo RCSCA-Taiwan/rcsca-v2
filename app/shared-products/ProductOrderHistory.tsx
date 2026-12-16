@@ -1,6 +1,6 @@
 'use client';
 
-import {Fragment, useRef, useState} from 'react';
+import {Fragment, useCallback, useEffect, useRef, useState} from 'react';
 import {getFulfillmentClient} from '../../lib/reward-fulfillment-api';
 
 type Order = {
@@ -89,7 +89,7 @@ function DeliveryTimeline({orderId}: {orderId: string}) {
   );
 }
 
-function OrderItems({orderId}: {orderId: string}) {
+function OrderItems({orderId, initiallyOpen}: {orderId: string; initiallyOpen: boolean}) {
   const [items, setItems] = useState<{title: string; quantity: number; points: number; returned: number | null; remaining: number | null}[]>();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -110,7 +110,7 @@ function OrderItems({orderId}: {orderId: string}) {
   }
 
   return (
-    <details onToggle={event => { if (event.currentTarget.open && !items && !failed) void load(); }}>
+    <details open={initiallyOpen || undefined} onToggle={event => { if (event.currentTarget.open && !items && !failed) void load(); }}>
       <summary>商品與退件明細</summary>
       {busy && <p role="status">讀取商品明細中</p>}
       {failed && <button type="button" onClick={() => void load()}>重新讀取商品明細</button>}
@@ -172,17 +172,23 @@ function DeliveryIssueForm({orderId, refresh}: {orderId: string; refresh: () => 
   );
 }
 
-export default function ProductOrderHistory() {
+export default function ProductOrderHistory({requestedOrder}: {requestedOrder: {id: string} | null}) {
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
 
-  async function loadOrders() {
+  const historyHeading = useRef<HTMLHeadingElement>(null);
+  const requestedHeading = useRef<HTMLHeadingElement>(null);
+  const loadVersion = useRef(0);
+
+  const loadOrders = useCallback(async () => {
+    const version = ++loadVersion.current;
     setLoading(true);
     setOrders(null);
     setMessage('');
     try {
       const {data, error} = await getFulfillmentClient().rpc('member_enterprise_product_order_history_v2');
+      if (version !== loadVersion.current) return;
       if (error) {
         setMessage(error.message === 'login_required' || error.code === '42501'
           ? '請登入查詢兌換紀錄。'
@@ -191,26 +197,39 @@ export default function ProductOrderHistory() {
         setOrders(data ?? []);
       }
     } catch {
-      setMessage('連線中斷，請重新查詢。');
+      if (version === loadVersion.current) setMessage('連線中斷，請重新查詢。');
     } finally {
-      setLoading(false);
+      if (version === loadVersion.current) setLoading(false);
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    if (!requestedOrder) return;
+    historyHeading.current?.focus();
+    void loadOrders();
+  }, [requestedOrder, loadOrders]);
+
+  useEffect(() => {
+    if (orders && requestedOrder) requestedHeading.current?.focus();
+  }, [orders, requestedOrder]);
 
   return (
     <section className="portalSection">
       <div className="portalWrap">
-        <h2>我的商品兌換</h2>
+        <h2 ref={historyHeading} tabIndex={-1}>我的商品兌換</h2>
         <button type="button" disabled={loading} onClick={() => void loadOrders()}>
           {loading ? '讀取中' : '查詢兌換紀錄'}
         </button>
         {message && <p role="status">{message}</p>}
         {orders?.length === 0 && <p>目前沒有商品兌換紀錄。</p>}
+        {requestedOrder && orders && !orders.some(order => order.order_id === requestedOrder.id)
+          && <p role="status">這筆訂單尚未出現在近期紀錄，請再查詢一次。</p>}
         {orders && orders.length > 0 && (
           <ul>
             {orders.map(order => (
               <li key={order.order_id}>
-                <h3>{order.title}</h3>
+                <h3 ref={order.order_id === requestedOrder?.id ? requestedHeading : undefined}
+                  tabIndex={order.order_id === requestedOrder?.id ? -1 : undefined}>{order.title}</h3>
                 <p>{date.format(new Date(order.created_at))} · {statusLabels[order.status] ?? order.status}</p>
                 <p>{order.quantity} 件 · {order.points} 點 · 運費 NT$ {order.fee_ntd}</p>
                 {order.point_refunds.map(refund => (
@@ -230,7 +249,7 @@ export default function ProductOrderHistory() {
                 ))}
                 <p>訂單編號 {order.order_id}</p>
                 {order.tracking_reference && <p>物流單號 {order.tracking_reference}</p>}
-                <OrderItems orderId={order.order_id} />
+                <OrderItems orderId={order.order_id} initiallyOpen={order.order_id === requestedOrder?.id} />
                 {order.tracking_reference && <DeliveryTimeline orderId={order.order_id} />}
                 {['dispatched', 'delivered'].includes(order.status) && (
                   <DeliveryIssueForm orderId={order.order_id} refresh={loadOrders} />

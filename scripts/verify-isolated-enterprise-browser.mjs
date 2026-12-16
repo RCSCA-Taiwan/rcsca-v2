@@ -159,6 +159,15 @@ try {
   }
 
   const packingDispatch=await submitPackingOrder();
+  await packingPage.getByRole('button',{name:'查看這筆商品兌換',exact:true}).click();
+  const placedOrder=packingPage.getByRole('listitem').filter({hasText:packingDispatch});
+  await expect(placedOrder.getByRole('heading')).toBeFocused();
+  await expect(placedOrder).toContainText('待出貨');
+  await expect(placedOrder.getByRole('list',{name:'商品兌換明細',exact:true}).getByRole('listitem')).toHaveText([
+    'Packing fixture A · 原兌換 2 件 · 扣除 60 共享點',
+    'Packing fixture B · 原兌換 1 件 · 扣除 30 共享點',
+  ]);
+  console.log('PASS: mobile checkout focuses the submitted order and opens its itemized receipt');
   await packingPage.reload();
   const packingCancel=await submitPackingOrder();
   const packingBalance=()=>JSON.parse(sql(`select private.member_points_wallet('${packingMember.id}')`)).balance;
