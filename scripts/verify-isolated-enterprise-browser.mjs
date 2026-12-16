@@ -1727,10 +1727,11 @@ try {
       await expect(productCommitment).toContainText('請補充商品包裝規格');
       await productCommitment.getByRole('textbox',{name:'補件內容',exact:true}).fill('每件獨立紙盒包裝');
       await productCommitment.getByRole('textbox',{name:'其他商品佐證（選填）',exact:true}).fill('Synthetic private QC record 2027-01');
-      await productCommitment.getByLabel('補件照片（整筆承諾合計最多五張）',{exact:true}).setInputFiles({
+      const supplementImage={
         name:'synthetic-supplement.png',mimeType:'image/png',
         buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAIAAABvFaqvAAAAIklEQVR4nGPsKXBjoAZgooopowaNGjRq0KhBowaNGkQRAABFEQFybJFhWAAAAABJRU5ErkJggg==','base64'),
-      });
+      };
+      await productCommitment.getByLabel('補件照片（整筆承諾合計最多五張）',{exact:true}).setInputFiles(supplementImage);
       await productCommitment.getByRole('button',{name:'補件並送回審核',exact:true}).click();
       await expect(productCommitment).toContainText('待審核');
       await commitmentReview.getByRole('button',{name:'查詢企業及待審承諾',exact:true}).click();
@@ -1864,10 +1865,14 @@ try {
       await expect(renewalSupplement.getByRole('textbox',{name:'其他商品佐證（選填）',exact:true}))
         .toHaveAccessibleDescription('留白會保留原有的其他商品佐證。');
       await renewalSupplement.getByRole('textbox',{name:'補件內容',exact:true}).fill('新版包裝維持每件獨立裝盒');
+      await renewalSupplement.getByLabel('補件照片（整筆承諾合計最多五張）',{exact:true}).setInputFiles(supplementImage);
       const supplementEndpoint='**/rest/v1/rpc/partner_resubmit_product_share_v2';
       let supplementOperation;
+      let supplementPhotoPaths;
       await page.route(supplementEndpoint,async route=>{
-        supplementOperation=route.request().postDataJSON().p_operation;
+        const submission=route.request().postDataJSON();
+        supplementOperation=submission.p_operation;
+        supplementPhotoPaths=submission.p_photos;
         const committed=await route.fetch();
         expect(committed.ok()).toBe(true);
         expect(await committed.json()).toBe(supplementOperation);
@@ -1880,7 +1885,10 @@ try {
         route.fulfill({status:400,json:{message:'Synthetic supplement list unavailable'}}),{times:1});
       const supplementRetry=page.waitForRequest(request=>request.url().endsWith('/rpc/partner_resubmit_product_share_v2'));
       await renewalSupplement.getByRole('button',{name:'補件並送回審核',exact:true}).click();
-      expect((await supplementRetry).postDataJSON().p_operation).toBe(supplementOperation);
+      const retriedSupplement=(await supplementRetry).postDataJSON();
+      expect(retriedSupplement.p_operation).toBe(supplementOperation);
+      expect(supplementPhotoPaths).toHaveLength(1);
+      expect(retriedSupplement.p_photos).toEqual(supplementPhotoPaths);
       const supplementNotice=partnerCommitments.getByRole('status');
       await expect(supplementNotice).toHaveText('補件已送出。清單更新失敗，請重新讀取。');
       await page.route('**/rest/v1/rpc/partner_service_share_workspace_v2',async route=>{
@@ -1899,7 +1907,9 @@ try {
       await expect(renewalSupplement).toBeFocused();
       console.log('PASS: mobile supplement restores its proposal link after failed and stale list refreshes');
       expect(sql(`select count(*) from private.service_share_supplement_history_v2 where plan_id='${renewedProduct}';`)).toBe('1');
-      console.log('PASS: mobile renewal supplement recovers from a lost success response without duplicating history');
+      expect(sql(`select count(*) from public.enterprise_share_plan_images
+        where plan_id='${renewedProduct}' and supplement_id='${supplementOperation}';`)).toBe('1');
+      console.log('PASS: mobile renewal supplement retry preserves a single photo and history entry');
       await expect(renewalSupplement).toContainText('待審核');
       await commitmentReview.getByRole('button',{name:'查詢企業及待審承諾',exact:true}).click();
       await commitmentReview.getByRole('combobox',{name:'待審承諾',exact:true}).selectOption(renewedProduct);
