@@ -1876,10 +1876,17 @@ try {
       await renewalSupplement.getByRole('button',{name:'補件並送回審核',exact:true}).click();
       await expect(partnerCommitments.getByRole('status')).toHaveText('補件結果尚未確認。保留原欄位重送會沿用同一筆請求。');
       await expect(renewalSupplement.getByRole('textbox',{name:'補件內容',exact:true})).toHaveValue('新版包裝維持每件獨立裝盒');
+      await page.route('**/rest/v1/rpc/partner_service_share_workspace_v2',route=>
+        route.fulfill({status:400,json:{message:'Synthetic supplement list unavailable'}}),{times:1});
       const supplementRetry=page.waitForRequest(request=>request.url().endsWith('/rpc/partner_resubmit_product_share_v2'));
       await renewalSupplement.getByRole('button',{name:'補件並送回審核',exact:true}).click();
       expect((await supplementRetry).postDataJSON().p_operation).toBe(supplementOperation);
-      await expect(partnerCommitments.getByRole('status')).toHaveText('補件已送出，原承諾已回到待審核。');
+      const supplementNotice=partnerCommitments.getByRole('status');
+      await expect(supplementNotice).toHaveText('補件已送出。清單更新失敗，請重新讀取。');
+      await partnerCommitments.getByRole('button',{name:'讀取共享承諾',exact:true}).click();
+      await supplementNotice.getByRole('link',{name:'查看本次補件的承諾',exact:true}).click();
+      await expect(renewalSupplement).toBeFocused();
+      console.log('PASS: mobile supplement restores its proposal link after a failed list refresh');
       expect(sql(`select count(*) from private.service_share_supplement_history_v2 where plan_id='${renewedProduct}';`)).toBe('1');
       console.log('PASS: mobile renewal supplement recovers from a lost success response without duplicating history');
       await expect(renewalSupplement).toContainText('待審核');

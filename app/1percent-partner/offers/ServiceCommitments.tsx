@@ -37,6 +37,7 @@ export default function ServiceCommitments() {
   const [openRenewalDrafts, setOpenRenewalDrafts] = useState<Set<string>>(() => new Set());
   const running = useRef(false);
   const photoUploads = useRef<PhotoUploads>({ files: [], paths: [] });
+  const supplementAwaitingReadback = useRef<{planId: string; requestId: string} | null>(null);
   const supplementRequests = useRef(new WeakMap<HTMLFormElement, { payload: string; id: string }>());
   const supplementUploads = useRef(new WeakMap<HTMLFormElement, PhotoUploads>());
   const renewalAwaitingReadback = useRef<string | null>(null);
@@ -163,13 +164,26 @@ export default function ServiceCommitments() {
       supplementRequests.current.delete(form);
       supplementUploads.current.delete(form);
       form.reset();
+      supplementAwaitingReadback.current = {planId, requestId};
       try {
-        await load();
-        setNotice('補件已送出，原承諾已回到待審核。');
+        showSupplementConfirmation(await load(), planId, requestId);
       } catch {
         setNotice('補件已送出。清單更新失敗，請重新讀取。');
       }
     }, '補件結果尚未確認。保留原欄位重送會沿用同一筆請求。');
+  }
+
+  function showSupplementConfirmation(workspace: Workspace, planId: string, requestId: string) {
+    const proposal = workspace.plans.find(plan => plan.id === planId);
+    if (!proposal || proposal.supplement_request_id === requestId) {
+      setNotice('補件已送出。清單尚未顯示更新，可重新讀取。');
+      return;
+    }
+    supplementAwaitingReadback.current = null;
+    setNotice(<>
+      補件已送出，原承諾已回到待審核。{' '}
+      <a href={`#share-commitment-${planId}`}>查看本次補件的承諾</a>
+    </>);
   }
 
   function showRenewalConfirmation(workspace: Workspace, planId: string) {
@@ -254,7 +268,9 @@ export default function ServiceCommitments() {
     <button type="button" disabled={!ready || busy} onClick={() => void run(async () => {
       const workspace = await load();
       const planId = renewalAwaitingReadback.current;
-      if (planId) showRenewalConfirmation(workspace, planId);
+      const pendingSupplement = supplementAwaitingReadback.current;
+      if (pendingSupplement) showSupplementConfirmation(workspace, pendingSupplement.planId, pendingSupplement.requestId);
+      else if (planId) showRenewalConfirmation(workspace, planId);
       else setNotice('');
     }, '無法讀取企業共享承諾，請重試。')}>讀取共享承諾</button>
     {data && <>
