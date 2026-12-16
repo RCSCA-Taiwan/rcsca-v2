@@ -1154,3 +1154,8 @@
 
 - 清單載入本次提案後，送審確認訊息會顯示已儲存的期別及承諾數量，並提供該筆提案的連結。
 - 提交 `3dcac6feebf426f0390a9dd6118979bf33874976` 通過 [資料庫 CI #512](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49799024151) 與 [全站 CI #723](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49799024160)。手機確認摘要與提案定位、296 項遷移重播、143 項 Playwright 測試與備份還原均通過。整體加權完成度為 55.15%。
+
+## 2026-12-16 商品續期表單顯示來源承諾
+
+- 企業編輯者開啟續期表單時，可核對原商品名稱、期別及承諾數量。表單以商品名稱識別，展開按鈕也標明其控制的表單。
+- 提交 `21ae446bf40691312e1a3505f9a87d35d9e8d56d` 通過 [資料庫 CI #514](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49803592345) 與 [全站 CI #725](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49803592938)。手機來源期別、表單名稱及控制關聯、296 項遷移重播、143 項 Playwright 測試與備份還原均通過。整體加權完成度為 55.15%。
