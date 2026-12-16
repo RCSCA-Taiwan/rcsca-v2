@@ -1149,3 +1149,8 @@
 
 - 首次送審成功但回應未送達時，企業編輯者即使已重新讀取並看到該筆提案，仍可用原請求編號重送相同內容。變更送件內容時，既有重複期別提示仍會顯示。
 - 提交 `109ec6ab1265e3e88a6168e56aaf13de804a3d4b` 通過 [資料庫 CI #510](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49789312786) 與 [全站 CI #721](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49789312781)。首輪全站工作遭取消，重跑後手機重送、296 項遷移重播、142 項 Playwright 測試與備份還原均通過。整體加權完成度為 55.15%。
+
+## 2026-12-16 商品續期送審確認顯示期別與數量
+
+- 清單載入本次提案後，送審確認訊息會顯示已儲存的期別及承諾數量，並提供該筆提案的連結。
+- 提交 `3dcac6feebf426f0390a9dd6118979bf33874976` 通過 [資料庫 CI #512](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49799024151) 與 [全站 CI #723](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49799024160)。手機確認摘要與提案定位、296 項遷移重播、143 項 Playwright 測試與備份還原均通過。整體加權完成度為 55.15%。
