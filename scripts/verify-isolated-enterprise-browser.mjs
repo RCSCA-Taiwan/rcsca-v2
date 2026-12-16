@@ -1762,17 +1762,24 @@ try {
       let firstRenewalOperation;
       await page.route(renewalEndpoint,async route=>{
         firstRenewalOperation=route.request().postDataJSON().p_operation;
+        const committedResponse=await route.fetch();
+        expect(committedResponse.ok()).toBe(true);
+        expect(await committedResponse.json()).toBe(firstRenewalOperation);
         await route.fulfill({status:503,json:{message:'Synthetic renewal response unavailable'}});
       },{times:1});
       await sourceCommitment.getByRole('button',{name:'送出新一期商品承諾',exact:true}).click();
       await expect(partnerCommitments.getByRole('status')).toHaveText('送審結果尚未確認。保留原欄位重送會沿用同一筆請求。');
       await expect(sourceCommitment.getByLabel('新一期其他商品佐證',{exact:true})).toHaveValue('Synthetic 2028 QC record');
+      expect(firstRenewalOperation).toBeTruthy();
+      const storedRenewalCount=()=>sql(`select count(*) from public.enterprise_share_plans
+        where renewed_from_plan_id='${productPlan}' and period_year=2028 and period_quarter=1;`);
+      expect(storedRenewalCount()).toBe('1');
       const retryRenewal=page.waitForRequest(request=>request.url().endsWith('/rpc/partner_renew_product_share_v2'));
       await sourceCommitment.getByRole('button',{name:'送出新一期商品承諾',exact:true}).click();
       await expect(productCommitment.filter({hasText:/ · 2028 年第 1 季 · /})).toContainText('3 份 · 待審核');
-      expect(firstRenewalOperation).toBeTruthy();
       expect((await retryRenewal).postDataJSON().p_operation).toBe(firstRenewalOperation);
-      console.log('PASS: mobile product renewal retry retains evidence and reuses the operation ID');
+      expect(storedRenewalCount()).toBe('1');
+      console.log('PASS: mobile product renewal recovers from a lost success response without duplicating the proposal');
       await expect(sourceCommitment).toContainText('核定 50 點');
       await partnerCommitments.getByRole('button',{name:'讀取共享承諾',exact:true}).click();
       await expect(productCommitment.filter({hasText:/ · 2028 年第 1 季 · /}).getByText('續自：2027 年度',{exact:true})).toBeVisible();
