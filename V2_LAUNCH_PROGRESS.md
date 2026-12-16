@@ -1184,3 +1184,8 @@
 
 - 手機隔離測試確認，首次補件已儲存照片但成功回應未送達時，重送沿用原請求編號及照片路徑，資料庫只保留一筆補件歷程和一筆照片關聯。
 - 驗收提交 `432b30ce71adc90baa2d5df0325eeaf1a5c48ebf` 通過 [資料庫 CI #525](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49843239361) 與 [全站 CI #736](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49843239366)。296 項遷移重播、142 項 Playwright 測試及備份還原均通過。整體加權完成度為 55.15%。
+
+## 2026-12-17 商品補件照片預覽收合與審核驗收
+
+- 承諾照片可在預覽後收合。手機隔離測試確認，企業編輯者與協會審核員均可載入續期補件照片。
+- 提交 `f3420f933596c469c5f442a574391485ebcb21af` 的首輪手機測試遇到多個同名照片按鈕。提交 `d322a6913982e63d73692fd47e207ac795dd3ec0` 標明待審提案的照片區後，通過 [資料庫 CI #528](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49850330090) 與 [全站 CI #739](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49850330076)。296 項遷移重播、143 項 Playwright 測試及備份還原均通過。整體加權完成度為 55.15%。
