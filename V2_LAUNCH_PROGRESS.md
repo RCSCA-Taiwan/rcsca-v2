@@ -1124,3 +1124,8 @@
 
 - 每筆原承諾各自保留送審請求編號。送審暫時失敗後，企業編輯者可保留原資料，沿用同一編號重送相同內容。
 - 提交 `683545983a01cbca2b76e063640e77b00a8246a8` 通過 [資料庫 CI #500](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49646071111) 與 [全站 CI #711](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49646071094)。手機暫時失敗後的佐證保留與同編號重送、296 項遷移重播、143 項 Playwright 測試及備份還原均通過。整體加權完成度為 55.15%。
+
+## 2026-12-16 商品續期成功回應遺失後重送驗收
+
+- 手機隔離測試讓首次送審寫入資料庫，再模擬成功回應未送達。重送沿用原請求編號，頁面顯示待審提案，資料庫在重送前後均只有一筆同一期別的提案。
+- 提交 `2ad8c7632f8e6230d92e0f187ecac0b918aba1ca` 通過 [資料庫 CI #502](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49722023544) 與 [全站 CI #713](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49722023474)。296 項遷移重播、143 項 Playwright 測試及備份還原均通過。整體加權完成度為 55.15%。
