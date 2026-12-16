@@ -1194,3 +1194,8 @@
 
 - 承諾照片下載失敗時，預覽會提示使用者再次查看照片。手機隔離驗收確認重新查看會載入補件照片並清除提示。
 - 提交 `a9a1d2d3bbfa73c9e1bc925b3405a42388165858` 通過 [資料庫 CI #530](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49857151561) 與 [全站 CI #741](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49857151155)。296 項遷移重播、143 項 Playwright 測試與備份還原均通過。整體加權完成度為 55.15%。
+
+## 2026-12-17 承諾照片部分預覽失敗時顯示可用照片
+
+- 同一批承諾照片中有個別照片無法取得預覽連結時，頁面會顯示其餘可用照片，保留原照片編號並提示重新查看。
+- 提交 `fa6ae509ceaa4fde5d32393a3e5c99bcf9abae26` 通過 [資料庫 CI #532](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49863268200) 與 [全站 CI #743](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49863268170)。手機部分失敗與重試、296 項遷移重播、143 項 Playwright 測試及備份還原均通過。整體加權完成度為 55.15%。
