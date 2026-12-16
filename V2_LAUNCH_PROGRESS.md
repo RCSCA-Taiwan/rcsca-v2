@@ -1199,3 +1199,8 @@
 
 - 同一批承諾照片中有個別照片無法取得預覽連結時，頁面會顯示其餘可用照片，保留原照片編號並提示重新查看。
 - 提交 `fa6ae509ceaa4fde5d32393a3e5c99bcf9abae26` 通過 [資料庫 CI #532](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49863268200) 與 [全站 CI #743](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49863268170)。手機部分失敗與重試、296 項遷移重播、143 項 Playwright 測試及備份還原均通過。整體加權完成度為 55.15%。
+
+## 2026-12-17 承諾照片放大預覽
+
+- 查閱承諾照片時，可點選縮圖放大。手機隔離驗收確認，關閉放大視窗後，焦點回到原縮圖。
+- 提交 `0f0496b495bebc5cd6fe5ee0964944815a241f52` 通過 [資料庫 CI #534](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49869310429) 與 [全站 CI #745](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49869310592)。首輪全站工作後段有路由斷言失敗，工作隨後取消。重跑後，手機放大與焦點還原、296 項遷移重播、143 項 Playwright 測試及備份還原均通過。整體加權完成度為 55.15%。
