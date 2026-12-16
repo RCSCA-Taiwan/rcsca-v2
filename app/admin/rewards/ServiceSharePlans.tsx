@@ -205,7 +205,9 @@ export default function ServiceSharePlans() {
                   ? '尚無核定點數' : `核定 ${plan.renewal_source.approved_points} 點`}
               </p>}
               <p>{plan.description}</p>
-              <ServiceSharePhotos key={plan.id} planId={plan.id} product={plan.resource_type==='product'}/>
+              <div role="group" aria-label="待審承諾照片">
+                <ServiceSharePhotos key={plan.id} planId={plan.id} product={plan.resource_type==='product'}/>
+              </div>
               {plan.specification && <p>{plan.resource_type === 'product' ? '商品規格' : '服務規格'}：{plan.specification}</p>}
               {plan.supplement_text && <p style={{whiteSpace:"pre-wrap"}}>企業最新補件：{plan.supplement_text}</p>}
               {plan.product_evidence && <p style={{whiteSpace:"pre-wrap"}}>其他商品佐證：{plan.product_evidence}</p>}

@@ -1923,8 +1923,9 @@ try {
       await expect(commitmentReview.getByText(/^來源承諾：2027 年度/)).toContainText('核定 50 點');
       expect(storedRenewalCount()).toBe('1');
       console.log('PASS: mobile renewal supplement keeps the same proposal, prior evidence and source period');
-      await commitmentReview.getByRole('button',{name:'查看商品照片',exact:true}).click();
-      const adminSupplementPhoto=commitmentReview.getByRole('img',{name:'商品照片 1',exact:true});
+      const reviewPhotos=commitmentReview.getByRole('group',{name:'待審承諾照片',exact:true});
+      await reviewPhotos.getByRole('button',{name:'查看商品照片',exact:true}).click();
+      const adminSupplementPhoto=reviewPhotos.getByRole('img',{name:'商品照片 1',exact:true});
       await expect.poll(()=>adminSupplementPhoto.evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
       console.log('PASS: mobile renewal supplement photo opens for the enterprise and reviewer and can be hidden');
       await commitmentReview.getByLabel('核定點數',{exact:true}).fill('55');
