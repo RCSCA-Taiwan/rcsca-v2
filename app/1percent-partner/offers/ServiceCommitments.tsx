@@ -343,9 +343,11 @@ export default function ServiceCommitments() {
             {plan.resource_type === 'product' && (
               <label htmlFor={`product-evidence-${plan.id}`}>其他商品佐證（選填）
                 <textarea id={`product-evidence-${plan.id}`} name="productEvidence" maxLength={2000} disabled={busy}
+                  aria-describedby={`product-evidence-help-${plan.id}`}
                   placeholder="例如規格文件編號、包裝標示或品管紀錄"/>
               </label>
             )}
+            {plan.resource_type === 'product' && <p id={`product-evidence-help-${plan.id}`}>留白會保留原有的其他商品佐證。</p>}
             <label>補件照片（整筆承諾合計最多五張）<input type="file" multiple disabled={busy}
               accept="image/jpeg,image/png,image/webp" onChange={event => {
                 if (event.currentTarget.form) supplementUploads.current.set(event.currentTarget.form, {

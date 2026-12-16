@@ -1854,6 +1854,25 @@ try {
       await expect(commitmentReview.getByText(/^來源承諾：2027 年度/)).toContainText('核定 50 點');
       console.log('PASS: mobile admin renewal review shows prior period and approved points');
       await expect(commitmentReview).toContainText('其他商品佐證：Synthetic 2028 QC record');
+      await commitmentReview.getByRole('combobox',{name:'審核結果',exact:true}).selectOption('needs_info');
+      await commitmentReview.getByRole('textbox',{name:'審核原因',exact:true}).fill('請補充新一期包裝資訊');
+      await commitmentReview.getByRole('button',{name:'儲存審核結果',exact:true}).click();
+      await expect(commitmentReview.getByRole('status')).toHaveText('已請企業補件。');
+      await partnerCommitments.getByRole('button',{name:'讀取共享承諾',exact:true}).click();
+      const renewalSupplement=productCommitment.filter({hasText:/ · 2028 年第 1 季 · /});
+      await expect(renewalSupplement).toContainText('請補充新一期包裝資訊');
+      await expect(renewalSupplement.getByRole('textbox',{name:'其他商品佐證（選填）',exact:true}))
+        .toHaveAccessibleDescription('留白會保留原有的其他商品佐證。');
+      await renewalSupplement.getByRole('textbox',{name:'補件內容',exact:true}).fill('新版包裝維持每件獨立裝盒');
+      await renewalSupplement.getByRole('button',{name:'補件並送回審核',exact:true}).click();
+      await expect(renewalSupplement).toContainText('待審核');
+      await commitmentReview.getByRole('button',{name:'查詢企業及待審承諾',exact:true}).click();
+      await commitmentReview.getByRole('combobox',{name:'待審承諾',exact:true}).selectOption(renewedProduct);
+      await expect(commitmentReview).toContainText('企業最新補件：新版包裝維持每件獨立裝盒');
+      await expect(commitmentReview).toContainText('其他商品佐證：Synthetic 2028 QC record');
+      await expect(commitmentReview.getByText(/^來源承諾：2027 年度/)).toContainText('核定 50 點');
+      expect(storedRenewalCount()).toBe('1');
+      console.log('PASS: mobile renewal supplement keeps the same proposal, prior evidence and source period');
       await commitmentReview.getByLabel('核定點數',{exact:true}).fill('55');
       await commitmentReview.getByRole('textbox',{name:'審核原因',exact:true}).fill('Synthetic new period points');
       await commitmentReview.getByRole('button',{name:'儲存審核結果',exact:true}).click();
