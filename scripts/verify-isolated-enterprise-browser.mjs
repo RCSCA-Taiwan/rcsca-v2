@@ -1797,7 +1797,9 @@ try {
       expect((await retryRenewal).postDataJSON().p_operation).toBe(firstRenewalOperation);
       expect(storedRenewalCount()).toBe('1');
       console.log('PASS: mobile product renewal recovers after reloading a committed proposal without duplicating it');
-      await partnerCommitments.getByRole('status').getByRole('link',{name:'查看本次送審提案',exact:true}).click();
+      const renewalConfirmation=partnerCommitments.getByRole('status');
+      await expect(renewalConfirmation).toContainText('2028 年第 1 季 · 承諾 3 份');
+      await renewalConfirmation.getByRole('link',{name:'查看本次送審提案',exact:true}).click();
       await expect(productCommitment.filter({hasText:/ · 2028 年第 1 季 · /})).toBeFocused();
       console.log('PASS: mobile renewal restores its confirmation link after failed and incomplete readbacks');
       await expect(sourceCommitment).toContainText('核定 50 點');

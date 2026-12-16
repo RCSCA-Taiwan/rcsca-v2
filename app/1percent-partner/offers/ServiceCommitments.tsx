@@ -170,7 +170,8 @@ export default function ServiceCommitments() {
   }
 
   function showRenewalConfirmation(workspace: Workspace, planId: string) {
-    if (!workspace.plans.some(plan => plan.id === planId)) {
+    const proposal = workspace.plans.find(plan => plan.id === planId);
+    if (!proposal) {
       renewalAwaitingReadback.current = planId;
       setNotice('新一期商品承諾已送審。清單尚未顯示這筆提案，可重新讀取。');
       return;
@@ -178,6 +179,8 @@ export default function ServiceCommitments() {
     renewalAwaitingReadback.current = null;
     setNotice(<>
       新一期商品承諾已送交協會審核。{' '}
+      {proposal.period_year} 年{proposal.period_quarter ? `第 ${proposal.period_quarter} 季` : '度'}
+      {' · '}承諾 {proposal.committed_quantity} 份{' '}
       <a href={`#share-commitment-${planId}`}>查看本次送審提案</a>
     </>);
   }
