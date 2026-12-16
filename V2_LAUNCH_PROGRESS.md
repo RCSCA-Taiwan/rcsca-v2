@@ -1174,3 +1174,8 @@
 
 - 補件成功後若清單更新暫時失敗，企業可重新讀取共享承諾，從確認訊息回到補件的提案。頁面一併核對提案狀態與補件請求編號。
 - 功能提交 `915b6c5739ed1a861deadf2511b3070c86c18285` 的首輪全站測試發現，已送回待審的提案仍保留原補件請求編號。修正提交 `6bdd61a51cb032d23c3d8ad05d4a3fa2832d084a` 通過 [資料庫 CI #521](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49828049057) 與 [全站 CI #732](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49828049000)。手機回查、296 項遷移重播、143 項 Playwright 測試及備份還原均通過。整體加權完成度為 55.15%。
+
+## 2026-12-16 商品補件清單仍顯示舊狀態時保留確認
+
+- 手機驗收涵蓋清單讀取失敗、仍顯示原補件要求，以及再次讀取後恢復原提案連結。確認訊息會採用清單載入的最新審核狀態。
+- 提交 `ba67e27946c11d388a9506387792e127ea014c97` 通過 [資料庫 CI #523](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49833792187) 與 [全站 CI #734](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49833792073)。296 項遷移重播、143 項 Playwright 測試及備份還原均通過。整體加權完成度為 55.15%。
