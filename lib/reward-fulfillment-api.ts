@@ -140,6 +140,7 @@ type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Fun
  admin_product_delivery_history_v2:{Args:{p_order:string};Returns:{id:string;state:string;note:string;created_at:string;acknowledged_at:string|null}[]};
  member_product_delivery_timeline_v2:{Args:{p_order:string};Returns:{event_type:string;occurred_at:string}[]};
  member_report_product_delivery_issue_v2:{Args:{p_order:string;p_operation:string;p_note:string};Returns:undefined};
+ member_product_order_items_v2:{Args:{p_order:string};Returns:{title:string;quantity:number;points:number;returned:number|null;remaining:number|null}[]};
  member_enterprise_product_order_history_v2:{Args:Record<PropertyKey,never>;Returns:{order_id:string;title:string;quantity:number;points:number;fee_ntd:number;status:string;tracking_reference:string|null;created_at:string;point_refunds:{points:number;expires_at:string|null;items?:{title:string;quantity:number;points:number}[]}[]}[]};
  member_enterprise_product_orders_v2:{Args:Record<PropertyKey,never>;Returns:{order_id:string;title:string;quantity:number;points:number;fee_ntd:number;status:string;tracking_reference:string|null;created_at:string}[]};
  member_checkout_enterprise_products_v2:{Args:{p_request:string;p_items:Json;p_recipient:string;p_phone:string;p_address:string;p_quoted_fee_ntd:number};Returns:string};

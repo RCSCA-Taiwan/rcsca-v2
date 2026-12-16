@@ -211,6 +211,17 @@ try {
   await expect(packingHistory.getByRole('listitem').filter({hasText:packingCancel})).toContainText('已取消');
   await expect(packingHistory.getByRole('listitem').filter({hasText:packingCancel})).toContainText('已退回 90 共享點');
   await expect(packingHistory.getByText('台北市測試路 1 號',{exact:true})).toHaveCount(0);
+  const cancelledOrder=packingHistory.getByRole('listitem').filter({hasText:packingCancel});
+  await cancelledOrder.getByText('商品與退件明細',{exact:true}).click();
+  const cancelledLines=cancelledOrder.getByRole('list',{name:'商品兌換明細',exact:true});
+  await expect(cancelledLines.getByRole('listitem')).toHaveText([
+    'Packing fixture A · 原兌換 2 件 · 扣除 60 共享點',
+    'Packing fixture B · 原兌換 1 件 · 扣除 30 共享點',
+  ]);
+  expect(sql(`set role authenticated;
+    select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
+    select count(*) from public.member_product_order_items_v2('${packingCancel}');`).split('\n').at(-1)).toBe('0');
+  expect(sql(`select has_function_privilege('anon','public.member_product_order_items_v2(uuid)','execute');`)).toBe('f');
   const deliveryPanel=dispatchCard.getByRole('region',{name:'配送異常處理',exact:true});
   await deliveryPanel.getByLabel('處理紀錄',{exact:true}).fill('運送退回中');
   await deliveryPanel.getByRole('button',{name:'儲存配送紀錄',exact:true}).click();
@@ -298,9 +309,13 @@ try {
   const refundedItems=partialHistory.getByRole('list',{name:'退點商品明細',exact:true});
   await expect(refundedItems.getByRole('listitem')).toHaveCount(1);
   await expect(refundedItems).toHaveText('Packing fixture A · 1 件 · 退回 30 共享點');
-  await partialHistory.getByText('已退回與剩餘可退件數',{exact:true}).click();
-  await expect(partialHistory.getByRole('list',{name:'商品退件件數'})).toContainText(
-    'Packing fixture A · 原兌換 2 件 · 已退回 1 件 · 剩餘可退 1 件');
+  await partialHistory.getByText('商品與退件明細',{exact:true}).click();
+  const partialLines=partialHistory.getByRole('list',{name:'商品兌換明細',exact:true});
+  await expect(partialLines.getByRole('listitem')).toHaveText([
+    'Packing fixture A · 原兌換 2 件 · 扣除 60 共享點 · 已退回 1 件 · 剩餘可退 1 件',
+    'Packing fixture B · 原兌換 1 件 · 扣除 30 共享點 · 已退回 0 件 · 剩餘可退 1 件',
+  ]);
+  console.log('PASS: mobile member can reconcile cross-enterprise order lines, original points and partial returns; an unrelated account cannot read them');
 
   await batchA.getByLabel('本次收回件數',{exact:true}).fill('1');
   await batchB.getByLabel('本次收回件數',{exact:true}).fill('1');
@@ -1745,14 +1760,18 @@ try {
         const photos=await response.json();
         expect(photos).toHaveLength(2);
         photos[0]={...photos[0],signedURL:null,error:'Synthetic individual photo unavailable'};
-        await route.fulfill({response,json:photos});
+        const headers=response.headers();
+        delete headers['content-length'];
+        delete headers['content-encoding'];
+        await route.fulfill({status:response.status(),headers,json:photos});
       },{times:1});
       const productPhotoButton=productCommitment.getByRole('button',{name:'查看商品照片',exact:true});
       await productPhotoButton.click();
       await expect(productCommitment.getByRole('status')).toHaveText('部分商品照片無法載入，請再按「查看商品照片」。');
       await expect(productCommitment.getByRole('img',{name:'商品照片 1',exact:true})).toHaveCount(0);
       const availableProductPhoto=productCommitment.getByRole('img',{name:'商品照片 2',exact:true});
-      await expect.poll(()=>availableProductPhoto.evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
+      await availableProductPhoto.scrollIntoViewIfNeeded();
+      await expect.poll(()=>availableProductPhoto.evaluate(img=>img.naturalWidth),{timeout:15000}).toBeGreaterThan(0);
       await productPhotoButton.click();
       await expect(productCommitment.getByRole('img',{name:'商品照片 1',exact:true})).toBeVisible();
       await expect(productCommitment.getByRole('status')).toHaveCount(0);

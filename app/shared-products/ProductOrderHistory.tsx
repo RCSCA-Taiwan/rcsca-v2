@@ -89,8 +89,8 @@ function DeliveryTimeline({orderId}: {orderId: string}) {
   );
 }
 
-function ReturnQuantities({orderId}: {orderId: string}) {
-  const [items, setItems] = useState<{title: string; quantity: number; returned: number; remaining: number}[]>();
+function OrderItems({orderId}: {orderId: string}) {
+  const [items, setItems] = useState<{title: string; quantity: number; points: number; returned: number | null; remaining: number | null}[]>();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -99,7 +99,7 @@ function ReturnQuantities({orderId}: {orderId: string}) {
     setBusy(true);
     setFailed(false);
     try {
-      const {data, error} = await getFulfillmentClient().rpc('member_product_return_quantities_v2', {p_order: orderId});
+      const {data, error} = await getFulfillmentClient().rpc('member_product_order_items_v2', {p_order: orderId});
       if (error) throw error;
       setItems(data ?? []);
     } catch {
@@ -111,13 +111,17 @@ function ReturnQuantities({orderId}: {orderId: string}) {
 
   return (
     <details onToggle={event => { if (event.currentTarget.open && !items && !failed) void load(); }}>
-      <summary>已退回與剩餘可退件數</summary>
-      {busy && <p role="status">讀取件數中</p>}
-      {failed && <button type="button" onClick={() => void load()}>重新讀取退件件數</button>}
+      <summary>商品與退件明細</summary>
+      {busy && <p role="status">讀取商品明細中</p>}
+      {failed && <button type="button" onClick={() => void load()}>重新讀取商品明細</button>}
+      {items?.length === 0 && <p>目前沒有可顯示的商品明細。</p>}
       {!!items?.length && (
-        <ul aria-label="商品退件件數">
+        <ul aria-label="商品兌換明細">
           {items.map((item, index) => (
-            <li key={index}>{item.title} · 原兌換 {item.quantity} 件 · 已退回 {item.returned} 件 · 剩餘可退 {item.remaining} 件</li>
+            <li key={index}>
+              {item.title} · 原兌換 {item.quantity} 件 · 扣除 {item.points} 共享點
+              {item.returned !== null && ` · 已退回 ${item.returned} 件 · 剩餘可退 ${item.remaining} 件`}
+            </li>
           ))}
         </ul>
       )}
@@ -226,10 +230,7 @@ export default function ProductOrderHistory() {
                 ))}
                 <p>訂單編號 {order.order_id}</p>
                 {order.tracking_reference && <p>物流單號 {order.tracking_reference}</p>}
-                {['delivery_exception', 'return_received', 'return_partial', 'return_installment',
-                  'return_complete', 'return_restocked', 'return_refunded', 'return_inspected'].includes(order.status) && (
-                  <ReturnQuantities orderId={order.order_id} />
-                )}
+                <OrderItems orderId={order.order_id} />
                 {order.tracking_reference && <DeliveryTimeline orderId={order.order_id} />}
                 {['dispatched', 'delivered'].includes(order.status) && (
                   <DeliveryIssueForm orderId={order.order_id} refresh={loadOrders} />
