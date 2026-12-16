@@ -1144,3 +1144,8 @@
 
 - 重新讀取清單成功時，若本次續期提案尚未出現，頁面仍會保留送審確認。待清單載入該筆紀錄，即可從確認訊息直接定位。
 - 提交 `348f830763e5174bf0d05ca90682fee12e31ed5d` 通過 [資料庫 CI #508](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49784761773) 與 [全站 CI #719](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49784761882)。手機依序驗證讀取失敗、清單缺少該筆提案及連結恢復。296 項遷移重播、143 項 Playwright 測試及備份還原均通過。整體加權完成度為 55.15%。
+
+## 2026-12-16 商品續期重新讀取後可確認原送件
+
+- 首次送審成功但回應未送達時，企業編輯者即使已重新讀取並看到該筆提案，仍可用原請求編號重送相同內容。變更送件內容時，既有重複期別提示仍會顯示。
+- 提交 `109ec6ab1265e3e88a6168e56aaf13de804a3d4b` 通過 [資料庫 CI #510](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49789312786) 與 [全站 CI #721](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49789312781)。首輪全站工作遭取消，重跑後手機重送、296 項遷移重播、142 項 Playwright 測試與備份還原均通過。整體加權完成度為 55.15%。
