@@ -175,7 +175,7 @@ export default function ServiceCommitments() {
 
   function showSupplementConfirmation(workspace: Workspace, planId: string, requestId: string) {
     const proposal = workspace.plans.find(plan => plan.id === planId);
-    if (!proposal || proposal.supplement_request_id === requestId) {
+    if (!proposal || (proposal.status === 'needs_info' && proposal.supplement_request_id === requestId)) {
       setNotice('補件已送出。清單尚未顯示更新，可重新讀取。');
       return;
     }
