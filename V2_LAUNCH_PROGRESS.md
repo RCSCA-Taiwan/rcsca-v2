@@ -1164,3 +1164,8 @@
 
 - 商品補件表單會提示，其他商品佐證留白時可保留原佐證。手機隔離驗收涵蓋協會要求續期補件、企業補充包裝資訊、原提案回到待審及重新核准。原佐證與來源期別均可回查。
 - 提交 `3f40e447b6fae6e7699d080cfa2575a9f14b19ad` 通過 [資料庫 CI #516](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49812803981) 與 [全站 CI #727](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49812803951)。296 項遷移重播、143 項 Playwright 測試與備份還原均通過。整體加權完成度為 55.15%。
+
+## 2026-12-16 商品續期補件成功回應遺失後重送
+
+- 各補件表單各自保留重送用的請求編號。手機隔離驗收讓補件先寫入資料庫，再模擬成功回應遺失。重送相同內容後，原提案回到待審，補件歷程只有一筆。
+- 提交 `2b06748e3862c04afc7cd86652eadd2f27cffe16` 通過 [資料庫 CI #518](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49819039034) 與 [全站 CI #729](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49819038784)。296 項遷移重播、143 項 Playwright 測試及備份還原均通過。整體加權完成度為 55.15%。
