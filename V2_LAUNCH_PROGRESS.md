@@ -1189,3 +1189,8 @@
 
 - 承諾照片可在預覽後收合。手機隔離測試確認，企業編輯者與協會審核員均可載入續期補件照片。
 - 提交 `f3420f933596c469c5f442a574391485ebcb21af` 的首輪手機測試遇到多個同名照片按鈕。提交 `d322a6913982e63d73692fd47e207ac795dd3ec0` 標明待審提案的照片區後，通過 [資料庫 CI #528](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49850330090) 與 [全站 CI #739](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49850330076)。296 項遷移重播、143 項 Playwright 測試及備份還原均通過。整體加權完成度為 55.15%。
+
+## 2026-12-17 承諾照片下載失敗提示與重試
+
+- 承諾照片下載失敗時，預覽會提示使用者再次查看照片。手機隔離驗收確認重新查看會載入補件照片並清除提示。
+- 提交 `a9a1d2d3bbfa73c9e1bc925b3405a42388165858` 通過 [資料庫 CI #530](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49857151561) 與 [全站 CI #741](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49857151155)。296 項遷移重播、143 項 Playwright 測試與備份還原均通過。整體加權完成度為 55.15%。
