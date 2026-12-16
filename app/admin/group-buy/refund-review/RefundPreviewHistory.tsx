@@ -8,7 +8,8 @@ type ReviewedRefund = {
   refund_id:string;order_id:string;title:string;product_amount:number;shipping_amount:number;
   reason:string;status:'paid'|'rejected';reviewed_at:string;review_note:string|null;reference:string|null;
 };
-type Filters = {status:string;lookup:string};
+type Filters = {status:string;lookup:string;from:string;through:string};
+const defaultFilters: Filters = {status:'all',lookup:'',from:'',through:''};
 const pageSize = 25;
 const currency = new Intl.NumberFormat('zh-TW',{style:'currency',currency:'TWD',maximumFractionDigits:2});
 const time = new Intl.DateTimeFormat('zh-TW',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Taipei'});
@@ -33,13 +34,17 @@ export default function RefundPreviewHistory({ready}: {ready:boolean}) {
     setBusy(true);
     setMessage('');
     try {
-      const {data,error} = await getFulfillmentClient().rpc('admin_group_buy_refund_preview_history_v3',{p_offset:offset,p_status:filters.status,p_lookup:filters.lookup});
+      const {data,error} = await getFulfillmentClient().rpc('admin_group_buy_refund_preview_history_v4',{
+        p_offset:offset,p_status:filters.status,p_lookup:filters.lookup,p_from:filters.from || null,p_through:filters.through || null,
+      });
       if (error) throw error;
       setPage({rows:data ?? [],offset,filters});
     } catch (error) {
       setPage(null);
-      setMessage((error as {message?:string})?.message === 'group_buy_refund_history_invalid_lookup'
-        ? '請輸入完整的退款編號或訂單編號。' : '無法查詢退款紀錄，請確認退款審查權限。');
+      const code = (error as {message?:string})?.message;
+      setMessage(code === 'group_buy_refund_history_invalid_lookup' ? '請輸入完整的退款編號或訂單編號。'
+        : code === 'group_buy_refund_history_invalid_dates' ? '請確認審查起日早於或等於迄日。'
+        : '無法查詢退款紀錄，請確認退款審查權限。');
     } finally {
       running.current = false;
       setBusy(false);
@@ -51,13 +56,14 @@ export default function RefundPreviewHistory({ready}: {ready:boolean}) {
     const order = new URLSearchParams(window.location.search).get('refundOrder');
     if (!order || !lookupInput.current) return;
     lookupInput.current.value = order;
-    void load(0,{status:'all',lookup:order});
+    void load(0,{...defaultFilters,lookup:order});
   },[ready,load]);
 
   function search(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
-    void load(0,{status:String(fields.get('status')),lookup:String(fields.get('lookup')).trim()});
+    void load(0,{status:String(fields.get('status')),lookup:String(fields.get('lookup')).trim(),
+      from:String(fields.get('from')),through:String(fields.get('through'))});
   }
 
   const visibleRefunds = page?.rows.slice(0,pageSize) ?? [];
@@ -72,7 +78,7 @@ export default function RefundPreviewHistory({ready}: {ready:boolean}) {
       url.searchParams.delete('refundOrder');
       window.history.replaceState(window.history.state,'',url);
     }
-    void load(0,{status:'all',lookup:''});
+    void load(0,defaultFilters);
   }
 
   function downloadPage() {
@@ -114,6 +120,8 @@ export default function RefundPreviewHistory({ready}: {ready:boolean}) {
         </select>
       </div>
       <label>退款編號或訂單編號<input ref={lookupInput} name="lookup" disabled={!ready || busy} /></label>
+      <label>審查起日（台北時間）<input name="from" type="date" disabled={!ready || busy} /></label>
+      <label>審查迄日（台北時間）<input name="through" type="date" disabled={!ready || busy} /></label>
       <button disabled={!ready || busy}>查詢已審退款</button>
       <button type="reset" disabled={!ready || busy}>清除退款篩選</button>
     </form>
@@ -128,6 +136,8 @@ export default function RefundPreviewHistory({ready}: {ready:boolean}) {
     {page && !busy && <p>
       查詢結果：{page.filters.status === 'paid' ? '已登錄退款' : page.filters.status === 'rejected' ? '已拒絕退款' : '全部審查結果'}
       {page.filters.lookup && <>｜編號 {page.filters.lookup}</>}
+      {page.filters.from && <>｜起日 {page.filters.from}</>}
+      {page.filters.through && <>｜迄日 {page.filters.through}</>}
     </p>}
     {message && <p role="status">{message}</p>}
     {page?.rows.length === 0 && <p>此頁沒有已審退款驗收紀錄。</p>}

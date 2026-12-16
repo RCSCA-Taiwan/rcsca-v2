@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { prepareCommunityImage } from '../../../lib/community-images';
 import ServiceSharePhotos from '../../components/ServiceSharePhotos';
 import { getFulfillmentClient } from '../../../lib/reward-fulfillment-api';
@@ -28,6 +29,8 @@ const statuses: Record<string, string> = {
 };
 
 export default function ServiceCommitments() {
+  const [yearFilter, setYearFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
   const [data, setData] = useState<Workspace | null>(null);
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
@@ -183,7 +186,7 @@ export default function ServiceCommitments() {
     setNotice(<>
       {proposal.status === 'proposed' ? '補件已送出，原承諾已回到待審核。'
         : `補件已送出。原承諾目前狀態：${statuses[proposal.status] ?? '請查看承諾'}。`}{' '}
-      <a href={`#share-commitment-${planId}`}>查看本次補件的承諾</a>
+      <a onClick={revealLinkedPlan} href={`#share-commitment-${planId}`}>查看本次補件的承諾</a>
     </>);
   }
 
@@ -199,7 +202,7 @@ export default function ServiceCommitments() {
       新一期商品承諾已送交協會審核。{' '}
       {proposal.period_year} 年{proposal.period_quarter ? `第 ${proposal.period_quarter} 季` : '度'}
       {' · '}承諾 {proposal.committed_quantity} 份{' '}
-      <a href={`#share-commitment-${planId}`}>查看本次送審提案</a>
+      <a onClick={revealLinkedPlan} href={`#share-commitment-${planId}`}>查看本次送審提案</a>
     </>);
   }
 
@@ -233,7 +236,7 @@ export default function ServiceCommitments() {
     if (existing && (existing.id !== previous?.id || previous.payload !== payload)) {
       setNotice(<>
         {renewalErrors.product_share_renewal_already_submitted}{' '}
-        <a href={`#share-commitment-${existing.id}`}>查看已送出的同一期提案</a>
+        <a onClick={revealLinkedPlan} href={`#share-commitment-${existing.id}`}>查看已送出的同一期提案</a>
       </>);
       return;
     }
@@ -262,6 +265,21 @@ export default function ServiceCommitments() {
   }
 
   const companies = data?.enterprises.filter(company => company.can_submit) ?? [];
+  const years = [...new Set(data?.plans.map(plan => plan.period_year))].sort((a,b) => b-a);
+  const visiblePlans = new Set(data?.plans.filter(plan =>
+    (!yearFilter || String(plan.period_year) === yearFilter) && (!statusFilter || plan.status === statusFilter)
+  ).map(plan => plan.id));
+
+  function resetFilters() {
+    setYearFilter('');
+    setStatusFilter('');
+  }
+
+  function revealLinkedPlan(event: React.MouseEvent<HTMLAnchorElement>) {
+    const id = event.currentTarget.hash.slice(1);
+    if (document.getElementById(id)?.hidden) flushSync(resetFilters);
+  }
+
 
   return <section className="panel" aria-labelledby="partner-share-plan-heading">
     <h2 id="partner-share-plan-heading">企業共享承諾</h2>
@@ -298,20 +316,34 @@ export default function ServiceCommitments() {
           <button disabled={busy}>送出服務承諾</button>
         </form>
       ) : <p>已核准企業的管理員或編輯者可送審。</p>}
-      {data.plans.length === 0 && <p>目前沒有共享承諾紀錄。</p>}
+      {data.plans.length === 0 ? <p>目前沒有共享承諾紀錄。</p> : (
+        <fieldset>
+          <legend>篩選共享承諾</legend>
+          <label>承諾年度<select value={yearFilter} onChange={event => setYearFilter(event.target.value)}>
+            <option value="">所有年度</option>
+            {years.map(year => <option key={year} value={year}>{year} 年</option>)}
+          </select></label>
+          <label>承諾狀態<select value={statusFilter} onChange={event => setStatusFilter(event.target.value)}>
+            <option value="">所有狀態</option>
+            {Object.entries(statuses).map(([value,label]) => <option key={value} value={value}>{label}</option>)}
+          </select></label>
+          <button type="button" onClick={resetFilters} disabled={!yearFilter && !statusFilter}>清除承諾篩選</button>
+          {visiblePlans.size === 0 && <p>沒有符合篩選條件的共享承諾。</p>}
+        </fieldset>
+      )}
       {data.plans.map(plan => {
         const renewals = data.plans.filter(item => item.renewal_source?.id === plan.id);
-        return <article key={plan.id} id={`share-commitment-${plan.id}`} tabIndex={-1}>
+        return <article key={plan.id} id={`share-commitment-${plan.id}`} tabIndex={-1} hidden={!visiblePlans.has(plan.id)}>
         <h3>{plan.title}</h3>
         <ServiceSharePhotos planId={plan.id} product={plan.resource_type === 'product'}/>
         <p>{data.enterprises.find(company => company.id === plan.enterprise_id)?.name} · {plan.period_year} 年{plan.period_quarter ? `第 ${plan.period_quarter} 季` : '度'} · {plan.committed_quantity} {plan.resource_type === 'product' ? '份' : '席'} · {statuses[plan.status]}</p>
         {plan.renewal_source && <p>續自：{plan.renewal_source.period_year} 年{plan.renewal_source.period_quarter
           ? `第 ${plan.renewal_source.period_quarter} 季` : '度'}</p>}
         {plan.renewal_source?.id && data.plans.some(item => item.id === plan.renewal_source?.id)
-          && <a href={`#share-commitment-${plan.renewal_source.id}`}>查看原商品承諾</a>}
+          && <a onClick={revealLinkedPlan} href={`#share-commitment-${plan.renewal_source.id}`}>查看原商品承諾</a>}
         {renewals.length > 0 && <ul aria-label="後續商品承諾">
           {renewals.map(item => <li key={item.id}>
-            <a href={`#share-commitment-${item.id}`}>查看後續承諾：{item.period_year} 年{item.period_quarter
+            <a onClick={revealLinkedPlan} href={`#share-commitment-${item.id}`}>查看後續承諾：{item.period_year} 年{item.period_quarter
               ? `第 ${item.period_quarter} 季` : '度'}</a>
             {' · '}{statuses[item.status]}
           </li>)}

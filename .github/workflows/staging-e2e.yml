@@ -26,6 +26,12 @@ jobs:
         with:
           node-version: 22
       - run: npm run verify:backup-tools
+      - name: Prepare PostgreSQL 17 for the isolated restore
+        run: |
+          if ! docker image inspect postgres:17 >/dev/null 2>&1 && ! docker pull postgres:17; then
+            docker pull public.ecr.aws/docker/library/postgres:17
+            docker tag public.ecr.aws/docker/library/postgres:17 postgres:17
+          fi
       - run: npm run verify:backup-restore
 
   application:

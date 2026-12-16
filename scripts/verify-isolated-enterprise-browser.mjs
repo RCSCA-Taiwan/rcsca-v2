@@ -158,7 +158,30 @@ try {
     return id;
   }
 
-  const packingDispatch=await submitPackingOrder();
+  let originalCheckout;
+  const productCheckoutEndpoint='**/rest/v1/rpc/member_checkout_enterprise_products_v2';
+  await packingPage.route(productCheckoutEndpoint,async route=>{
+    const response=await route.fetch();
+    expect(response.ok()).toBeTruthy();
+    originalCheckout=route.request().postDataJSON();
+    await route.abort();
+  },{times:1});
+  await packingPage.getByLabel('Packing fixture A數量',{exact:true}).fill('2');
+  await packingPage.getByLabel('Packing fixture B數量',{exact:true}).fill('1');
+  await packingPage.getByLabel('收件人',{exact:true}).fill('測試收件人');
+  await packingPage.getByLabel('電話',{exact:true}).fill('0912345678');
+  await packingPage.getByLabel('地址',{exact:true}).fill('台北市測試路 1 號');
+  await packingPage.getByRole('button',{name:'確認兌換',exact:true}).click();
+  const checkoutRetry=packingPage.getByRole('button',{name:'重試原兌換',exact:true});
+  const retriedCheckout=packingPage.waitForRequest(productCheckoutEndpoint);
+  await checkoutRetry.click();
+  expect((await retriedCheckout).postDataJSON()).toEqual(originalCheckout);
+  const receipt=packingPage.getByRole('status').filter({hasText:'兌換已送出。訂單編號'});
+  await expect(receipt).toBeVisible();
+  const packingDispatch=(await receipt.textContent())?.match(/[a-f0-9-]{36}$/)?.[0];
+  expect(packingDispatch).toBeTruthy();
+  expect(sql(`select count(*) from private.enterprise_product_orders_v2 where user_id='${packingMember.id}';`)).toBe('1');
+  console.log('PASS: retrying a committed checkout after a lost response preserves its one order');
   await packingPage.getByRole('button',{name:'查看這筆商品兌換',exact:true}).click();
   const placedOrder=packingPage.getByRole('listitem').filter({hasText:packingDispatch});
   await expect(placedOrder.getByRole('heading')).toBeFocused();
@@ -804,6 +827,19 @@ try {
   await refundHistoryLookup.fill(settlementOrder);
   await searchRefundHistory.click();
   await expect(reviewedRefund).toBeVisible();
+  const refundFrom=reviewedRefunds.getByLabel('審查起日（台北時間）',{exact:true});
+  const refundThrough=reviewedRefunds.getByLabel('審查迄日（台北時間）',{exact:true});
+  const reviewDate=sql(`select (reviewed_at at time zone 'Asia/Taipei')::date from public.group_buy_v2_refunds where id='${groupRefund}';`);
+  await refundFrom.fill('2099-01-01');
+  await searchRefundHistory.click();
+  await expect(reviewedRefunds).toContainText('此頁沒有已審退款驗收紀錄。');
+  await refundThrough.fill(reviewDate);
+  await searchRefundHistory.click();
+  await expect(reviewedRefunds.getByRole('status')).toHaveText('請確認審查起日早於或等於迄日。');
+  await refundFrom.fill(reviewDate);
+  await searchRefundHistory.click();
+  await expect(reviewedRefund).toBeVisible();
+  console.log('PASS: reviewed refund date range includes the whole Taipei day and rejects reversed bounds');
   const refundCsvButton=reviewedRefunds.getByRole('button',{name:'下載此頁已審退款 CSV',exact:true});
   async function downloadReviewedRefundRows() {
     const refundCsvDownload=historyAdminPage.waitForEvent('download');
@@ -1860,7 +1896,17 @@ try {
       console.log('PASS: mobile product renewal shows the persisted source period');
       const sourceLink=productCommitment.filter({hasText:/ · 2028 年第 1 季 · /}).getByRole('link',{name:'查看原商品承諾',exact:true});
       await expect(sourceLink).toHaveAttribute('href',`#share-commitment-${productPlan}`);
+      const yearFilter=partnerCommitments.getByLabel('承諾年度',{exact:true});
+      const statusFilter=partnerCommitments.getByLabel('承諾狀態',{exact:true});
+      await yearFilter.selectOption('2028');
+      await statusFilter.selectOption('accepted');
+      await expect(partnerCommitments.getByText('沒有符合篩選條件的共享承諾。',{exact:true})).toBeVisible();
+      await statusFilter.selectOption('proposed');
+      await expect(sourceCommitment).toBeHidden();
+      await expect(sourceLink).toBeVisible();
       await sourceLink.click();
+      await expect(yearFilter).toHaveValue('');
+      await expect(statusFilter).toHaveValue('');
       await expect(sourceCommitment).toBeFocused();
       console.log('PASS: mobile product renewal link focuses the original commitment');
       const followupLink=sourceCommitment.getByRole('link',{name:'查看後續承諾：2028 年第 1 季',exact:true});
