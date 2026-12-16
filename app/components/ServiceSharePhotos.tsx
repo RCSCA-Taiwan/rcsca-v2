@@ -41,10 +41,13 @@ export default function ServiceSharePhotos({planId, paths: submittedPaths, produ
     }
   }
 
-  return <div>
+  return <div aria-busy={loading}>
     <button type="button" disabled={loading} onClick={() => void load()}>
       {loading ? '載入照片中…' : `查看${label}`}
     </button>
+    {!!photos?.length && <button type="button" disabled={loading} onClick={() => setPhotos(null)}>
+      收起{label}
+    </button>}
     {notice && <p role="status">{notice}</p>}
     {photos?.length === 0 && <p>此承諾沒有照片。</p>}
     {photos?.map((url,index) => (

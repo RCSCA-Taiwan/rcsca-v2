@@ -1910,6 +1910,11 @@ try {
       expect(sql(`select count(*) from public.enterprise_share_plan_images
         where plan_id='${renewedProduct}' and supplement_id='${supplementOperation}';`)).toBe('1');
       console.log('PASS: mobile renewal supplement retry preserves a single photo and history entry');
+      await renewalSupplement.getByRole('button',{name:'查看商品照片',exact:true}).click();
+      const partnerSupplementPhoto=renewalSupplement.getByRole('img',{name:'商品照片 1',exact:true});
+      await expect.poll(()=>partnerSupplementPhoto.evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
+      await renewalSupplement.getByRole('button',{name:'收起商品照片',exact:true}).click();
+      await expect(partnerSupplementPhoto).toHaveCount(0);
       await expect(renewalSupplement).toContainText('待審核');
       await commitmentReview.getByRole('button',{name:'查詢企業及待審承諾',exact:true}).click();
       await commitmentReview.getByRole('combobox',{name:'待審承諾',exact:true}).selectOption(renewedProduct);
@@ -1918,6 +1923,10 @@ try {
       await expect(commitmentReview.getByText(/^來源承諾：2027 年度/)).toContainText('核定 50 點');
       expect(storedRenewalCount()).toBe('1');
       console.log('PASS: mobile renewal supplement keeps the same proposal, prior evidence and source period');
+      await commitmentReview.getByRole('button',{name:'查看商品照片',exact:true}).click();
+      const adminSupplementPhoto=commitmentReview.getByRole('img',{name:'商品照片 1',exact:true});
+      await expect.poll(()=>adminSupplementPhoto.evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
+      console.log('PASS: mobile renewal supplement photo opens for the enterprise and reviewer and can be hidden');
       await commitmentReview.getByLabel('核定點數',{exact:true}).fill('55');
       await commitmentReview.getByRole('textbox',{name:'審核原因',exact:true}).fill('Synthetic new period points');
       await commitmentReview.getByRole('button',{name:'儲存審核結果',exact:true}).click();
