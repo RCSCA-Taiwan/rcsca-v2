@@ -13,6 +13,7 @@ export default function ServiceSharePhotos({planId, paths: submittedPaths, produ
 
   async function load() {
     setLoading(true);
+    setPhotos(null);
     setNotice('');
     try {
       const client = getFulfillmentClient();
@@ -45,13 +46,14 @@ export default function ServiceSharePhotos({planId, paths: submittedPaths, produ
     <button type="button" disabled={loading} onClick={() => void load()}>
       {loading ? '載入照片中…' : `查看${label}`}
     </button>
-    {!!photos?.length && <button type="button" disabled={loading} onClick={() => setPhotos(null)}>
+    {!!photos?.length && <button type="button" disabled={loading} onClick={() => { setPhotos(null); setNotice(''); }}>
       收起{label}
     </button>}
     {notice && <p role="status">{notice}</p>}
     {photos?.length === 0 && <p>此承諾沒有照片。</p>}
     {photos?.map((url,index) => (
-      <img key={url} src={url} alt={`${label} ${index+1}`} width={160} style={{maxWidth:'100%',height:'auto'}}/>
+      <img key={url} src={url} alt={`${label} ${index+1}`} width={160} style={{maxWidth:'100%',height:'auto'}}
+        onError={() => setNotice(`部分${label}無法載入，請再按「查看${label}」。`)}/>
     ))}
   </div>;
 }

@@ -1910,9 +1910,18 @@ try {
       expect(sql(`select count(*) from public.enterprise_share_plan_images
         where plan_id='${renewedProduct}' and supplement_id='${supplementOperation}';`)).toBe('1');
       console.log('PASS: mobile renewal supplement retry preserves a single photo and history entry');
+      await page.route('**/storage/v1/object/sign/service-share-photos/**',async route=>{
+        if(route.request().method()==='GET') await route.abort('failed');
+        else await route.fallback();
+      });
+      await renewalSupplement.getByRole('button',{name:'查看商品照片',exact:true}).click();
+      await expect(renewalSupplement.getByRole('status')).toHaveText('部分商品照片無法載入，請再按「查看商品照片」。');
+      await page.unroute('**/storage/v1/object/sign/service-share-photos/**');
       await renewalSupplement.getByRole('button',{name:'查看商品照片',exact:true}).click();
       const partnerSupplementPhoto=renewalSupplement.getByRole('img',{name:'商品照片 1',exact:true});
       await expect.poll(()=>partnerSupplementPhoto.evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
+      await expect(renewalSupplement.getByRole('status')).toHaveCount(0);
+      console.log('PASS: mobile commitment photo recovers after an image download fails');
       await renewalSupplement.getByRole('button',{name:'收起商品照片',exact:true}).click();
       await expect(partnerSupplementPhoto).toHaveCount(0);
       await expect(renewalSupplement).toContainText('待審核');
