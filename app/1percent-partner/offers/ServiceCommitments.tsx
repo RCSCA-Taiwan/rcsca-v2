@@ -200,23 +200,23 @@ export default function ServiceCommitments() {
       setNotice(renewalErrors.product_share_renewal_period_not_later);
       return;
     }
+    const args = {
+      p_source_plan: source.id, p_year: year, p_quarter: quarter,
+      p_quantity: Number(field('quantity')), p_reference_value: value ? Number(value) : null,
+      p_reference_evidence: evidence, p_evidence: field('productEvidence'),
+    };
+    const payload = JSON.stringify(args);
+    const previous = renewalRequests.current.get(source.id);
     const existing = data?.plans.find(plan => plan.renewal_source?.id === source.id
       && plan.period_year === year && plan.period_quarter === quarter && plan.status !== 'withdrawn');
-    if (existing) {
+    if (existing && (existing.id !== previous?.id || previous.payload !== payload)) {
       setNotice(<>
         {renewalErrors.product_share_renewal_already_submitted}{' '}
         <a href={`#share-commitment-${existing.id}`}>查看已送出的同一期提案</a>
       </>);
       return;
     }
-    const args = {
-      p_source_plan: source.id, p_year: year, p_quarter: quarter,
-      p_quantity: Number(field('quantity')), p_reference_value: value ? Number(value) : null,
-      p_reference_evidence: evidence, p_evidence: field('productEvidence'),
-    };
     void run(async () => {
-      const payload = JSON.stringify(args);
-      const previous = renewalRequests.current.get(source.id);
       const operation = previous?.payload === payload ? previous : { payload, id: crypto.randomUUID() };
       renewalRequests.current.set(source.id, operation);
       const { error } = await getFulfillmentClient().rpc('partner_renew_product_share_v2', {
