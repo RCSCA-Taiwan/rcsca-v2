@@ -1739,6 +1739,24 @@ try {
       await expect(commitmentReview).toContainText('企業最新補件：每件獨立紙盒包裝');
       await expect(commitmentReview).toContainText('其他商品佐證：Synthetic private QC record 2027-01');
       expect(sql(`select count(*) from public.enterprise_share_plan_images where plan_id='${productPlan}';`)).toBe('2');
+      const signPhotoBatch='**/storage/v1/object/sign/service-share-photos';
+      await page.route(signPhotoBatch,async route=>{
+        const response=await route.fetch();
+        const photos=await response.json();
+        expect(photos).toHaveLength(2);
+        photos[0]={...photos[0],signedURL:null,error:'Synthetic individual photo unavailable'};
+        await route.fulfill({response,json:photos});
+      },{times:1});
+      const productPhotoButton=productCommitment.getByRole('button',{name:'查看商品照片',exact:true});
+      await productPhotoButton.click();
+      await expect(productCommitment.getByRole('status')).toHaveText('部分商品照片無法載入，請再按「查看商品照片」。');
+      await expect(productCommitment.getByRole('img',{name:'商品照片 1',exact:true})).toHaveCount(0);
+      const availableProductPhoto=productCommitment.getByRole('img',{name:'商品照片 2',exact:true});
+      await expect.poll(()=>availableProductPhoto.evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
+      await productPhotoButton.click();
+      await expect(productCommitment.getByRole('img',{name:'商品照片 1',exact:true})).toBeVisible();
+      await expect(productCommitment.getByRole('status')).toHaveCount(0);
+      console.log('PASS: mobile photo preview preserves available photos when individual signing fails');
       await commitmentReview.getByLabel('核定點數',{exact:true}).fill('50');
       await commitmentReview.getByRole('textbox',{name:'審核原因',exact:true}).fill('Synthetic verified product points');
       await commitmentReview.getByRole('button',{name:'儲存審核結果',exact:true}).click();

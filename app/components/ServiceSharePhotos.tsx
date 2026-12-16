@@ -7,9 +7,10 @@ type SharePhotosProps = ({planId: string; paths?: never} | {planId?: never; path
 
 export default function ServiceSharePhotos({planId, paths: submittedPaths, product = false}: SharePhotosProps) {
   const label = product ? '商品照片' : '服務照片';
-  const [photos, setPhotos] = useState<string[] | null>(null);
+  const [photos, setPhotos] = useState<(string | null)[] | null>(null);
   const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(false);
+  const retryHint = `部分${label}無法載入，請再按「查看${label}」。`;
 
   async function load() {
     setLoading(true);
@@ -29,11 +30,11 @@ export default function ServiceSharePhotos({planId, paths: submittedPaths, produ
       }
       const result = await client.storage.from('service-share-photos').createSignedUrls(paths,300);
       if (result.error) throw result.error;
-      const urls = result.data.map(photo => {
-        if (!photo.signedUrl) throw Error('photo_preview_unavailable');
-        return photo.signedUrl;
-      });
+      const signed = new Map(result.data.map(photo => [photo.path, photo.error ? null : photo.signedUrl]));
+      const urls = paths.map(path => signed.get(path) ?? null);
+      if (!urls.some(Boolean)) throw Error('photo_preview_unavailable');
       setPhotos(urls);
+      if (urls.some(url => url === null)) setNotice(retryHint);
     } catch {
       setPhotos(null);
       setNotice('無法預覽照片，請重新讀取。');
@@ -51,9 +52,9 @@ export default function ServiceSharePhotos({planId, paths: submittedPaths, produ
     </button>}
     {notice && <p role="status">{notice}</p>}
     {photos?.length === 0 && <p>此承諾沒有照片。</p>}
-    {photos?.map((url,index) => (
+    {photos?.map((url,index) => url && (
       <img key={url} src={url} alt={`${label} ${index+1}`} width={160} style={{maxWidth:'100%',height:'auto'}}
-        onError={() => setNotice(`部分${label}無法載入，請再按「查看${label}」。`)}/>
+        onError={() => setNotice(retryHint)}/>
     ))}
   </div>;
 }
