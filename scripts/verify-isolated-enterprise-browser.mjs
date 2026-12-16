@@ -1779,6 +1779,16 @@ try {
       const retryRenewal=page.waitForRequest(request=>request.url().endsWith('/rpc/partner_renew_product_share_v2'));
       await sourceCommitment.getByRole('button',{name:'送出新一期商品承諾',exact:true}).click();
       await expect(partnerCommitments.getByRole('status')).toHaveText('新一期商品承諾已送審。清單更新失敗，請重新讀取。');
+      await page.route('**/rest/v1/rpc/partner_service_share_workspace_v2',async route=>{
+        const response=await route.fetch();
+        const workspace=await response.json();
+        expect(workspace.plans.some(plan=>plan.id===firstRenewalOperation)).toBe(true);
+        workspace.plans=workspace.plans.filter(plan=>plan.id!==firstRenewalOperation);
+        await route.fulfill({response,json:workspace});
+      },{times:1});
+      await partnerCommitments.getByRole('button',{name:'讀取共享承諾',exact:true}).click();
+      await expect(partnerCommitments.getByRole('status')).toHaveText('新一期商品承諾已送審。清單尚未顯示這筆提案，可重新讀取。');
+      await expect(partnerCommitments.getByRole('link',{name:'查看本次送審提案',exact:true})).toHaveCount(0);
       await partnerCommitments.getByRole('button',{name:'讀取共享承諾',exact:true}).click();
       await expect(productCommitment.filter({hasText:/ · 2028 年第 1 季 · /})).toContainText('3 份 · 待審核');
       expect((await retryRenewal).postDataJSON().p_operation).toBe(firstRenewalOperation);
@@ -1786,7 +1796,7 @@ try {
       console.log('PASS: mobile product renewal recovers from a lost success response without duplicating the proposal');
       await partnerCommitments.getByRole('status').getByRole('link',{name:'查看本次送審提案',exact:true}).click();
       await expect(productCommitment.filter({hasText:/ · 2028 年第 1 季 · /})).toBeFocused();
-      console.log('PASS: mobile renewal restores its confirmation link after a failed readback');
+      console.log('PASS: mobile renewal restores its confirmation link after failed and incomplete readbacks');
       await expect(sourceCommitment).toContainText('核定 50 點');
       await partnerCommitments.getByRole('button',{name:'讀取共享承諾',exact:true}).click();
       await expect(productCommitment.filter({hasText:/ · 2028 年第 1 季 · /}).getByText('續自：2027 年度',{exact:true})).toBeVisible();

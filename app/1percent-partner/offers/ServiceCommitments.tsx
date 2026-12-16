@@ -170,10 +170,16 @@ export default function ServiceCommitments() {
   }
 
   function showRenewalConfirmation(workspace: Workspace, planId: string) {
-    setNotice(workspace.plans.some(plan => plan.id === planId) ? <>
+    if (!workspace.plans.some(plan => plan.id === planId)) {
+      renewalAwaitingReadback.current = planId;
+      setNotice('新一期商品承諾已送審。清單尚未顯示這筆提案，可重新讀取。');
+      return;
+    }
+    renewalAwaitingReadback.current = null;
+    setNotice(<>
       新一期商品承諾已送交協會審核。{' '}
       <a href={`#share-commitment-${planId}`}>查看本次送審提案</a>
-    </> : '新一期商品承諾已送交協會審核。');
+    </>);
   }
 
   function renew(event: FormEvent<HTMLFormElement>, source: Workspace['plans'][number]) {
@@ -226,7 +232,6 @@ export default function ServiceCommitments() {
       });
       try {
         const workspace = await load();
-        renewalAwaitingReadback.current = null;
         showRenewalConfirmation(workspace, operation.id);
       } catch {
         renewalAwaitingReadback.current = operation.id;
@@ -243,7 +248,6 @@ export default function ServiceCommitments() {
     <button type="button" disabled={!ready || busy} onClick={() => void run(async () => {
       const workspace = await load();
       const planId = renewalAwaitingReadback.current;
-      renewalAwaitingReadback.current = null;
       if (planId) showRenewalConfirmation(workspace, planId);
       else setNotice('');
     }, '無法讀取企業共享承諾，請重試。')}>讀取共享承諾</button>
