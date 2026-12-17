@@ -87,9 +87,11 @@ function DeliveryTimeline({orderId}: {orderId: string}) {
   const [events, setEvents] = useState<{event_type: string; occurred_at: string}[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const loading = useRef(false);
 
   async function load() {
-    if (busy) return;
+    if (loading.current) return;
+    loading.current = true;
     setBusy(true);
     setFailed(false);
     try {
@@ -99,15 +101,21 @@ function DeliveryTimeline({orderId}: {orderId: string}) {
     } catch {
       setFailed(true);
     } finally {
+      loading.current = false;
       setBusy(false);
     }
   }
 
   return (
-    <details>
-      <summary onClick={() => { if (events === null && !failed) void load(); }}>配送與退件紀錄</summary>
+    <details onToggle={event => {
+      if (event.currentTarget.open && events === null && !failed) void load();
+    }}>
+      <summary>配送與退件紀錄</summary>
       {busy && <p role="status">讀取紀錄中</p>}
-      {failed && <button type="button" onClick={() => void load()}>重新讀取配送紀錄</button>}
+      {failed && <p role="status">目前無法更新配送紀錄，請再試一次。</p>}
+      {(events !== null || failed) && (
+        <button type="button" disabled={busy} onClick={() => void load()}>重新讀取配送紀錄</button>
+      )}
       {events?.length === 0 && <p>目前沒有配送紀錄。</p>}
       {!!events?.length && (
         <ol aria-label="配送與退件時間軸">

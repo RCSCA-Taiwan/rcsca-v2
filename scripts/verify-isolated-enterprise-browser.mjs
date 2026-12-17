@@ -475,6 +475,20 @@ try {
   await expect(timeline).toContainText('已確認送達');
   await expect(timeline).toContainText('已出貨');
   await expect(timeline).not.toContainText('核對物流簽收');
+  const timelineEndpoint='**/rest/v1/rpc/member_product_delivery_timeline_v2';
+  const refreshTimeline=partialHistory.getByRole('button',{name:'重新讀取配送紀錄',exact:true});
+  await packingPage.route(timelineEndpoint,
+    route=>route.fulfill({status:503,json:{message:'Synthetic timeline unavailable'}}),{times:1});
+  await refreshTimeline.click();
+  await expect(partialHistory.getByText('目前無法更新配送紀錄，請再試一次。',{exact:true})).toBeVisible();
+  await expect(timeline.getByRole('listitem')).toHaveCount(6);
+  const timelineRetry=packingPage.waitForResponse(timelineEndpoint);
+  await refreshTimeline.click();
+  expect((await timelineRetry).ok()).toBeTruthy();
+  await expect(partialHistory.getByText('目前無法更新配送紀錄，請再試一次。',{exact:true})).toHaveCount(0);
+  await expect(timeline.getByRole('listitem')).toHaveCount(6);
+  console.log('PASS: mobile delivery timeline retains loaded entries on refresh failure and retries');
+
 
   // A separate staff account uses the real service receipt and member voucher pages.
   const receiptStaff=await user('service-receipt-staff');
