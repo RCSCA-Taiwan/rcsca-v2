@@ -1244,3 +1244,8 @@
 
 - 會員可從商品兌換紀錄複製訂單編號或物流單號。手機驗收確認剪貼簿內容與原編號一致，保留物流單號開頭的零。
 - 提交 `3c3b22331c503a9d73b7d8e7f1aa8170498c2039` 通過 [資料庫 CI #554](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50132461205) 與 [全站 CI #761](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50132461378)。300 項遷移重播、143 項隔離 Playwright 測試及備份還原通過。整體加權工程估算為 57.00%。
+
+## 2026-12-18 配送與退件時間軸重新讀取
+
+- 會員可直接重新讀取配送與退件時間軸。若讀取暫時失敗，畫面仍顯示已載入的紀錄並提供重試。
+- 提交 `f64474e3efe1824291397feb0acaff466e44d984` 通過 [資料庫 CI #556](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50145506365) 與 [全站 CI #763](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50145506375)。手機驗收確認讀取失敗時保留六筆事件，重試恢復。300 項遷移重播、143 項隔離 Playwright 測試及備份還原均通過。整體加權工程估算為 57.00%。
