@@ -1234,3 +1234,8 @@
 
 - 會員可逐頁瀏覽自己的商品兌換紀錄，每頁最多 50 筆，仍可按完整編號查詢單筆訂單。分頁以原始建立時間及訂單編號作為邊界。
 - 提交 `01b28585c37ebf37b6c9d84ceac6d39d09877294` 通過 [資料庫 CI #550](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50093107281) 與 [全站 CI #757](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50093107284)。隔離資料庫驗證相同建立時間的分頁邊界及兩筆較舊訂單可回查。300 項遷移重播、143 項隔離 Playwright 測試及備份還原均通過。整體加權工程估算為 57.00%。
+
+## 2026-12-18 會員配送問題回報重送與確認
+
+- 首次配送回報已寫入但回應遺失時，重送相同內容沿用原請求，只保留一筆回報。成功後即使訂單狀態讀取失敗，原訂單與送出確認仍可查看。
+- 提交 `07e061da95fb322ee1f8d93fc3987e38993a1485` 通過 [資料庫 CI #552](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50112886273) 與 [全站 CI #759](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50112886375)。300 項遷移重播、142 項隔離 Playwright 測試及備份還原通過。整體加權工程估算為 57.00%。
