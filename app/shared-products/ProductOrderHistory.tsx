@@ -177,17 +177,25 @@ export default function ProductOrderHistory({requestedOrder}: {requestedOrder: {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
 
+  const lookupInput = useRef<HTMLInputElement>(null);
+  const [activeLookup, setActiveLookup] = useState('');
   const historyHeading = useRef<HTMLHeadingElement>(null);
   const requestedHeading = useRef<HTMLHeadingElement>(null);
   const loadVersion = useRef(0);
 
-  const loadOrders = useCallback(async () => {
+  const loadOrders = useCallback(async (lookup = '') => {
     const version = ++loadVersion.current;
     setLoading(true);
     setOrders(null);
     setMessage('');
+    setActiveLookup(lookup);
+    if (lookup && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(lookup)) {
+      setMessage('請輸入完整的商品兌換訂單編號。');
+      setLoading(false);
+      return;
+    }
     try {
-      const {data, error} = await getFulfillmentClient().rpc('member_enterprise_product_order_history_v2');
+      const {data, error} = await getFulfillmentClient().rpc('member_enterprise_product_order_history_v3', {p_order: lookup || null});
       if (version !== loadVersion.current) return;
       if (error) {
         setMessage(error.message === 'login_required' || error.code === '42501'
@@ -206,7 +214,8 @@ export default function ProductOrderHistory({requestedOrder}: {requestedOrder: {
   useEffect(() => {
     if (!requestedOrder) return;
     historyHeading.current?.focus();
-    void loadOrders();
+    if (lookupInput.current) lookupInput.current.value = requestedOrder.id;
+    void loadOrders(requestedOrder.id);
   }, [requestedOrder, loadOrders]);
 
   useEffect(() => {
@@ -217,13 +226,19 @@ export default function ProductOrderHistory({requestedOrder}: {requestedOrder: {
     <section className="portalSection">
       <div className="portalWrap">
         <h2 ref={historyHeading} tabIndex={-1}>我的商品兌換</h2>
-        <button type="button" disabled={loading} onClick={() => void loadOrders()}>
-          {loading ? '讀取中' : '查詢兌換紀錄'}
-        </button>
+        <form onSubmit={event => {
+          event.preventDefault();
+          void loadOrders(lookupInput.current?.value.trim());
+        }}>
+          <label>商品兌換訂單編號 <input ref={lookupInput} name="order" maxLength={40} disabled={loading} /></label>
+          <button disabled={loading}>{loading ? '讀取中' : '查詢兌換紀錄'}</button>
+          {activeLookup && <button type="button" disabled={loading} onClick={() => {
+            if (lookupInput.current) lookupInput.current.value = '';
+            void loadOrders();
+          }}>查看近期兌換</button>}
+        </form>
         {message && <p role="status">{message}</p>}
-        {orders?.length === 0 && <p>目前沒有商品兌換紀錄。</p>}
-        {requestedOrder && orders && !orders.some(order => order.order_id === requestedOrder.id)
-          && <p role="status">這筆訂單尚未出現在近期紀錄，請再查詢一次。</p>}
+        {orders?.length === 0 && <p role="status">{activeLookup ? '查無這筆商品兌換紀錄。' : '目前沒有商品兌換紀錄。'}</p>}
         {orders && orders.length > 0 && (
           <ul>
             {orders.map(order => (
@@ -252,7 +267,7 @@ export default function ProductOrderHistory({requestedOrder}: {requestedOrder: {
                 <OrderItems orderId={order.order_id} initiallyOpen={order.order_id === requestedOrder?.id} />
                 {order.tracking_reference && <DeliveryTimeline orderId={order.order_id} />}
                 {['dispatched', 'delivered'].includes(order.status) && (
-                  <DeliveryIssueForm orderId={order.order_id} refresh={loadOrders} />
+                  <DeliveryIssueForm orderId={order.order_id} refresh={() => loadOrders(activeLookup)} />
                 )}
               </li>
             ))}

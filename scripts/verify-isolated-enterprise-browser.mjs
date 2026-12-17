@@ -251,6 +251,56 @@ try {
   await expect(packingHistory.getByRole('listitem').filter({hasText:packingCancel})).toContainText('已取消');
   await expect(packingHistory.getByRole('listitem').filter({hasText:packingCancel})).toContainText('已退回 90 共享點');
   await expect(packingHistory.getByText('台北市測試路 1 號',{exact:true})).toHaveCount(0);
+  const orderLookup=packingHistory.getByLabel('商品兌換訂單編號',{exact:true});
+  const searchOrders=packingHistory.getByRole('button',{name:'查詢兌換紀錄',exact:true});
+  await orderLookup.fill('invalid');
+  await searchOrders.click();
+  await expect(packingHistory.getByRole('status')).toHaveText('請輸入完整的商品兌換訂單編號。');
+  await orderLookup.fill(packingCancel);
+  await searchOrders.click();
+  await expect(packingHistory.getByRole('listitem').filter({hasText:packingCancel})).toContainText('已退回 90 共享點');
+  await expect(packingHistory.getByText(`訂單編號 ${packingDispatch}`,{exact:true})).toHaveCount(0);
+  await orderLookup.fill(randomUUID());
+  await searchOrders.click();
+  await expect(packingHistory.getByRole('status')).toHaveText('查無這筆商品兌換紀錄。');
+  await packingHistory.getByRole('button',{name:'查看近期兌換',exact:true}).click();
+  await expect(orderLookup).toHaveValue('');
+  await expect(packingHistory.getByText(`訂單編號 ${packingDispatch}`,{exact:true})).toBeVisible();
+  expect(sql(`set role authenticated;
+    select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
+    select count(*) from public.member_enterprise_product_order_history_v3('${packingCancel}');`).split('\n').at(-1)).toBe('0');
+  expect(sql(`select has_function_privilege('anon','public.member_enterprise_product_order_history_v3(uuid)','execute');`)).toBe('f');
+  console.log('PASS: mobile exact product order lookup preserves refunds and rejects unrelated orders');
+  expect(sql(`begin;
+    do $fixture$
+    declare
+      v_reward uuid;
+      v_order uuid;
+      v_reservation uuid;
+    begin
+      select r.reward_id into strict v_reward from private.enterprise_product_order_lines_v2 l
+      join public.enterprise_stock_reservations_v2 r on r.id=l.reservation_id
+      where l.order_id='${packingCancel}' limit 1;
+      for i in 1..50 loop
+        insert into private.enterprise_product_orders_v2(user_id,request_id,items,created_at)
+        values('${packingMember.id}',gen_random_uuid(),'[]',now()+interval '1 day') returning id into v_order;
+        insert into private.enterprise_product_delivery_v2(order_id,recipient,phone,address,fee_ntd)
+        values(v_order,'Synthetic recipient','0912345678','Synthetic address',0);
+        insert into public.enterprise_stock_reservations_v2(user_id,request_id,reward_id,quantity)
+        values('${packingMember.id}',gen_random_uuid(),v_reward,1) returning id into v_reservation;
+        insert into private.enterprise_product_points_v2(reservation_id,points,points_expires_at)
+        values(v_reservation,30,now()+interval '1 year');
+        insert into private.enterprise_product_order_lines_v2(order_id,reservation_id) values(v_order,v_reservation);
+      end loop;
+    end;
+    $fixture$;
+    set local role authenticated;
+    select set_config('request.jwt.claims','{"sub":"${packingMember.id}","role":"authenticated"}',true);
+    select count(*) from public.member_enterprise_product_order_history_v2() where order_id='${packingCancel}';
+    select count(*) from public.member_enterprise_product_order_history_v3('${packingCancel}');
+    rollback;`).split('\n').slice(-3,-1)).toEqual(['0','1']);
+  console.log('PASS: exact product order lookup finds orders beyond the 50 most recent records');
+
   const cancelledOrder=packingHistory.getByRole('listitem').filter({hasText:packingCancel});
   await cancelledOrder.getByText('商品與退件明細',{exact:true}).click();
   const cancelledLines=cancelledOrder.getByRole('list',{name:'商品兌換明細',exact:true});
