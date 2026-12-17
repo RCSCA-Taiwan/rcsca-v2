@@ -364,7 +364,28 @@ try {
   const issueOrder=packingHistory.getByRole('listitem').filter({hasText:packingPartial});
   await issueOrder.getByText('回報配送問題',{exact:true}).click();
   await issueOrder.getByLabel('配送問題說明',{exact:true}).fill('部分商品需要退回');
+  const issueEndpoint='**/rest/v1/rpc/member_report_product_delivery_issue_v2';
+  let savedReport;
+  await packingPage.route(issueEndpoint,async route=>{
+    const response=await route.fetch();
+    expect(response.ok()).toBeTruthy();
+    savedReport=route.request().postDataJSON();
+    await route.abort();
+  },{times:1});
   await issueOrder.getByRole('button',{name:'送出配送回報',exact:true}).click();
+  await expect(issueOrder.getByRole('status')).toContainText('可重送相同內容');
+  await expect(issueOrder.getByLabel('配送問題說明',{exact:true})).toHaveValue('部分商品需要退回');
+  await packingPage.route('**/rest/v1/rpc/member_enterprise_product_order_history_page_v2',
+    route=>route.fulfill({status:503,json:{message:'Synthetic readback unavailable'}}),{times:1});
+  const reportRetry=packingPage.waitForRequest(issueEndpoint);
+  await issueOrder.getByRole('button',{name:'送出配送回報',exact:true}).click();
+  expect((await reportRetry).postDataJSON()).toEqual(savedReport);
+  await expect(issueOrder.getByRole('status')).toHaveText('已送出配送問題回報。');
+  await expect(packingHistory.getByText('無法讀取兌換紀錄，請稍後再試。',{exact:true})).toBeVisible();
+  expect(sql(`select count(*) from private.enterprise_product_delivery_events_v2
+    where order_id='${packingPartial}' and operation_id='${savedReport.p_operation}';`)).toBe('1');
+  await packingPage.getByRole('button',{name:'查詢兌換紀錄',exact:true}).click();
+  console.log('PASS: member delivery report retries one operation and confirms success after failed readback');
   await expect(issueOrder).toContainText('配送異常，協會處理中');
   await historyAdminPage.reload();
   await expect(partialPanel).toContainText('部分商品需要退回');

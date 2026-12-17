@@ -132,13 +132,15 @@ function OrderItems({orderId, initiallyOpen}: {orderId: string; initiallyOpen: b
   );
 }
 
-function DeliveryIssueForm({orderId, refresh}: {orderId: string; refresh: () => Promise<void>}) {
+function DeliveryIssueForm({orderId, onReported}: {orderId: string; onReported: () => void}) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const operation = useRef<{id: string; note: string} | null>(null);
+  const submitting = useRef(false);
 
   async function submit(note: string) {
-    if (busy || !note) return;
+    if (submitting.current || !note) return;
+    submitting.current = true;
     if (operation.current?.note !== note) operation.current = {id: crypto.randomUUID(), note};
     setBusy(true);
     setMessage('');
@@ -149,13 +151,14 @@ function DeliveryIssueForm({orderId, refresh}: {orderId: string; refresh: () => 
       if (error) {
         setMessage(error.message === 'invalid_product_delivery_transition'
           ? '這筆訂單的配送狀態已更新，請重新查詢。'
-          : '回報未送出，請稍後再試。');
+          : '無法確認回報結果，可重送相同內容。');
         return;
       }
-      await refresh();
+      onReported();
     } catch {
       setMessage('連線中斷，可重送相同內容。');
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
@@ -167,7 +170,7 @@ function DeliveryIssueForm({orderId, refresh}: {orderId: string; refresh: () => 
         event.preventDefault();
         void submit(String(new FormData(event.currentTarget).get('note') ?? '').trim());
       }}>
-        <label>配送問題說明 <textarea name="note" required maxLength={500} /></label>
+        <label>配送問題說明 <textarea name="note" required maxLength={500} disabled={busy} /></label>
         <button type="submit" disabled={busy}>{busy ? '送出中' : '送出配送回報'}</button>
       </form>
       {message && <p role="status">{message}</p>}
@@ -176,6 +179,7 @@ function DeliveryIssueForm({orderId, refresh}: {orderId: string; refresh: () => 
 }
 
 export default function ProductOrderHistory({requestedOrder}: {requestedOrder: {id: string} | null}) {
+  const [reportedOrders, setReportedOrders] = useState<Set<string>>(() => new Set());
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [pages, setPages] = useState<(Cursor | null)[]>([null]);
   const [hasMore, setHasMore] = useState(false);
@@ -188,14 +192,14 @@ export default function ProductOrderHistory({requestedOrder}: {requestedOrder: {
   const requestedHeading = useRef<HTMLHeadingElement>(null);
   const loadVersion = useRef(0);
 
-  const loadOrders = useCallback(async (lookup = '', nextPages: (Cursor | null)[] = [null]) => {
+  const loadOrders = useCallback(async (lookup = '', nextPages: (Cursor | null)[] = [null], keepResults = false) => {
     const version = ++loadVersion.current;
     setLoading(true);
-    setOrders(null);
+    if (!keepResults) setOrders(null);
     setMessage('');
     setActiveLookup(lookup);
     setPages(nextPages);
-    setHasMore(false);
+    if (!keepResults) setHasMore(false);
     if (lookup && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(lookup)) {
       setMessage('請輸入完整的商品兌換訂單編號。');
       setLoading(false);
@@ -215,6 +219,15 @@ export default function ProductOrderHistory({requestedOrder}: {requestedOrder: {
           ? '請登入查詢兌換紀錄。'
           : '無法讀取兌換紀錄，請稍後再試。');
       } else {
+        if (!keepResults) {
+          setReportedOrders(current => {
+            const next = new Set(current);
+            for (const order of data ?? []) {
+              if (['dispatched', 'delivered'].includes(order.status)) next.delete(order.order_id);
+            }
+            return next;
+          });
+        }
         setOrders(data?.slice(0,pageSize) ?? []);
         setHasMore((data?.length ?? 0) > pageSize);
       }
@@ -291,8 +304,13 @@ export default function ProductOrderHistory({requestedOrder}: {requestedOrder: {
                 {order.tracking_reference && <p>物流單號 {order.tracking_reference}</p>}
                 <OrderItems orderId={order.order_id} initiallyOpen={order.order_id === requestedOrder?.id} />
                 {order.tracking_reference && <DeliveryTimeline orderId={order.order_id} />}
-                {['dispatched', 'delivered'].includes(order.status) && (
-                  <DeliveryIssueForm orderId={order.order_id} refresh={() => loadOrders(activeLookup, pages)} />
+                {reportedOrders.has(order.order_id) ? (
+                  <p role="status">已送出配送問題回報。</p>
+                ) : ['dispatched', 'delivered'].includes(order.status) && (
+                  <DeliveryIssueForm orderId={order.order_id} onReported={() => {
+                    setReportedOrders(current => new Set(current).add(order.order_id));
+                    void loadOrders(activeLookup, pages, true);
+                  }} />
                 )}
               </li>
             ))}
