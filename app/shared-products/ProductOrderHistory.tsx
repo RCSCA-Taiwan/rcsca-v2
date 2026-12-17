@@ -51,6 +51,38 @@ const deliveryEventLabels: Record<string, string> = {
   return_completed: '退件已結案',
 };
 
+function OrderReferences({orderId, tracking}: {orderId: string; tracking: string | null}) {
+  const [notice, setNotice] = useState('');
+  const [copying, setCopying] = useState(false);
+
+  async function copy(label: string, value: string) {
+    setCopying(true);
+    setNotice('');
+    try {
+      await navigator.clipboard.writeText(value);
+      setNotice(`已複製${label}。`);
+    } catch {
+      setNotice(`無法複製${label}，可選取畫面上的編號手動複製。`);
+    } finally {
+      setCopying(false);
+    }
+  }
+
+  return (
+    <>
+      <p>訂單編號 {orderId}</p>
+      <button type="button" disabled={copying} onClick={() => void copy('訂單編號', orderId)}>複製訂單編號</button>
+      {tracking && (
+        <>
+          <p>物流單號 {tracking}</p>
+          <button type="button" disabled={copying} onClick={() => void copy('物流單號', tracking)}>複製物流單號</button>
+        </>
+      )}
+      {notice && <p role="status">{notice}</p>}
+    </>
+  );
+}
+
 function DeliveryTimeline({orderId}: {orderId: string}) {
   const [events, setEvents] = useState<{event_type: string; occurred_at: string}[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -300,8 +332,7 @@ export default function ProductOrderHistory({requestedOrder}: {requestedOrder: {
                     )}
                   </Fragment>
                 ))}
-                <p>訂單編號 {order.order_id}</p>
-                {order.tracking_reference && <p>物流單號 {order.tracking_reference}</p>}
+                <OrderReferences orderId={order.order_id} tracking={order.tracking_reference} />
                 <OrderItems orderId={order.order_id} initiallyOpen={order.order_id === requestedOrder?.id} />
                 {order.tracking_reference && <DeliveryTimeline orderId={order.order_id} />}
                 {reportedOrders.has(order.order_id) ? (

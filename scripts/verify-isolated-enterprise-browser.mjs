@@ -248,6 +248,17 @@ try {
   await packingPage.getByRole('button',{name:'查詢兌換紀錄',exact:true}).click();
   const packingHistory=packingPage.locator('section').filter({has:packingPage.getByRole('heading',{name:'我的商品兌換',exact:true})});
   await expect(packingHistory.getByRole('listitem').filter({hasText:packingDispatch})).toContainText('物流單號 00012346');
+  await packingPage.bringToFront();
+  await packingPage.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:'http://127.0.0.1:3301'});
+  const dispatchedOrder=packingHistory.getByRole('listitem').filter({hasText:packingDispatch});
+  await dispatchedOrder.getByRole('button',{name:'複製物流單號',exact:true}).click();
+  await expect(dispatchedOrder.getByRole('status')).toHaveText('已複製物流單號。');
+  expect(await packingPage.evaluate(()=>navigator.clipboard.readText())).toBe('00012346');
+  await dispatchedOrder.getByRole('button',{name:'複製訂單編號',exact:true}).click();
+  await expect(dispatchedOrder.getByRole('status')).toHaveText('已複製訂單編號。');
+  expect(await packingPage.evaluate(()=>navigator.clipboard.readText())).toBe(packingDispatch);
+  console.log('PASS: mobile member copies order and tracking references including leading zeros');
+
   await expect(packingHistory.getByRole('listitem').filter({hasText:packingCancel})).toContainText('已取消');
   await expect(packingHistory.getByRole('listitem').filter({hasText:packingCancel})).toContainText('已退回 90 共享點');
   await expect(packingHistory.getByText('台北市測試路 1 號',{exact:true})).toHaveCount(0);
@@ -491,6 +502,7 @@ try {
   await expect(voucherCard.locator('code')).toBeVisible({timeout:30000});
   const serial=(await voucherCard.locator('code').innerText()).trim();
   expect(serial).toMatch(/^[a-f0-9-]{36}$/);
+  await packingPage.bringToFront();
   await packingPage.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:'http://127.0.0.1:3301'});
   const copyVoucher=()=>voucherCard.getByRole('button',{name:'複製券號',exact:true});
   await copyVoucher().click();
