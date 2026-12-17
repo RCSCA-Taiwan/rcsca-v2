@@ -173,6 +173,14 @@ try {
   await packingPage.getByLabel('地址',{exact:true}).fill('台北市測試路 1 號');
   await packingPage.getByRole('button',{name:'確認兌換',exact:true}).click();
   const checkoutRetry=packingPage.getByRole('button',{name:'重試原兌換',exact:true});
+  await expect(checkoutRetry).toBeEnabled();
+  await expect(packingPage.getByLabel('Packing fixture A數量',{exact:true})).toBeDisabled();
+  await expect(packingPage.getByLabel('Packing fixture B數量',{exact:true})).toBeDisabled();
+  await expect(packingPage.getByLabel('地址',{exact:true})).toBeDisabled();
+  await expect(packingPage.getByRole('list',{name:'本次兌換商品摘要',exact:true}).getByRole('listitem')).toHaveText([
+    'Packing fixture A · 2 件 · 60 點',
+    'Packing fixture B · 1 件 · 30 點',
+  ]);
   const retriedCheckout=packingPage.waitForRequest(productCheckoutEndpoint);
   await checkoutRetry.click();
   expect((await retriedCheckout).postDataJSON()).toEqual(originalCheckout);

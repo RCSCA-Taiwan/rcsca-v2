@@ -1,6 +1,6 @@
 'use client';
 
-import {useState} from 'react';
+import {useRef, useState} from 'react';
 import type {FormEvent} from 'react';
 import {getFulfillmentClient} from '../../lib/reward-fulfillment-api';
 
@@ -24,7 +24,12 @@ const errors: Record<string, string> = {
   invalid_product_order: '請選擇 1 至 50 種商品。',
 };
 
-export default function ProductCheckout({items, onViewOrder}: {items: Item[]; onViewOrder: (order: string) => void}) {
+export default function ProductCheckout({items, onViewOrder, onSelectionLock}: {
+  items: Item[];
+  onViewOrder: (order: string) => void;
+  onSelectionLock: (locked: boolean) => void;
+}) {
+  const submitting = useRef(false);
   const [request, setRequest] = useState<Request | null>(null);
   const [busy, setBusy] = useState(false);
   const [order, setOrder] = useState('');
@@ -32,7 +37,7 @@ export default function ProductCheckout({items, onViewOrder}: {items: Item[]; on
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || order || (!request && (items.length === 0 || items.length > 50))) return;
+    if (submitting.current || order || (!request && (items.length === 0 || items.length > 50))) return;
     const fields = new FormData(event.currentTarget);
     const payload = request ?? {
       p_request: crypto.randomUUID(),
@@ -42,6 +47,8 @@ export default function ProductCheckout({items, onViewOrder}: {items: Item[]; on
       p_address: String(fields.get('address') ?? ''),
       p_quoted_fee_ntd: 0,
     };
+    submitting.current = true;
+    onSelectionLock(true);
     setRequest(payload);
     setBusy(true);
     setMessage('');
@@ -49,7 +56,10 @@ export default function ProductCheckout({items, onViewOrder}: {items: Item[]; on
       const {data, error} = await getFulfillmentClient().rpc('member_checkout_enterprise_products_v2', payload);
       if (error) {
         const reason = errors[error.message];
-        if (reason && !request) setRequest(null);
+        if (reason && !request) {
+          setRequest(null);
+          onSelectionLock(false);
+        }
         setMessage(reason ?? '送出狀態未確認，請重試原兌換。');
       } else if (data) {
         setOrder(data);
@@ -60,6 +70,7 @@ export default function ProductCheckout({items, onViewOrder}: {items: Item[]; on
     } catch {
       setMessage('連線中斷，請重試原兌換。');
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }

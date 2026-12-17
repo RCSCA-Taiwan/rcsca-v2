@@ -14,6 +14,7 @@ type Catalog = {
 };
 
 export default function SharedProductsPage() {
+  const [selectionLocked, setSelectionLocked] = useState(false);
   const [requestedOrder, setRequestedOrder] = useState<{id: string} | null>(null);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
@@ -41,9 +42,10 @@ export default function SharedProductsPage() {
     return () => { active = false; };
   }, []);
 
-  const items = (catalog?.items ?? []).map(({reward_id, point_cost}) => ({
-    reward_id, point_cost, quantity: quantities[reward_id] ?? 0,
+  const selected = (catalog?.items ?? []).map(item => ({
+    ...item, quantity: quantities[item.reward_id] ?? 0,
   })).filter(item => item.quantity > 0);
+  const items = selected.map(({reward_id, point_cost, quantity}) => ({reward_id, point_cost, quantity}));
   const total = items.reduce((sum, item) => sum + item.point_cost * item.quantity, 0);
 
   return (
@@ -65,7 +67,7 @@ export default function SharedProductsPage() {
                     <label>
                       {item.title}數量
                       <input type="number" min={0} max={item.available_quantity} step={1}
-                        value={quantities[item.reward_id] ?? 0}
+                        disabled={selectionLocked} value={quantities[item.reward_id] ?? 0}
                         onChange={event => {
                           const value = Math.trunc(event.currentTarget.valueAsNumber || 0);
                           const quantity = Math.max(0, Math.min(item.available_quantity, value));
@@ -75,10 +77,17 @@ export default function SharedProductsPage() {
                   </li>
                 ))}
               </ul>
+              {selected.length > 0 && (
+                <ul aria-label="本次兌換商品摘要">
+                  {selected.map(item => (
+                    <li key={item.reward_id}>{item.title} · {item.quantity} 件 · {item.point_cost * item.quantity} 點</li>
+                  ))}
+                </ul>
+              )}
               <p aria-live="polite">預估扣除 {total.toLocaleString('zh-TW')} 點</p>
               <p>{catalog.delivery_fee_ntd === null ? '配送費待確認' : `配送費 NT$ ${catalog.delivery_fee_ntd}`}</p>
               {catalog.checkout_enabled && catalog.delivery_fee_ntd === 0
-                ? <ProductCheckout items={items} onViewOrder={id => setRequestedOrder({id})} />
+                ? <ProductCheckout items={items} onViewOrder={id => setRequestedOrder({id})} onSelectionLock={setSelectionLocked} />
                 : <p>目前開放試算，兌換尚未開放。</p>}
             </>
           )}
