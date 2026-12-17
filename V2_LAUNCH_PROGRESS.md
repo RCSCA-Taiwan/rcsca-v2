@@ -1218,3 +1218,8 @@
 - 協會可按台北日期查詢已審退款。日期條件與審查結果、退款或訂單編號一起套用於查詢、分頁、當頁小計及 CSV。
 - 備份演練在 Docker Hub 拉取受限時改從 Amazon ECR Public 取得 PostgreSQL 17 官方映像。GitHub Actions 已實際走過備援來源並完成隔離還原。
 - 提交 `7dd0a226141a626133d9f15bfa0d884eecba2db7` 與標籤修正 `b5cd18c8dadbee2aff6e43acbc2cd3df02226e8e` 通過 [資料庫 CI #542](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49905981599) 及 [全站 CI #751](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49905981678)。298 項遷移重播、143 項隔離 Playwright 測試及備份還原均通過。整體加權工程估算為 56.40%。
+
+## 2026-12-17 商品結帳逐項摘要與重送鎖定
+
+- 會員可在送出前核對每項商品的件數及扣點。確認期間和成功回應遺失待重送時，畫面鎖定商品數量及收件資料，並保留原請求。
+- 提交 `565c9ea7a89546eb1fb57665d5c658d07a83dcf7` 通過 [資料庫 CI #544](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49966128439) 與 [全站 CI #753](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/49966128483)。手機隔離流程確認逐項摘要、鎖定欄位及原請求重送只留一筆訂單。298 項遷移重播、143 項隔離 Playwright 測試及備份還原均通過。整體加權工程估算為 56.40%。
