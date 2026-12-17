@@ -1239,3 +1239,8 @@
 
 - 首次配送回報已寫入但回應遺失時，重送相同內容沿用原請求，只保留一筆回報。成功後即使訂單狀態讀取失敗，原訂單與送出確認仍可查看。
 - 提交 `07e061da95fb322ee1f8d93fc3987e38993a1485` 通過 [資料庫 CI #552](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50112886273) 與 [全站 CI #759](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50112886375)。300 項遷移重播、142 項隔離 Playwright 測試及備份還原通過。整體加權工程估算為 57.00%。
+
+## 2026-12-18 會員複製訂單與物流單號
+
+- 會員可從商品兌換紀錄複製訂單編號或物流單號。手機驗收確認剪貼簿內容與原編號一致，保留物流單號開頭的零。
+- 提交 `3c3b22331c503a9d73b7d8e7f1aa8170498c2039` 通過 [資料庫 CI #554](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50132461205) 與 [全站 CI #761](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50132461378)。300 項遷移重播、143 項隔離 Playwright 測試及備份還原通過。整體加權工程估算為 57.00%。
