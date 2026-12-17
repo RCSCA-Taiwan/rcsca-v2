@@ -298,7 +298,15 @@ try {
     select set_config('request.jwt.claims','{"sub":"${packingMember.id}","role":"authenticated"}',true);
     select count(*) from public.member_enterprise_product_order_history_v2() where order_id='${packingCancel}';
     select count(*) from public.member_enterprise_product_order_history_v3('${packingCancel}');
-    rollback;`).split('\n').slice(-3,-1)).toEqual(['0','1']);
+    with first_page as (
+      select * from public.member_enterprise_product_order_history_page_v2(null,null)
+    ), boundary as (
+      select created_at,order_id from first_page order by created_at desc,order_id offset 49 limit 1
+    )
+    select count(*) from boundary b cross join lateral
+      public.member_enterprise_product_order_history_page_v2(b.created_at,b.order_id) p
+    where p.order_id in ('${packingCancel}','${packingDispatch}');
+    rollback;`).split('\n').slice(-4,-1)).toEqual(['0','1','2']);
   console.log('PASS: exact product order lookup finds orders beyond the 50 most recent records');
 
   const cancelledOrder=packingHistory.getByRole('listitem').filter({hasText:packingCancel});

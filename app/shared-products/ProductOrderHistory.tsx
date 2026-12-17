@@ -3,6 +3,9 @@
 import {Fragment, useCallback, useEffect, useRef, useState} from 'react';
 import {getFulfillmentClient} from '../../lib/reward-fulfillment-api';
 
+type Cursor = {createdAt: string; orderId: string};
+const pageSize = 50;
+
 type Order = {
   order_id: string;
   title: string;
@@ -174,6 +177,8 @@ function DeliveryIssueForm({orderId, refresh}: {orderId: string; refresh: () => 
 
 export default function ProductOrderHistory({requestedOrder}: {requestedOrder: {id: string} | null}) {
   const [orders, setOrders] = useState<Order[] | null>(null);
+  const [pages, setPages] = useState<(Cursor | null)[]>([null]);
+  const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -183,26 +188,35 @@ export default function ProductOrderHistory({requestedOrder}: {requestedOrder: {
   const requestedHeading = useRef<HTMLHeadingElement>(null);
   const loadVersion = useRef(0);
 
-  const loadOrders = useCallback(async (lookup = '') => {
+  const loadOrders = useCallback(async (lookup = '', nextPages: (Cursor | null)[] = [null]) => {
     const version = ++loadVersion.current;
     setLoading(true);
     setOrders(null);
     setMessage('');
     setActiveLookup(lookup);
+    setPages(nextPages);
+    setHasMore(false);
     if (lookup && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(lookup)) {
       setMessage('請輸入完整的商品兌換訂單編號。');
       setLoading(false);
       return;
     }
     try {
-      const {data, error} = await getFulfillmentClient().rpc('member_enterprise_product_order_history_v3', {p_order: lookup || null});
+      const cursor = nextPages.at(-1);
+      const client = getFulfillmentClient();
+      const {data, error} = lookup
+        ? await client.rpc('member_enterprise_product_order_history_v3', {p_order: lookup})
+        : await client.rpc('member_enterprise_product_order_history_page_v2', {
+          p_before: cursor?.createdAt ?? null, p_after_id: cursor?.orderId ?? null,
+        });
       if (version !== loadVersion.current) return;
       if (error) {
         setMessage(error.message === 'login_required' || error.code === '42501'
           ? '請登入查詢兌換紀錄。'
           : '無法讀取兌換紀錄，請稍後再試。');
       } else {
-        setOrders(data ?? []);
+        setOrders(data?.slice(0,pageSize) ?? []);
+        setHasMore((data?.length ?? 0) > pageSize);
       }
     } catch {
       if (version === loadVersion.current) setMessage('連線中斷，請重新查詢。');
@@ -238,6 +252,17 @@ export default function ProductOrderHistory({requestedOrder}: {requestedOrder: {
           }}>查看近期兌換</button>}
         </form>
         {message && <p role="status">{message}</p>}
+        {!activeLookup && (hasMore || pages.length > 1) && (
+          <nav aria-label="商品兌換紀錄分頁">
+            <button type="button" disabled={loading || pages.length === 1}
+              onClick={() => void loadOrders('', pages.slice(0,-1))}>上一頁</button>
+            <span>第 {pages.length} 頁</span>
+            <button type="button" disabled={loading || !hasMore} onClick={() => {
+              const last = orders?.at(-1);
+              if (last) void loadOrders('', [...pages, {createdAt: last.created_at, orderId: last.order_id}]);
+            }}>下一頁</button>
+          </nav>
+        )}
         {orders?.length === 0 && <p role="status">{activeLookup ? '查無這筆商品兌換紀錄。' : '目前沒有商品兌換紀錄。'}</p>}
         {orders && orders.length > 0 && (
           <ul>
@@ -267,7 +292,7 @@ export default function ProductOrderHistory({requestedOrder}: {requestedOrder: {
                 <OrderItems orderId={order.order_id} initiallyOpen={order.order_id === requestedOrder?.id} />
                 {order.tracking_reference && <DeliveryTimeline orderId={order.order_id} />}
                 {['dispatched', 'delivered'].includes(order.status) && (
-                  <DeliveryIssueForm orderId={order.order_id} refresh={() => loadOrders(activeLookup)} />
+                  <DeliveryIssueForm orderId={order.order_id} refresh={() => loadOrders(activeLookup, pages)} />
                 )}
               </li>
             ))}
