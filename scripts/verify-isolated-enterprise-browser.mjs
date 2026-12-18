@@ -2296,6 +2296,27 @@ try {
       await periodIntake.getByRole('button',{name:'讀取商品承諾及批次',exact:true}).click();
       await periodSelect.selectOption(freshProductId);
       await expect(periodIntake).toContainText('承諾 4 份｜已驗收 0 份｜每份核定 60 點');
+      const freshProductCard=partnerCommitments.locator(`article[id="share-commitment-${freshProductId}"]`);
+      const reloadProductProgress=partnerCommitments.getByRole('button',{name:'讀取共享承諾',exact:true});
+      await reloadProductProgress.click();
+      await expect(freshProductCard).toContainText('實體驗收 0／4 份');
+      for (const received of [2,4]) {
+        await periodIntake.getByLabel('合格入庫數量',{exact:true}).fill('2');
+        await periodIntake.getByLabel('批次識別',{exact:true}).fill(`Synthetic progress batch ${received}`);
+        await periodIntake.getByLabel('驗收紀錄',{exact:true}).fill('Synthetic internal inspection note');
+        await periodIntake.getByRole('button',{name:'確認驗收入庫',exact:true}).click();
+        await expect(periodIntake).toContainText(`承諾 4 份｜已驗收 ${received} 份`);
+        await reloadProductProgress.click();
+        await expect(freshProductCard).toContainText(`實體驗收 ${received}／4 份`);
+      }
+      await expect(freshProductCard).toContainText('已達承諾數量');
+      await expect(freshProductCard).not.toContainText('Synthetic internal inspection note');
+      expect(sql(`set role authenticated;
+        select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
+        select count(*) from jsonb_array_elements(public.partner_service_share_workspace_v2()->'plans') p
+        where p->>'id'='${freshProductId}';`).split('\n').at(-1)).toBe('0');
+      console.log('PASS: enterprise sees two verified intake batches as progress without internal notes or cross-enterprise visibility');
+
       console.log('PASS: mobile enterprise submits a new product once, reviewer sees evidence and photo, and approval awaits physical intake');
       await supplementReviewPage.close();
       await page.goto('http://127.0.0.1:3301/1percent-network/directory');

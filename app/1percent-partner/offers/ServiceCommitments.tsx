@@ -19,6 +19,7 @@ type Workspace = {
     period_quarter: number | null; committed_quantity: number; status: string;
     approved_points: number | null; points_review_note: string | null; supplement_request_id: string | null;
     product_details?: ProductEvidence | null;
+    received_quantity?: number | null;
     renewal_source?: { id?: string; period_year: number; period_quarter: number | null } | null }[];
 };
 
@@ -392,11 +393,13 @@ export default function ServiceCommitments() {
       )}
       {data.plans.map(plan => {
         const renewals = data.plans.filter(item => item.renewal_source?.id === plan.id);
+        const status = plan.status === 'accepted' && (plan.received_quantity ?? 0) > 0
+          ? '已核准' : statuses[plan.status];
         return <article key={plan.id} id={`share-commitment-${plan.id}`} tabIndex={-1} hidden={!visiblePlans.has(plan.id)}>
         <h3>{plan.title}</h3>
         <ServiceSharePhotos planId={plan.id} product={plan.resource_type === 'product'}/>
         {plan.product_details && <SubmittedProductEvidence details={plan.product_details} label="已送出的商品佐證" />}
-        <p>{data.enterprises.find(company => company.id === plan.enterprise_id)?.name} · {plan.period_year} 年{plan.period_quarter ? `第 ${plan.period_quarter} 季` : '度'} · {plan.committed_quantity} {plan.resource_type === 'product' ? '份' : '席'} · {statuses[plan.status]}</p>
+        <p>{data.enterprises.find(company => company.id === plan.enterprise_id)?.name} · {plan.period_year} 年{plan.period_quarter ? `第 ${plan.period_quarter} 季` : '度'} · {plan.committed_quantity} {plan.resource_type === 'product' ? '份' : '席'} · {status}</p>
         {plan.renewal_source && <p>續自：{plan.renewal_source.period_year} 年{plan.renewal_source.period_quarter
           ? `第 ${plan.renewal_source.period_quarter} 季` : '度'}</p>}
         {plan.renewal_source?.id && data.plans.some(item => item.id === plan.renewal_source?.id)
@@ -408,6 +411,11 @@ export default function ServiceCommitments() {
             {' · '}{statuses[item.status]}
           </li>)}
         </ul>}
+        {plan.received_quantity != null && (
+          <p>實體驗收 {plan.received_quantity}／{plan.committed_quantity} 份
+            {plan.received_quantity >= plan.committed_quantity ? ' · 已達承諾數量' : ''}
+          </p>
+        )}
         {plan.approved_points != null && <p>核定 {plan.approved_points} 點</p>}
         {plan.points_review_note && <p>審核說明：{plan.points_review_note}</p>}
         {plan.resource_type === 'product' && ['accepted', 'completed'].includes(plan.status)
