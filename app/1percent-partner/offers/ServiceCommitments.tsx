@@ -122,6 +122,7 @@ function ProductIntakeBatches({plan}: {plan: Workspace['plans'][number]}) {
 export default function ServiceCommitments() {
   const filtersId = useId();
   const [newProduct, setNewProduct] = useState(false);
+  const [nameFilter, setNameFilter] = useState('');
   const [yearFilter, setYearFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [intakeFilter, setIntakeFilter] = useState('');
@@ -382,7 +383,9 @@ export default function ServiceCommitments() {
 
   const companies = data?.enterprises.filter(company => company.can_submit) ?? [];
   const years = [...new Set(data?.plans.map(plan => plan.period_year))].sort((a,b) => b-a);
+  const searchName = nameFilter.trim().toLocaleLowerCase('zh-TW');
   const visiblePlans = new Set(data?.plans.filter(plan => {
+    if (searchName && !plan.title.toLocaleLowerCase('zh-TW').includes(searchName)) return false;
     if (yearFilter && String(plan.period_year) !== yearFilter) return false;
     if (statusFilter && plan.status !== statusFilter) return false;
     if (!intakeFilter) return true;
@@ -411,6 +414,7 @@ export default function ServiceCommitments() {
   }), {committed: 0, received: 0, remaining: 0});
 
   function resetFilters() {
+    setNameFilter('');
     setYearFilter('');
     setStatusFilter('');
     setIntakeFilter('');
@@ -472,6 +476,9 @@ export default function ServiceCommitments() {
       {data.plans.length === 0 ? <p>目前沒有共享承諾紀錄。</p> : (
         <fieldset>
           <legend>篩選共享承諾</legend>
+          <label htmlFor={`${filtersId}-name`}>商品或服務名稱</label>
+          <input id={`${filtersId}-name`} type="search" value={nameFilter} maxLength={180}
+            onChange={event => setNameFilter(event.target.value)} />
           <label htmlFor={`${filtersId}-year`}>承諾年度</label>
           <select id={`${filtersId}-year`} value={yearFilter} onChange={event => setYearFilter(event.target.value)}>
             <option value="">所有年度</option>
@@ -489,7 +496,7 @@ export default function ServiceCommitments() {
             <option value="partial">部分驗收</option>
             <option value="fulfilled">已達承諾數量</option>
           </select>
-          <button type="button" onClick={resetFilters} disabled={!yearFilter && !statusFilter && !intakeFilter}>清除承諾篩選</button>
+          <button type="button" onClick={resetFilters} disabled={!nameFilter && !yearFilter && !statusFilter && !intakeFilter}>清除承諾篩選</button>
           {visiblePlans.size === 0 && <p>沒有符合篩選條件的共享承諾。</p>}
           {intakeReport.length > 0 && <>
             <p aria-live="polite">符合篩選的驗收承諾 {intakeReport.length} 筆

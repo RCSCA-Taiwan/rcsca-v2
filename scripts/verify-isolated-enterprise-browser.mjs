@@ -2325,6 +2325,13 @@ try {
       await expect(freshProductCard).toBeVisible();
       await expect(sourceCommitment).toBeHidden();
       await expect(partnerCommitments.getByText('符合篩選的驗收承諾 1 筆 · 承諾 4 份 · 合格入庫 4 份 · 尚差 0 份',{exact:true})).toBeVisible();
+      const nameFilter=partnerCommitments.getByLabel('商品或服務名稱',{exact:true});
+      await nameFilter.fill('沒有符合的承諾');
+      await expect(freshProductCard).toBeHidden();
+      await expect(partnerCommitments.getByRole('button',{name:'下載篩選結果驗收進度 CSV',exact:true})).toHaveCount(0);
+      await nameFilter.fill('  STANDALONE  ');
+      await expect(freshProductCard).toBeVisible();
+      console.log('PASS: commitment name search combines with intake filters and report export');
       const progressDownloadEvent=page.waitForEvent('download');
       await partnerCommitments.getByRole('button',{name:'下載篩選結果驗收進度 CSV',exact:true}).click();
       const progressFile=await progressDownloadEvent;
@@ -2339,6 +2346,7 @@ try {
       console.log('PASS: enterprise exports only commitments matching its intake progress filter');
       await partnerCommitments.getByRole('button',{name:'清除承諾篩選',exact:true}).click();
       await expect(sourceCommitment).toBeVisible();
+      await expect(nameFilter).toHaveValue('');
       console.log('PASS: enterprise can filter product commitments by physical intake progress');
       await expect(freshProductCard).toContainText('已達承諾數量');
       const batchesEndpoint='**/rest/v1/rpc/partner_product_intake_batches_v2';
