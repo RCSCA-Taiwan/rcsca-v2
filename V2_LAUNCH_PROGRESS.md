@@ -1295,3 +1295,8 @@
 
 - 企業可展開本企業已核准商品的合格入庫紀錄，按台北日期及每批數量核對累計進度。手機驗收涵蓋兩筆入庫、暫時讀取失敗後重試、內部批次識別與備註隔離，以及其他帳號無法讀取。
 - 提交 `fb64ca495b769f89b28bca9a0a5ac29d58b16d64` 通過 [資料庫 CI #579](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50282368825)、[資料庫 CI #580](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50282379502) 與 [全站 CI #782](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50282379430)。305 項遷移重播、143 項隔離 Playwright 測試及備份還原均通過。整體加權工程估算為 58.65%。
+
+## 2026-12-18 企業匯出商品實體驗收批次
+
+- 企業可從商品承諾下載已載入的驗收批次 CSV，欄位包含商品名稱、承諾期別、台北驗收日期及合格入庫數量。手機隔離驗收確認 CSV 與企業可查看的兩筆批次一致。
+- 提交 `5e93770b4fba806c482fd64d9c2922e9f6b946d8` 通過 [資料庫 CI #582](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50289418849) 與 [全站 CI #784](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50289418837)。305 項遷移重播、143 項隔離 Playwright 測試與備份還原均通過。整體加權工程估算為 58.65%。
