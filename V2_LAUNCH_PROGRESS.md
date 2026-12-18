@@ -1345,3 +1345,8 @@
 
 - 企業可從原商品承諾查詢其後續提案的期別和狀態，並定位近期清單之外的提案。手機隔離驗收涵蓋從近期清單移除後續提案後仍可定位，以及其他帳號無法讀取。
 - 提交 `c1fe99ca47a2727d6033846b2d4d791bdb46d383` 通過 [資料庫 CI #601](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50371821160)、[資料庫 CI #602](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50371832762) 與 [全站 CI #802](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50371832900)。307 項遷移重播、143 項隔離 Playwright 測試及備份還原均通過。整體加權工程估算為 59.05%。
+
+## 2026-12-19 企業匯出商品續期歷程
+
+- 企業可下載已讀取的續期歷程 CSV，檔案保留原承諾與後續承諾編號、年度、季度及審核狀態，供日後回查。
+- 提交 `8dde3fe5bea9187eceb4337f544a031b11edae03` 通過 [資料庫 CI #604](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50379797536) 與 [全站 CI #804](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50379797624)。手機隔離驗收核對下載欄位與內容。307 項遷移重播、143 項隔離 Playwright 測試與備份還原均通過。整體加權工程估算為 59.05%。
