@@ -400,6 +400,7 @@ export default function ServiceCommitments() {
     if (!visiblePlans.has(plan.id) || plan.received_quantity == null) return [];
     const company = data?.enterprises.find(enterprise => enterprise.id === plan.enterprise_id);
     return [{
+      id: plan.id,
       company: company?.name ?? '',
       title: plan.title,
       period: plan.period_quarter ? `${plan.period_year} 年第 ${plan.period_quarter} 季` : `${plan.period_year} 年度`,
@@ -537,8 +538,8 @@ export default function ServiceCommitments() {
               {' · '}尚差 {intakeTotals.remaining} 份
             </p>
             <button type="button" disabled={busy} onClick={() => downloadCsv([
-              ['企業','商品名稱','承諾期別','承諾數量','合格入庫數量','尚差數量'],
-              ...intakeReport.map(row => [row.company,row.title,row.period,row.committed,row.received,row.remaining]),
+              ['企業','商品名稱','承諾期別','承諾數量','合格入庫數量','尚差數量','承諾編號'],
+              ...intakeReport.map(row => [row.company,row.title,row.period,row.committed,row.received,row.remaining,row.id]),
             ], 'product-intake-progress.csv')}>下載篩選結果驗收進度 CSV</button>
           </>}
         </fieldset>
@@ -550,6 +551,10 @@ export default function ServiceCommitments() {
         return <article key={plan.id} id={`share-commitment-${plan.id}`} tabIndex={-1} hidden={!visiblePlans.has(plan.id)}>
         <h3>{plan.title}</h3>
         <p style={{overflowWrap:'anywhere'}}>承諾編號 {plan.id}</p>
+        <button type="button" disabled={busy} onClick={() => void run(async () => {
+          await navigator.clipboard.writeText(plan.id);
+          setNotice('已複製承諾編號。');
+        }, '無法複製承諾編號，可選取畫面上的編號手動複製。')}>複製承諾編號</button>
         <ServiceSharePhotos planId={plan.id} product={plan.resource_type === 'product'}/>
         {plan.product_details && <SubmittedProductEvidence details={plan.product_details} label="已送出的商品佐證" />}
         <p>{data.enterprises.find(company => company.id === plan.enterprise_id)?.name} · {plan.period_year} 年{plan.period_quarter ? `第 ${plan.period_quarter} 季` : '度'} · {plan.committed_quantity} {plan.resource_type === 'product' ? '份' : '席'} · {status}</p>

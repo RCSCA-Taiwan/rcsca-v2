@@ -2340,8 +2340,8 @@ try {
       for await (const chunk of await progressFile.createReadStream()) progressChunks.push(chunk);
       const progressRows=parseCSVMatrix(Buffer.concat(progressChunks).toString('utf8').replace(/^\uFEFF/,''));
       expect(progressRows).toEqual([
-        ['企業','商品名稱','承諾期別','承諾數量','合格入庫數量','尚差數量'],
-        [signupCompany,freshProductTitle,'2029 年第 2 季','4','4','0'],
+        ['企業','商品名稱','承諾期別','承諾數量','合格入庫數量','尚差數量','承諾編號'],
+        [signupCompany,freshProductTitle,'2029 年第 2 季','4','4','0',freshProductId],
       ]);
       console.log('PASS: enterprise exports only commitments matching its intake progress filter');
       await partnerCommitments.getByRole('button',{name:'清除承諾篩選',exact:true}).click();
@@ -2365,6 +2365,13 @@ try {
         select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
         select public.partner_share_commitment_by_id_v2('${freshProductId}') is null;`).split('\n').at(-1)).toBe('t');
       await expect(freshProductCard.getByText(`承諾編號 ${freshProductId}`,{exact:true})).toBeVisible();
+      await page.bringToFront();
+      await page.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:'http://127.0.0.1:3301'});
+      await freshProductCard.getByRole('button',{name:'複製承諾編號',exact:true}).click();
+      await expect(partnerCommitments.getByRole('status')).toHaveText('已複製承諾編號。');
+      expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe(freshProductId);
+      console.log('PASS: enterprise commitment copy and intake export preserve the exact lookup number');
+
       console.log('PASS: exact partner commitment lookup focuses the requested plan and keeps other enterprises isolated');
       expect(sql(`begin;
         insert into public.enterprise_share_plans
