@@ -2252,11 +2252,19 @@ try {
       },{times:1});
       await submitFreshProduct.click();
       await expect(partnerCommitments.getByRole('status')).toContainText('保留原欄位重送');
+      await page.route('**/rest/v1/rpc/partner_service_share_workspace_v2',
+        route=>route.fulfill({status:503,json:{message:'Synthetic product readback unavailable'}}),{times:1});
       const retriedFreshProduct=page.waitForRequest(freshProductEndpoint);
       await submitFreshProduct.click();
       expect((await retriedFreshProduct).postDataJSON()).toEqual(freshProductPayload);
-      await expect(partnerCommitments.getByRole('status')).toHaveText('商品承諾已送交協會審核。');
+      await expect(partnerCommitments.getByRole('status')).toHaveText('商品承諾已送審。清單更新失敗，請重新讀取。');
+      await partnerCommitments.getByRole('button',{name:'讀取共享承諾',exact:true}).click();
       const freshProductId=freshProductPayload.p_operation;
+      const newProductLink=partnerCommitments.getByRole('link',{name:'查看本次新增的商品承諾',exact:true});
+      await expect(newProductLink).toHaveAttribute('href',`#share-commitment-${freshProductId}`);
+      await newProductLink.click();
+      await expect(partnerCommitments.locator(`article[id="share-commitment-${freshProductId}"]`)).toBeFocused();
+      console.log('PASS: mobile new product submission restores the direct link after readback failure');
       expect(sql(`select count(*) from public.enterprise_share_plans
         where enterprise_id='${freshProductPayload.p_enterprise}' and title='${freshProductTitle}' and renewed_from_plan_id is null;`)).toBe('1');
       expect(sql(`select count(*) from public.enterprise_share_plan_images where plan_id='${freshProductId}';`)).toBe('1');

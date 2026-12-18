@@ -67,6 +67,7 @@ export default function ServiceCommitments() {
   const supplementRequests = useRef(new WeakMap<HTMLFormElement, { payload: string; id: string }>());
   const [supplementPhotoNames, setSupplementPhotoNames] = useState<Record<string, string[]>>({});
   const supplementUploads = useRef(new WeakMap<HTMLFormElement, PhotoUploads>());
+  const productAwaitingReadback = useRef<string | null>(null);
   const renewalAwaitingReadback = useRef<string | null>(null);
   const renewalRequests = useRef(new Map<string, { payload: string; id: string }>());
   const request = useRef<{ payload: string; id: string } | null>(null);
@@ -144,16 +145,18 @@ export default function ServiceCommitments() {
       const payload = JSON.stringify([newProduct, argsWithPhotos, productEvidence]);
       if (request.current?.payload !== payload) request.current = { payload, id: crypto.randomUUID() };
       const submission = {...argsWithPhotos, p_operation: request.current.id};
-      const {error} = newProduct
+      const {data: planId, error} = newProduct
         ? await client.rpc('partner_submit_product_share_v2', {...submission, p_evidence: productEvidence})
         : await client.rpc('partner_submit_service_share_with_photos_v2', submission);
       if (error) throw error;
       request.current = null;
       photoUploads.current = { files: [], paths: [] };
       form.reset();
+      if (newProduct) productAwaitingReadback.current = planId;
       try {
-        await load();
-        setNotice(newProduct ? '商品承諾已送交協會審核。' : '服務承諾已送交協會審核。');
+        const workspace = await load();
+        if (newProduct && planId) showProductConfirmation(workspace, planId);
+        else setNotice('服務承諾已送交協會審核。');
       } catch {
         setNotice(newProduct ? '商品承諾已送審。清單更新失敗，請重新讀取。' : '服務承諾已送審。清單更新失敗，請重新讀取。');
       }
@@ -216,6 +219,19 @@ export default function ServiceCommitments() {
       {proposal.status === 'proposed' ? '補件已送出，原承諾已回到待審核。'
         : `補件已送出。原承諾目前狀態：${statuses[proposal.status] ?? '請查看承諾'}。`}{' '}
       <a onClick={revealLinkedPlan} href={`#share-commitment-${planId}`}>查看本次補件的承諾</a>
+    </>);
+  }
+
+  function showProductConfirmation(workspace: Workspace, planId: string) {
+    const proposal = workspace.plans.find(plan => plan.id === planId && plan.resource_type === 'product');
+    if (!proposal) {
+      setNotice('商品承諾已送審。清單尚未顯示這筆提案，可重新讀取。');
+      return;
+    }
+    productAwaitingReadback.current = null;
+    setNotice(<>
+      商品承諾已送交協會審核。{' '}
+      <a onClick={revealLinkedPlan} href={`#share-commitment-${planId}`}>查看本次新增的商品承諾</a>
     </>);
   }
 
@@ -318,6 +334,7 @@ export default function ServiceCommitments() {
       const planId = renewalAwaitingReadback.current;
       const pendingSupplement = supplementAwaitingReadback.current;
       if (pendingSupplement) showSupplementConfirmation(workspace, pendingSupplement.planId, pendingSupplement.requestId);
+      else if (productAwaitingReadback.current) showProductConfirmation(workspace, productAwaitingReadback.current);
       else if (planId) showRenewalConfirmation(workspace, planId);
       else setNotice('');
     }, '無法讀取企業共享承諾，請重試。')}>讀取共享承諾</button>
