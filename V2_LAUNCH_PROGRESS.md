@@ -1335,3 +1335,8 @@
 
 - 企業可從承諾卡片複製完整編號，驗收進度 CSV 亦保留編號，供日後對帳與回查。手機隔離驗收確認剪貼簿與下載檔的編號和原提案一致。
 - 提交 `2b9094bf8fd493e41794852ad3a0e3ee41b76c19` 通過 [資料庫 CI #597](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50353505057) 與 [全站 CI #798](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50353505023)。306 項遷移重播、143 項隔離 Playwright 測試及備份還原均通過。整體加權工程估算為 58.85%。
+
+## 2026-12-19 續期提案回查較舊原承諾
+
+- 企業可從續期提案直接讀取並定位原商品承諾，即使原承諾未出現在近期清單。查詢沿用既有的企業成員權限。
+- 提交 `3f12122274dcba97755dedfe80de7bfea43325ed` 通過 [資料庫 CI #599](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50362579750) 與 [全站 CI #800](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50362579476)。手機隔離驗收、306 項遷移重播、143 項隔離 Playwright 測試及備份還原均通過。整體加權工程估算為 58.85%。
