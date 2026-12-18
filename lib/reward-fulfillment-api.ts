@@ -6,6 +6,7 @@ type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Fun
  my_group_buy_preview_refunds_v2:{Args:Record<PropertyKey,never>;Returns:{order_id:string;product_amount:number;shipping_amount:number}[]};
  admin_group_buy_preview_refunds_v2:{Args:Record<PropertyKey,never>;Returns:{order_id:string;product_amount:number;shipping_amount:number}[]};
  admin_group_buy_dispute_resolution_history_v3:{Args:{p_offset:number;p_lookup:string};Returns:{dispute_id:string;order_id:string;title:string;reason:string;resolution:string;resolved_at:string}[]};
+ admin_group_buy_dispute_resolution_history_v4:{Args:{p_offset:number;p_lookup:string;p_from:string|null;p_through:string|null};Returns:{dispute_id:string;order_id:string;title:string;reason:string;resolution:string;resolved_at:string}[]};
  admin_group_buy_dispute_resolution_queue_v2:{Args:{p_offset:number};Returns:{dispute_id:string;order_id:string;title:string;reason:string;pending_refund:boolean}[]};
  admin_resolve_group_buy_formal_dispute_preview_v2:{Args:{p_dispute:string;p_resolution:string};Returns:string};
  admin_group_buy_refund_request_candidates_v2:{Args:{p_offset:number};Returns:{dispute_id:string;order_id:string;title:string;reason:string;product_remaining:number;shipping_remaining:number}[]};
