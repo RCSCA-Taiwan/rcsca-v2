@@ -2323,6 +2323,18 @@ try {
       await intakeProgressFilter.selectOption('fulfilled');
       await expect(freshProductCard).toBeVisible();
       await expect(sourceCommitment).toBeHidden();
+      const progressDownloadEvent=page.waitForEvent('download');
+      await partnerCommitments.getByRole('button',{name:'下載篩選結果驗收進度 CSV',exact:true}).click();
+      const progressFile=await progressDownloadEvent;
+      expect(progressFile.suggestedFilename()).toBe('product-intake-progress.csv');
+      const progressChunks=[];
+      for await (const chunk of await progressFile.createReadStream()) progressChunks.push(chunk);
+      const progressRows=parseCSVMatrix(Buffer.concat(progressChunks).toString('utf8').replace(/^\uFEFF/,''));
+      expect(progressRows).toEqual([
+        ['企業','商品名稱','承諾期別','承諾數量','合格入庫數量','尚差數量'],
+        [signupCompany,freshProductTitle,'2029 年第 2 季','4','4','0'],
+      ]);
+      console.log('PASS: enterprise exports only commitments matching its intake progress filter');
       await partnerCommitments.getByRole('button',{name:'清除承諾篩選',exact:true}).click();
       await expect(sourceCommitment).toBeVisible();
       console.log('PASS: enterprise can filter product commitments by physical intake progress');

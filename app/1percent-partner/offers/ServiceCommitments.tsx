@@ -51,6 +51,18 @@ function SubmittedProductEvidence({details, label}: {details: ProductEvidence; l
   );
 }
 
+function downloadCsv(rows: (string | number)[][], filename: string) {
+  const csv = '\uFEFF' + rows.map(row => row.map(value => csvCell(value)).join(',')).join('\r\n') + '\r\n';
+  const url = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url),1000);
+}
+
 function ProductIntakeBatches({plan}: {plan: Workspace['plans'][number]}) {
   const [batches, setBatches] = useState<{verified_on: string; received_quantity: number}[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -81,15 +93,7 @@ function ProductIntakeBatches({plan}: {plan: Workspace['plans'][number]}) {
       ['商品名稱','承諾期別','驗收日期（台北時間）','合格入庫數量'],
       ...batches.map(batch => [plan.title,period,batch.verified_on,batch.received_quantity]),
     ];
-    const csv = '\uFEFF' + rows.map(row => row.map(value => csvCell(value)).join(',')).join('\r\n') + '\r\n';
-    const url = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `product-intake-${plan.id}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url),1000);
+    downloadCsv(rows, `product-intake-${plan.id}.csv`);
   }
 
   return (
@@ -388,6 +392,15 @@ export default function ServiceCommitments() {
     return progress === intakeFilter;
   }).map(plan => plan.id));
 
+  const intakeReport = (data?.plans ?? []).flatMap(plan => {
+    if (!visiblePlans.has(plan.id) || plan.received_quantity == null) return [];
+    const company = data?.enterprises.find(enterprise => enterprise.id === plan.enterprise_id);
+    return [[company?.name ?? '', plan.title,
+      plan.period_quarter ? `${plan.period_year} 年第 ${plan.period_quarter} 季` : `${plan.period_year} 年度`,
+      plan.committed_quantity, plan.received_quantity, Math.max(0, plan.committed_quantity - plan.received_quantity),
+    ]];
+  });
+
   function resetFilters() {
     setYearFilter('');
     setStatusFilter('');
@@ -469,6 +482,9 @@ export default function ServiceCommitments() {
           </select>
           <button type="button" onClick={resetFilters} disabled={!yearFilter && !statusFilter && !intakeFilter}>清除承諾篩選</button>
           {visiblePlans.size === 0 && <p>沒有符合篩選條件的共享承諾。</p>}
+          {intakeReport.length > 0 && <button type="button" disabled={busy} onClick={() => downloadCsv([
+            ['企業','商品名稱','承諾期別','承諾數量','合格入庫數量','尚差數量'], ...intakeReport,
+          ], 'product-intake-progress.csv')}>下載篩選結果驗收進度 CSV</button>}
         </fieldset>
       )}
       {data.plans.map(plan => {
