@@ -125,6 +125,9 @@ function ProductRenewalHistory({sourceId, openPlan, busy}: {
   busy: boolean;
 }) {
   const [rows, setRows] = useState<Pick<Workspace['plans'][number], 'id' | 'period_year' | 'period_quarter' | 'status'>[] | null>(null);
+  const [statusFilter, setStatusFilter] = useState('');
+  const filterId = useId();
+  const visibleRows = rows?.filter(row => !statusFilter || row.status === statusFilter) ?? [];
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -150,12 +153,20 @@ function ProductRenewalHistory({sourceId, openPlan, busy}: {
       </button>
       {failed && <p role="status">暫時無法讀取續期歷程，請重試。</p>}
       {rows?.length === 0 && <p>目前沒有後續商品承諾。</p>}
-      {!!rows?.length && <button type="button" disabled={busy || loading} onClick={() => downloadCsv([
+      {!!rows?.length && <>
+        <label htmlFor={filterId}>續期審核狀態</label>
+        <select id={filterId} value={statusFilter} onChange={event => setStatusFilter(event.target.value)}>
+          <option value="">所有續期狀態</option>
+          {Object.entries(statuses).map(([value,label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+        {visibleRows.length === 0 && <p>沒有符合狀態的續期提案。</p>}
+      </>}
+      {visibleRows.length > 0 && <button type="button" disabled={busy || loading} onClick={() => downloadCsv([
         ['原承諾編號','續期承諾編號','年度','季度','審核狀態'],
-        ...rows.map(row => [sourceId,row.id,row.period_year,row.period_quarter ?? '整年度',statuses[row.status] ?? row.status]),
+        ...visibleRows.map(row => [sourceId,row.id,row.period_year,row.period_quarter ?? '整年度',statuses[row.status] ?? row.status]),
       ], `product-renewals-${sourceId}.csv`)}>下載續期歷程 CSV</button>}
-      {!!rows?.length && <ul aria-label="完整續期紀錄">
-        {rows.map(row => <li key={row.id}>
+      {visibleRows.length > 0 && <ul aria-label="完整續期紀錄">
+        {visibleRows.map(row => <li key={row.id}>
           <button type="button" disabled={busy || loading} onClick={() => openPlan(row.id)}>
             開啟 {row.period_year} 年{row.period_quarter ? `第 ${row.period_quarter} 季` : '度'}提案
           </button>
