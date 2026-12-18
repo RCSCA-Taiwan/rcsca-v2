@@ -2349,6 +2349,37 @@ try {
       await expect(nameFilter).toHaveValue('');
       console.log('PASS: enterprise can filter product commitments by physical intake progress');
       await expect(freshProductCard).toContainText('已達承諾數量');
+      const commitmentNumber=partnerCommitments.getByLabel('完整承諾編號',{exact:true});
+      const findCommitment=partnerCommitments.getByRole('button',{name:'查詢承諾編號',exact:true});
+      await commitmentNumber.fill('invalid');
+      await findCommitment.click();
+      await expect(partnerCommitments.getByRole('status')).toHaveText('請輸入完整的承諾編號。');
+      await commitmentNumber.fill(randomUUID());
+      await findCommitment.click();
+      await expect(partnerCommitments.getByRole('status')).toHaveText('查無這筆企業共享承諾。');
+      await commitmentNumber.fill(freshProductId);
+      await findCommitment.click();
+      await partnerCommitments.getByRole('link',{name:'查看查到的承諾',exact:true}).click();
+      await expect(freshProductCard).toBeFocused();
+      expect(sql(`set role authenticated;
+        select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
+        select public.partner_share_commitment_by_id_v2('${freshProductId}') is null;`).split('\n').at(-1)).toBe('t');
+      await expect(freshProductCard.getByText(`承諾編號 ${freshProductId}`,{exact:true})).toBeVisible();
+      console.log('PASS: exact partner commitment lookup focuses the requested plan and keeps other enterprises isolated');
+      expect(sql(`begin;
+        insert into public.enterprise_share_plans
+          (enterprise_id,resource_type,title,description,period_year,committed_quantity,created_at)
+        select '${freshProductPayload.p_enterprise}','product','Synthetic newer commitment','Fixture',2029,1,now()+interval '1 day'
+          from generate_series(1,50);
+        set local role authenticated;
+        select set_config('request.jwt.claims','{"sub":"${freshProductPayload.p_photos[0].split('/')[0]}","role":"authenticated"}',true);
+        select count(*) from jsonb_array_elements(public.partner_service_share_workspace_v2()->'plans') p
+          where p->>'id'='${freshProductId}';
+        select public.partner_share_commitment_by_id_v2('${freshProductId}')->>'id';
+        rollback;`).split('\n').slice(-3,-1)).toEqual(['0',freshProductId]);
+      console.log('PASS: exact partner commitment lookup reaches past the first 50 loaded plans');
+
+
       const batchesEndpoint='**/rest/v1/rpc/partner_product_intake_batches_v2';
       await page.route(batchesEndpoint,
         route=>route.fulfill({status:503,json:{message:'Synthetic intake batch read unavailable'}}),{times:1});

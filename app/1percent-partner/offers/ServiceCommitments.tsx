@@ -122,6 +122,7 @@ function ProductIntakeBatches({plan}: {plan: Workspace['plans'][number]}) {
 export default function ServiceCommitments() {
   const filtersId = useId();
   const [newProduct, setNewProduct] = useState(false);
+  const [planLookup, setPlanLookup] = useState('');
   const [nameFilter, setNameFilter] = useState('');
   const [yearFilter, setYearFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -420,6 +421,32 @@ export default function ServiceCommitments() {
     setIntakeFilter('');
   }
 
+  function findCommitment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const id = planLookup.trim().toLowerCase();
+    if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) {
+      setNotice('請輸入完整的承諾編號。');
+      return;
+    }
+    void run(async () => {
+      const {data: result, error} = await getFulfillmentClient().rpc('partner_share_commitment_by_id_v2', {p_plan: id});
+      if (error) throw error;
+      if (!result) {
+        setNotice('查無這筆企業共享承諾。');
+        return;
+      }
+      const plan = result as Workspace['plans'][number];
+      setData(current => {
+        if (!current) return current;
+        if (current.plans.some(item => item.id === id)) {
+          return {...current, plans: current.plans.map(item => item.id === id ? plan : item)};
+        }
+        return {...current, plans: [...current.plans, plan]};
+      });
+      setNotice(<a href={`#share-commitment-${id}`} onClick={revealLinkedPlan}>查看查到的承諾</a>);
+    }, '暫時無法查詢承諾編號，請重試。');
+  }
+
   function revealLinkedPlan(event: React.MouseEvent<HTMLAnchorElement>) {
     const id = event.currentTarget.hash.slice(1);
     if (document.getElementById(id)?.hidden) flushSync(resetFilters);
@@ -439,6 +466,11 @@ export default function ServiceCommitments() {
       else setNotice('');
     }, '無法讀取企業共享承諾，請重試。')}>讀取共享承諾</button>
     {data && <>
+      <form onSubmit={findCommitment}>
+        <label>完整承諾編號 <input value={planLookup} maxLength={40}
+          onChange={event => setPlanLookup(event.target.value)} disabled={busy} /></label>
+        <button disabled={busy}>查詢承諾編號</button>
+      </form>
       {companies.length > 0 ? (
         <>
         <button type="button" disabled={busy} onClick={() => {
@@ -517,6 +549,7 @@ export default function ServiceCommitments() {
           ? '已核准' : statuses[plan.status];
         return <article key={plan.id} id={`share-commitment-${plan.id}`} tabIndex={-1} hidden={!visiblePlans.has(plan.id)}>
         <h3>{plan.title}</h3>
+        <p style={{overflowWrap:'anywhere'}}>承諾編號 {plan.id}</p>
         <ServiceSharePhotos planId={plan.id} product={plan.resource_type === 'product'}/>
         {plan.product_details && <SubmittedProductEvidence details={plan.product_details} label="已送出的商品佐證" />}
         <p>{data.enterprises.find(company => company.id === plan.enterprise_id)?.name} · {plan.period_year} 年{plan.period_quarter ? `第 ${plan.period_quarter} 季` : '度'} · {plan.committed_quantity} {plan.resource_type === 'product' ? '份' : '席'} · {status}</p>
