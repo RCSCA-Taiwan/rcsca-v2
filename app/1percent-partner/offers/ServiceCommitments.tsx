@@ -414,9 +414,11 @@ export default function ServiceCommitments() {
           </>
         )}
         {plan.status === 'needs_info' && plan.supplement_request_id && companies.some(company => company.id === plan.enterprise_id) && (
-          <form key={plan.supplement_request_id} className="partnerComposerGrid" onSubmit={event => {
+          <form key={plan.supplement_request_id} className="partnerComposerGrid"
+            aria-label={`補件：${plan.title}`} onSubmit={event => {
             if (plan.supplement_request_id) resubmit(event, plan.id, plan.supplement_request_id, plan.resource_type === 'product');
           }}>
+            {plan.product_details && <SubmittedProductEvidence details={plan.product_details} label="查看目前商品佐證" />}
             <label>補件內容<textarea name="supplement" required maxLength={4000} disabled={busy}/></label>
             {plan.resource_type === 'product' && (
               <label htmlFor={`product-evidence-${plan.id}`}>其他商品佐證（選填）

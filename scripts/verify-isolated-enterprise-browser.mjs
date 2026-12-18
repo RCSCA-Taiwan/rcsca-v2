@@ -2106,6 +2106,13 @@ try {
       await expect(renewalSupplement).toContainText('請補充新一期包裝資訊');
       await expect(renewalSupplement.getByRole('textbox',{name:'其他商品佐證（選填）',exact:true}))
         .toHaveAccessibleDescription('留白會保留原有的其他商品佐證。');
+      const renewalSupplementForm=renewalSupplement.getByRole('form',{name:'補件：Synthetic registration product',exact:true});
+      await renewalSupplementForm.getByText('查看目前商品佐證',{exact:true}).click();
+      await expect(renewalSupplementForm.getByText('其他商品佐證：Synthetic 2028 QC record',{exact:true})).toBeVisible();
+      await expect(renewalSupplementForm.getByLabel('其他商品佐證（選填）',{exact:true})).toHaveValue('');
+      await renewalSupplementForm.getByText('查看目前商品佐證',{exact:true}).click();
+      console.log('PASS: renewal supplement form shows the evidence that a blank field preserves');
+
       await renewalSupplement.getByRole('textbox',{name:'補件內容',exact:true}).fill('新版包裝維持每件獨立裝盒');
       await renewalSupplement.getByLabel('補件照片（整筆承諾合計最多五張）',{exact:true}).setInputFiles(supplementImage);
       const supplementEndpoint='**/rest/v1/rpc/partner_resubmit_product_share_v2';
