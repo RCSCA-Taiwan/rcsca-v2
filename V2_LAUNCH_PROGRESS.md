@@ -1305,3 +1305,8 @@
 
 - 企業可在單筆承諾的批次明細重新讀取。若讀取暫時失敗，畫面仍保留已載入的紀錄並提供重試，匯出仍可使用。
 - 提交 `36bf39726f4296a0a7404ff3321dba52e4f7b18b` 通過 [資料庫 CI #584](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50297137123) 與 [全站 CI #786](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50297137162)。305 項遷移重播、143 項隔離 Playwright 測試與備份還原均通過。整體加權工程估算為 58.65%。
+
+## 2026-12-18 企業依商品實體驗收進度篩選
+
+- 企業可依待實體驗收、部分驗收或已達承諾數量篩選商品承諾，並可搭配年度及審核狀態。手機隔離驗收確認同一筆承諾依其分批入庫結果進入對應篩選，清除篩選可恢復其他承諾。
+- 提交 `6d32585ddeab97b9c29bb95ba9bb41d92e8c2d10` 通過 [資料庫 CI #586](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50311607300) 與 [全站 CI #788](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50311607443)。305 項遷移重播、143 項隔離 Playwright 測試與備份還原均通過。整體加權工程估算為 58.65%。
