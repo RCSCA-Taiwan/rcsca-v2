@@ -98,10 +98,12 @@ function ProductIntakeBatches({plan}: {plan: Workspace['plans'][number]}) {
     }}>
       <summary>查看實體驗收批次</summary>
       {loading && <p role="status">讀取驗收批次中</p>}
-      {failed && <>
-        <p role="status">暫時無法讀取驗收批次。</p>
-        <button type="button" onClick={() => void load()}>重試讀取驗收批次</button>
-      </>}
+      {failed && <p role="status">暫時無法讀取驗收批次。</p>}
+      {(batches !== null || failed) && (
+        <button type="button" disabled={loading} onClick={() => void load()}>
+          {failed ? '重試讀取驗收批次' : '重新讀取驗收批次'}
+        </button>
+      )}
       {batches?.length === 0 && <p>目前沒有合格驗收批次。</p>}
       {!!batches?.length && <button type="button" onClick={download}>下載驗收批次 CSV</button>}
       {!!batches?.length && <ul aria-label="實體驗收批次">

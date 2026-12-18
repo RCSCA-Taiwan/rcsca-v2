@@ -2322,6 +2322,15 @@ try {
         /^\d{4}-\d{2}-\d{2} · 合格入庫 2 份$/,
       ]);
       await expect(batchHistory).not.toContainText('Synthetic progress batch');
+      await page.route(batchesEndpoint,
+        route=>route.fulfill({status:503,json:{message:'Synthetic intake batch refresh unavailable'}}),{times:1});
+      await freshProductCard.getByRole('button',{name:'重新讀取驗收批次',exact:true}).click();
+      await expect(freshProductCard.getByRole('status')).toHaveText('暫時無法讀取驗收批次。');
+      await expect(batchHistory.getByRole('listitem')).toHaveCount(2);
+      await freshProductCard.getByRole('button',{name:'重試讀取驗收批次',exact:true}).click();
+      await expect(freshProductCard.getByRole('button',{name:'重新讀取驗收批次',exact:true})).toBeEnabled();
+      await expect(batchHistory.getByRole('listitem')).toHaveCount(2);
+      console.log('PASS: enterprise can refresh intake batches and retains loaded rows if refresh fails');
       const intakeDownloadEvent=page.waitForEvent('download');
       await freshProductCard.getByRole('button',{name:'下載驗收批次 CSV',exact:true}).click();
       const intakeDownload=await intakeDownloadEvent;
