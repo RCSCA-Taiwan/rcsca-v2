@@ -2271,10 +2271,13 @@ try {
           if sqlerrm <> 'enterprise_editor_required' then raise; end if;
         end;
         $test$;`);
+      sql(`insert into public.enterprise_share_points_policies
+        (points_per_twd,rounding_increment,effective_from,approved_by)
+        values(2,10,now()-interval '1 second','${historyAdmin.id}');`);
       await commitmentReview.getByRole('button',{name:'查詢企業及待審承諾',exact:true}).click();
       await commitmentReview.getByRole('combobox',{name:'待審承諾',exact:true}).selectOption(freshProductId);
       await expect(commitmentReview).toContainText('其他商品佐證：Synthetic standalone lot inspection');
-      await expect(commitmentReview).toContainText(/建議 [0-9]+ 點/);
+      await expect(commitmentReview).toContainText('建議 640 點');
       await reviewPhotos.getByRole('button',{name:'查看商品照片',exact:true}).click();
       const freshProductPhoto=reviewPhotos.getByRole('img',{name:'商品照片 1',exact:true});
       await expect.poll(()=>freshProductPhoto.evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
