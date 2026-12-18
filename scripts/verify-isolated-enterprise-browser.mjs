@@ -1966,6 +1966,13 @@ try {
       await sourceCommitment.getByRole('button',{name:'填寫新一期商品承諾',exact:true}).click();
       const renewalForm=sourceCommitment.getByRole('form',{name:'續期提案：Synthetic registration product',exact:true});
       await expect(renewalForm.getByText(/^來源期別：2027 年度/)).toContainText('原承諾');
+      await renewalForm.getByText('查看原期商品佐證',{exact:true}).click();
+      await expect(renewalForm.getByText('其他商品佐證：Synthetic private QC record 2027-01',{exact:true})).toBeVisible();
+      await expect(renewalForm.getByText('最近一次補件：每件獨立紙盒包裝',{exact:true})).toBeVisible();
+      await expect(renewalForm.getByLabel('新一期其他商品佐證',{exact:true})).toHaveValue('');
+      await renewalForm.getByText('查看原期商品佐證',{exact:true}).click();
+      console.log('PASS: renewal form displays previous evidence without copying it into the new submission');
+
       await expect(sourceCommitment.getByRole('button',{name:'填寫新一期商品承諾',exact:true}))
         .toHaveAttribute('aria-controls',`renewal-form-${productPlan}`);
       await expect(sourceCommitment.getByLabel('新一期年度',{exact:true})).toHaveValue('2028');

@@ -6,13 +6,19 @@ import { prepareCommunityImage } from '../../../lib/community-images';
 import ServiceSharePhotos from '../../components/ServiceSharePhotos';
 import { getFulfillmentClient } from '../../../lib/reward-fulfillment-api';
 
+type ProductEvidence = {
+  reference_value_twd: number | null;
+  reference_value_evidence: string | null;
+  product_evidence: string | null;
+  supplement_text: string | null;
+};
+
 type Workspace = {
   enterprises: { id: string; name: string; can_submit: boolean }[];
   plans: { id: string; enterprise_id: string; resource_type: 'product' | 'service'; title: string; period_year: number;
     period_quarter: number | null; committed_quantity: number; status: string;
     approved_points: number | null; points_review_note: string | null; supplement_request_id: string | null;
-    product_details?: {reference_value_twd: number | null; reference_value_evidence: string | null;
-      product_evidence: string | null; supplement_text: string | null} | null;
+    product_details?: ProductEvidence | null;
     renewal_source?: { id?: string; period_year: number; period_quarter: number | null } | null }[];
 };
 
@@ -29,6 +35,19 @@ const renewalErrors: Record<string, string> = {
 const statuses: Record<string, string> = {
   needs_info: '待補件', proposed: '待審核', accepted: '已核准，待驗收', completed: '已完成', withdrawn: '已退回或撤回',
 };
+
+function SubmittedProductEvidence({details, label}: {details: ProductEvidence; label: string}) {
+  return (
+    <details>
+      <summary>{label}</summary>
+      {details.reference_value_twd !== null && <p>參考市價 NT$ {details.reference_value_twd.toLocaleString('zh-TW')}</p>}
+      {details.reference_value_evidence && <p style={{whiteSpace:'pre-wrap'}}>市價佐證：{details.reference_value_evidence}</p>}
+      {details.product_evidence && <p style={{whiteSpace:'pre-wrap'}}>其他商品佐證：{details.product_evidence}</p>}
+      {details.supplement_text && <p style={{whiteSpace:'pre-wrap'}}>最近一次補件：{details.supplement_text}</p>}
+      {Object.values(details).every(value => value === null || value === '') && <p>此承諾沒有已送出的商品佐證。</p>}
+    </details>
+  );
+}
 
 export default function ServiceCommitments() {
   const filtersId = useId();
@@ -341,16 +360,7 @@ export default function ServiceCommitments() {
         return <article key={plan.id} id={`share-commitment-${plan.id}`} tabIndex={-1} hidden={!visiblePlans.has(plan.id)}>
         <h3>{plan.title}</h3>
         <ServiceSharePhotos planId={plan.id} product={plan.resource_type === 'product'}/>
-        {plan.product_details && (
-          <details>
-            <summary>已送出的商品佐證</summary>
-            {plan.product_details.reference_value_twd !== null && <p>參考市價 NT$ {plan.product_details.reference_value_twd.toLocaleString('zh-TW')}</p>}
-            {plan.product_details.reference_value_evidence && <p style={{whiteSpace:'pre-wrap'}}>市價佐證：{plan.product_details.reference_value_evidence}</p>}
-            {plan.product_details.product_evidence && <p style={{whiteSpace:'pre-wrap'}}>其他商品佐證：{plan.product_details.product_evidence}</p>}
-            {plan.product_details.supplement_text && <p style={{whiteSpace:'pre-wrap'}}>最近一次補件：{plan.product_details.supplement_text}</p>}
-            {Object.values(plan.product_details).every(value => value === null || value === '') && <p>此承諾沒有已送出的商品佐證。</p>}
-          </details>
-        )}
+        {plan.product_details && <SubmittedProductEvidence details={plan.product_details} label="已送出的商品佐證" />}
         <p>{data.enterprises.find(company => company.id === plan.enterprise_id)?.name} · {plan.period_year} 年{plan.period_quarter ? `第 ${plan.period_quarter} 季` : '度'} · {plan.committed_quantity} {plan.resource_type === 'product' ? '份' : '席'} · {statuses[plan.status]}</p>
         {plan.renewal_source && <p>續自：{plan.renewal_source.period_year} 年{plan.renewal_source.period_quarter
           ? `第 ${plan.renewal_source.period_quarter} 季` : '度'}</p>}
@@ -383,6 +393,7 @@ export default function ServiceCommitments() {
                   <h4 id={`renewal-heading-${plan.id}`}>續期提案：{plan.title}</h4>
                   <p>來源期別：{plan.period_year} 年{plan.period_quarter ? `第 ${plan.period_quarter} 季` : '度'}
                     {' · '}原承諾 {plan.committed_quantity} 份</p>
+                  {plan.product_details && <SubmittedProductEvidence details={plan.product_details} label="查看原期商品佐證" />}
                   <label>新一期年度<input name="year" type="number" min={plan.period_year} max="2100"
                     defaultValue={plan.period_quarter && plan.period_quarter < 4 ? plan.period_year : plan.period_year + 1}
                     required disabled={busy}/></label>
