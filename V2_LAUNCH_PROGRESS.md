@@ -1269,3 +1269,8 @@
 
 - 企業可在商品補件表單查看已送出的佐證，核對欄位留白時會保留的內容。手機隔離驗收確認續期補件可查閱原佐證，留白送審後仍保留該筆資料。
 - 提交 `80f879b47467598278c0e95797719c67e2b59fe3` 通過 [資料庫 CI #566](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50241778154) 與 [全站 CI #771](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50241778173)。資料庫演練首次遇到連接埠占用，全站重播首次被取消，兩項重跑後均通過。整體加權工程估算為 57.45%。
+
+## 2026-12-18 企業補件照片送出前核對
+
+- 補件表單顯示本次選取的照片張數及檔名。企業可移除並重新選擇本次附圖，保留已填的補件文字。
+- 提交 `801bf008b32f74e1caf59e9c67e2c1f646df3697` 通過 [資料庫 CI #568](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50251990952) 與 [全站 CI #773](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50251990954)。手機驗收涵蓋核對檔名、清除、重新選取及保留文字。302 項遷移重播、143 項隔離 Playwright 測試與備份還原均通過。整體加權工程估算為 57.45%。
