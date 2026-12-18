@@ -2115,6 +2115,15 @@ try {
 
       await renewalSupplement.getByRole('textbox',{name:'補件內容',exact:true}).fill('新版包裝維持每件獨立裝盒');
       await renewalSupplement.getByLabel('補件照片（整筆承諾合計最多五張）',{exact:true}).setInputFiles(supplementImage);
+      const pendingPhotos=renewalSupplement.getByRole('list',{name:'本次補件照片',exact:true});
+      await expect(pendingPhotos.getByRole('listitem')).toHaveText(supplementImage.name);
+      await renewalSupplement.getByRole('button',{name:'移除本次選取的補件照片',exact:true}).click();
+      await expect(pendingPhotos).toHaveCount(0);
+      await expect(renewalSupplement.getByRole('textbox',{name:'補件內容',exact:true})).toHaveValue('新版包裝維持每件獨立裝盒');
+      await renewalSupplement.getByLabel('補件照片（整筆承諾合計最多五張）',{exact:true}).setInputFiles(supplementImage);
+      await expect(pendingPhotos.getByRole('listitem')).toHaveText(supplementImage.name);
+      console.log('PASS: mobile supplement can review, clear and reselect photos without losing its draft');
+
       const supplementEndpoint='**/rest/v1/rpc/partner_resubmit_product_share_v2';
       let supplementOperation;
       let supplementPhotoPaths;

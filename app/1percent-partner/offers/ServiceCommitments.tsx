@@ -64,6 +64,7 @@ export default function ServiceCommitments() {
   const photoUploads = useRef<PhotoUploads>({ files: [], paths: [] });
   const supplementAwaitingReadback = useRef<{planId: string; requestId: string} | null>(null);
   const supplementRequests = useRef(new WeakMap<HTMLFormElement, { payload: string; id: string }>());
+  const [supplementPhotoNames, setSupplementPhotoNames] = useState<Record<string, string[]>>({});
   const supplementUploads = useRef(new WeakMap<HTMLFormElement, PhotoUploads>());
   const renewalAwaitingReadback = useRef<string | null>(null);
   const renewalRequests = useRef(new Map<string, { payload: string; id: string }>());
@@ -188,6 +189,7 @@ export default function ServiceCommitments() {
       if (error) throw error;
       supplementRequests.current.delete(form);
       supplementUploads.current.delete(form);
+      setSupplementPhotoNames(current => ({...current, [requestId]: []}));
       form.reset();
       supplementAwaitingReadback.current = {planId, requestId};
       try {
@@ -428,12 +430,31 @@ export default function ServiceCommitments() {
               </label>
             )}
             {plan.resource_type === 'product' && <p id={`product-evidence-help-${plan.id}`}>留白會保留原有的其他商品佐證。</p>}
-            <label>補件照片（整筆承諾合計最多五張）<input type="file" multiple disabled={busy}
+            <label>補件照片（整筆承諾合計最多五張）<input type="file" name="supplementPhotos" multiple disabled={busy}
               accept="image/jpeg,image/png,image/webp" onChange={event => {
-                if (event.currentTarget.form) supplementUploads.current.set(event.currentTarget.form, {
-                  files: Array.from(event.currentTarget.files ?? []), paths: [],
-                });
+                const {form, files: selected} = event.currentTarget;
+                if (!form || !plan.supplement_request_id) return;
+                const files = Array.from(selected ?? []);
+                supplementUploads.current.set(form, {files, paths: []});
+                const requestId = plan.supplement_request_id;
+                setSupplementPhotoNames(current => ({...current, [requestId]: files.map(file => file.name)}));
               }}/></label>
+            {!!supplementPhotoNames[plan.supplement_request_id]?.length && <>
+              <p>本次選取 {supplementPhotoNames[plan.supplement_request_id].length} 張補件照片</p>
+              <ul aria-label="本次補件照片">
+                {supplementPhotoNames[plan.supplement_request_id].map((name, index) =>
+                  <li key={index} style={{overflowWrap:'anywhere'}}>{name}</li>)}
+              </ul>
+              <button type="button" disabled={busy} onClick={event => {
+                const form = event.currentTarget.form;
+                const input = form?.elements.namedItem('supplementPhotos');
+                if (!form || !(input instanceof HTMLInputElement) || !plan.supplement_request_id) return;
+                const requestId = plan.supplement_request_id;
+                input.value = '';
+                supplementUploads.current.delete(form);
+                setSupplementPhotoNames(current => ({...current, [requestId]: []}));
+              }}>移除本次選取的補件照片</button>
+            </>}
             <button disabled={busy}>補件並送回審核</button>
           </form>
         )}
