@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { csvCell } from '../../../lib/spreadsheet-csv.mjs';
 import { flushSync } from 'react-dom';
 import { prepareCommunityImage } from '../../../lib/community-images';
 import ServiceSharePhotos from '../../components/ServiceSharePhotos';
@@ -50,7 +51,7 @@ function SubmittedProductEvidence({details, label}: {details: ProductEvidence; l
   );
 }
 
-function ProductIntakeBatches({planId}: {planId: string}) {
+function ProductIntakeBatches({plan}: {plan: Workspace['plans'][number]}) {
   const [batches, setBatches] = useState<{verified_on: string; received_quantity: number}[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -62,7 +63,7 @@ function ProductIntakeBatches({planId}: {planId: string}) {
     setLoading(true);
     setFailed(false);
     try {
-      const {data, error} = await getFulfillmentClient().rpc('partner_product_intake_batches_v2', {p_plan: planId});
+      const {data, error} = await getFulfillmentClient().rpc('partner_product_intake_batches_v2', {p_plan: plan.id});
       if (error) throw error;
       setBatches(data ?? []);
     } catch {
@@ -71,6 +72,24 @@ function ProductIntakeBatches({planId}: {planId: string}) {
       running.current = false;
       setLoading(false);
     }
+  }
+
+  function download() {
+    if (!batches?.length) return;
+    const period = plan.period_quarter ? `${plan.period_year} 年第 ${plan.period_quarter} 季` : `${plan.period_year} 年度`;
+    const rows = [
+      ['商品名稱','承諾期別','驗收日期（台北時間）','合格入庫數量'],
+      ...batches.map(batch => [plan.title,period,batch.verified_on,batch.received_quantity]),
+    ];
+    const csv = '\uFEFF' + rows.map(row => row.map(value => csvCell(value)).join(',')).join('\r\n') + '\r\n';
+    const url = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `product-intake-${plan.id}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url),1000);
   }
 
   return (
@@ -84,6 +103,7 @@ function ProductIntakeBatches({planId}: {planId: string}) {
         <button type="button" onClick={() => void load()}>重試讀取驗收批次</button>
       </>}
       {batches?.length === 0 && <p>目前沒有合格驗收批次。</p>}
+      {!!batches?.length && <button type="button" onClick={download}>下載驗收批次 CSV</button>}
       {!!batches?.length && <ul aria-label="實體驗收批次">
         {batches.map((batch,index) => <li key={index}>
           <time dateTime={batch.verified_on}>{batch.verified_on}</time> · 合格入庫 {batch.received_quantity} 份
@@ -459,7 +479,7 @@ export default function ServiceCommitments() {
             <p>實體驗收 {plan.received_quantity}／{plan.committed_quantity} 份
               {plan.received_quantity >= plan.committed_quantity ? ' · 已達承諾數量' : ''}
             </p>
-            {plan.received_quantity > 0 && <ProductIntakeBatches key={plan.received_quantity} planId={plan.id} />}
+            {plan.received_quantity > 0 && <ProductIntakeBatches key={plan.received_quantity} plan={plan} />}
           </>
         )}
         {plan.approved_points != null && <p>核定 {plan.approved_points} 點</p>}

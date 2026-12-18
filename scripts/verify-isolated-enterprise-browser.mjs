@@ -2322,6 +2322,20 @@ try {
         /^\d{4}-\d{2}-\d{2} · 合格入庫 2 份$/,
       ]);
       await expect(batchHistory).not.toContainText('Synthetic progress batch');
+      const intakeDownloadEvent=page.waitForEvent('download');
+      await freshProductCard.getByRole('button',{name:'下載驗收批次 CSV',exact:true}).click();
+      const intakeDownload=await intakeDownloadEvent;
+      expect(intakeDownload.suggestedFilename()).toBe(`product-intake-${freshProductId}.csv`);
+      const intakeStream=await intakeDownload.createReadStream();
+      const intakeChunks=[];
+      for await (const chunk of intakeStream) intakeChunks.push(chunk);
+      const intakeRows=parseCSVMatrix(Buffer.concat(intakeChunks).toString('utf8').replace(/^\uFEFF/,''));
+      expect(intakeRows[0]).toEqual(['商品名稱','承諾期別','驗收日期（台北時間）','合格入庫數量']);
+      expect(intakeRows.slice(1)).toEqual(Array.from({length:2},()=>[
+        freshProductTitle,'2029 年第 2 季',expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),'2',
+      ]));
+      console.log('PASS: enterprise intake CSV matches the permitted batch history rows');
+
       expect(sql(`set role authenticated;
         select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
         select count(*) from public.partner_product_intake_batches_v2('${freshProductId}');`).split('\n').at(-1)).toBe('0');
