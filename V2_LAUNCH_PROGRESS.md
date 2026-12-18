@@ -1330,3 +1330,8 @@
 
 - 企業可用完整編號查詢本企業的商品或服務承諾，並從查詢結果直接定位。隔離資料庫以 50 筆較新的承諾驗證較舊提案仍可查回，並確認其他帳號無法讀取。
 - 提交 `a827b63b8208d4194576718c2e773725d3870796` 通過 [資料庫 CI #594](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50345155457)、[資料庫 CI #595](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50345163542) 與 [全站 CI #796](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50345163469)。306 項遷移重播、143 項隔離 Playwright 測試及備份還原均通過。整體加權工程估算為 58.85%。
+
+## 2026-12-19 企業複製與匯出承諾編號
+
+- 企業可從承諾卡片複製完整編號，驗收進度 CSV 亦保留編號，供日後對帳與回查。手機隔離驗收確認剪貼簿與下載檔的編號和原提案一致。
+- 提交 `2b9094bf8fd493e41794852ad3a0e3ee41b76c19` 通過 [資料庫 CI #597](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50353505057) 與 [全站 CI #798](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50353505023)。306 項遷移重播、143 項隔離 Playwright 測試及備份還原均通過。整體加權工程估算為 58.85%。
