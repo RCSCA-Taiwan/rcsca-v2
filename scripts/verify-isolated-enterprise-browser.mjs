@@ -2227,6 +2227,65 @@ try {
       } finally {
         sql(`update public.enterprise_share_plans set period_quarter=1 where id='${renewedProduct}';`);
       }
+      await partnerCommitments.getByRole('button',{name:'新增商品承諾',exact:true}).click();
+      const freshProductForm=partnerCommitments.getByRole('form',{name:'新增商品承諾',exact:true});
+      await freshProductForm.locator('[name="enterprise"]').selectOption({label:signupCompany});
+      const freshProductTitle='Synthetic standalone product commitment';
+      await freshProductForm.getByLabel('商品名稱',{exact:true}).fill(freshProductTitle);
+      await freshProductForm.getByLabel('商品介紹',{exact:true}).fill('A new product for the next year');
+      await freshProductForm.getByLabel('商品規格',{exact:true}).fill('Individual paper cartons');
+      await freshProductForm.getByLabel('年度',{exact:true}).fill('2029');
+      await freshProductForm.locator('[name="quarter"]').selectOption('2');
+      await freshProductForm.getByLabel('承諾數量',{exact:true}).fill('4');
+      await freshProductForm.getByLabel('參考市價（新台幣）',{exact:true}).fill('320');
+      await freshProductForm.getByLabel('市價佐證',{exact:true}).fill('Synthetic standalone retailer quote');
+      await freshProductForm.getByLabel('其他商品佐證（選填）',{exact:true}).fill('Synthetic standalone lot inspection');
+      await freshProductForm.getByLabel('商品照片（最多五張）',{exact:true}).setInputFiles(supplementImage);
+      const submitFreshProduct=freshProductForm.getByRole('button',{name:'送出商品承諾',exact:true});
+      const freshProductEndpoint='**/rest/v1/rpc/partner_submit_product_share_v2';
+      let freshProductPayload;
+      await page.route(freshProductEndpoint,async route=>{
+        const stored=await route.fetch();
+        expect(stored.ok()).toBeTruthy();
+        freshProductPayload=route.request().postDataJSON();
+        await route.fulfill({status:503,json:{message:'Synthetic product submission response unavailable'}});
+      },{times:1});
+      await submitFreshProduct.click();
+      await expect(partnerCommitments.getByRole('status')).toContainText('保留原欄位重送');
+      const retriedFreshProduct=page.waitForRequest(freshProductEndpoint);
+      await submitFreshProduct.click();
+      expect((await retriedFreshProduct).postDataJSON()).toEqual(freshProductPayload);
+      await expect(partnerCommitments.getByRole('status')).toHaveText('商品承諾已送交協會審核。');
+      const freshProductId=freshProductPayload.p_operation;
+      expect(sql(`select count(*) from public.enterprise_share_plans
+        where enterprise_id='${freshProductPayload.p_enterprise}' and title='${freshProductTitle}' and renewed_from_plan_id is null;`)).toBe('1');
+      expect(sql(`select count(*) from public.enterprise_share_plan_images where plan_id='${freshProductId}';`)).toBe('1');
+      sql(`set role authenticated;
+        select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
+        do $test$
+        begin
+          perform public.partner_submit_product_share_v2(gen_random_uuid(),'${freshProductPayload.p_enterprise}',
+            'Unauthorized','Description','Specification',2029,2,1,320,'Quote',null,null);
+          raise exception 'permission check failed';
+        exception when raise_exception then
+          if sqlerrm <> 'enterprise_editor_required' then raise; end if;
+        end;
+        $test$;`);
+      await commitmentReview.getByRole('button',{name:'查詢企業及待審承諾',exact:true}).click();
+      await commitmentReview.getByRole('combobox',{name:'待審承諾',exact:true}).selectOption(freshProductId);
+      await expect(commitmentReview).toContainText('其他商品佐證：Synthetic standalone lot inspection');
+      await expect(commitmentReview).toContainText(/建議 [0-9]+ 點/);
+      await reviewPhotos.getByRole('button',{name:'查看商品照片',exact:true}).click();
+      const freshProductPhoto=reviewPhotos.getByRole('img',{name:'商品照片 1',exact:true});
+      await expect.poll(()=>freshProductPhoto.evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
+      await commitmentReview.getByLabel('核定點數',{exact:true}).fill('60');
+      await commitmentReview.getByRole('textbox',{name:'審核原因',exact:true}).fill('Synthetic verified new product');
+      await commitmentReview.getByRole('button',{name:'儲存審核結果',exact:true}).click();
+      await expect(commitmentReview.getByRole('status')).toHaveText('商品承諾已核准，待實體驗收。');
+      await periodIntake.getByRole('button',{name:'讀取商品承諾及批次',exact:true}).click();
+      await periodSelect.selectOption(freshProductId);
+      await expect(periodIntake).toContainText('承諾 4 份｜已驗收 0 份｜每份核定 60 點');
+      console.log('PASS: mobile enterprise submits a new product once, reviewer sees evidence and photo, and approval awaits physical intake');
       await supplementReviewPage.close();
       await page.goto('http://127.0.0.1:3301/1percent-network/directory');
       await page.getByRole('textbox',{name:'搜尋名稱、產業、地區或服務',exact:true}).fill(signupCompany);

@@ -105,6 +105,7 @@ type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Fun
  partner_service_share_workspace_v2:{Args:Record<PropertyKey,never>;Returns:Json};
  service_share_photo_paths_v2:{Args:{p_plan:string};Returns:string[]};
  partner_submit_service_share_with_photos_v2:{Args:{p_operation:string;p_enterprise:string;p_title:string;p_description:string;p_specification:string;p_year:number;p_quarter:number|null;p_quantity:number;p_reference_value:number;p_reference_evidence:string;p_photos:string[]};Returns:string};
+ partner_submit_product_share_v2:{Args:{p_operation:string;p_enterprise:string;p_title:string;p_description:string;p_specification:string;p_year:number;p_quarter:number|null;p_quantity:number;p_reference_value:number;p_reference_evidence:string;p_photos:string[];p_evidence:string};Returns:string};
  admin_request_service_share_supplement_v2:{Args:{p_plan:string;p_operation:string;p_expected_updated_at:string;p_note:string};Returns:string};
  partner_resubmit_service_share_with_photos_v2:{Args:{p_plan:string;p_request:string;p_operation:string;p_content:string;p_photos:string[]};Returns:string};
  partner_resubmit_product_share_v2:{Args:{p_plan:string;p_request:string;p_operation:string;p_content:string;p_photos:string[];p_evidence:string};Returns:string};

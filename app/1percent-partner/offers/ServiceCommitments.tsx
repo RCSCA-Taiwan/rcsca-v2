@@ -51,6 +51,7 @@ function SubmittedProductEvidence({details, label}: {details: ProductEvidence; l
 
 export default function ServiceCommitments() {
   const filtersId = useId();
+  const [newProduct, setNewProduct] = useState(false);
   const [yearFilter, setYearFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [data, setData] = useState<Workspace | null>(null);
@@ -92,6 +93,8 @@ export default function ServiceCommitments() {
         : code === 'invalid_service_share_photos' ? '照片無法附加，請重新選擇照片。'
         : code === 'invalid_product_share_evidence' ? '其他商品佐證最多 2,000 字。'
         : code === 'product_share_evidence_mismatch' ? '補件已送出，請重新讀取承諾確認已送出的佐證。'
+        : code === 'invalid_product_share_plan' ? '請核對商品介紹、規格、期別、數量與市價佐證。'
+        : code === 'product_share_plan_request_mismatch' ? '這筆商品承諾已送出，請重新讀取確認。'
         : code === 'invalid_service_share_plan' ? '請核對服務說明、規格、期別、名額與市價佐證。'
         : (code && renewalErrors[code]) || fallback);
     } finally {
@@ -137,20 +140,22 @@ export default function ServiceCommitments() {
       const client = getFulfillmentClient();
       await uploadPhotos(client, photoUploads.current);
       const argsWithPhotos = { ...args, p_photos: photoUploads.current.paths };
-      const payload = JSON.stringify(argsWithPhotos);
+      const productEvidence = newProduct ? field('productEvidence') : '';
+      const payload = JSON.stringify([newProduct, argsWithPhotos, productEvidence]);
       if (request.current?.payload !== payload) request.current = { payload, id: crypto.randomUUID() };
-      const { error } = await client.rpc('partner_submit_service_share_with_photos_v2', {
-        ...argsWithPhotos, p_operation: request.current.id,
-      });
+      const submission = {...argsWithPhotos, p_operation: request.current.id};
+      const {error} = newProduct
+        ? await client.rpc('partner_submit_product_share_v2', {...submission, p_evidence: productEvidence})
+        : await client.rpc('partner_submit_service_share_with_photos_v2', submission);
       if (error) throw error;
       request.current = null;
       photoUploads.current = { files: [], paths: [] };
       form.reset();
       try {
         await load();
-        setNotice('服務承諾已送交協會審核。');
+        setNotice(newProduct ? '商品承諾已送交協會審核。' : '服務承諾已送交協會審核。');
       } catch {
-        setNotice('服務承諾已送審。清單更新失敗，請重新讀取。');
+        setNotice(newProduct ? '商品承諾已送審。清單更新失敗，請重新讀取。' : '服務承諾已送審。清單更新失敗，請重新讀取。');
       }
     }, '送審結果尚未確認。保留原欄位重送會沿用同一筆請求。');
   }
@@ -307,7 +312,7 @@ export default function ServiceCommitments() {
 
   return <section className="panel" aria-labelledby="partner-share-plan-heading">
     <h2 id="partner-share-plan-heading">企業共享承諾</h2>
-    <p>依季度或年度提交服務承諾，或從已核准商品承諾提出新一期承諾，由協會審核。</p>
+    <p>依季度或年度提交商品或服務承諾，或從已核准商品承諾提出新一期承諾，由協會審核。</p>
     <button type="button" disabled={!ready || busy} onClick={() => void run(async () => {
       const workspace = await load();
       const planId = renewalAwaitingReadback.current;
@@ -318,27 +323,38 @@ export default function ServiceCommitments() {
     }, '無法讀取企業共享承諾，請重試。')}>讀取共享承諾</button>
     {data && <>
       {companies.length > 0 ? (
-        <form className="partnerComposerGrid" onSubmit={submit}>
+        <>
+        <button type="button" disabled={busy} onClick={() => {
+          photoUploads.current = {files: [], paths: []};
+          request.current = null;
+          setNewProduct(current => !current);
+        }}>{newProduct ? '切換為新增服務承諾' : '新增商品承諾'}</button>
+        <form key={newProduct ? 'product' : 'service'} className="partnerComposerGrid"
+          aria-label={newProduct ? '新增商品承諾' : '新增服務承諾'} onSubmit={submit}>
+          <fieldset disabled={busy} className="partnerComposerGrid">
           <label>企業<select name="enterprise" required defaultValue=""><option value="">請選擇</option>
             {companies.map(company => <option key={company.id} value={company.id}>{company.name}</option>)}
           </select></label>
-          <label>服務名稱<input name="title" required maxLength={180}/></label>
-          <label>服務介紹<textarea name="description" required maxLength={4000}/></label>
-          <label>服務規格<textarea name="specification" required maxLength={4000}
-            placeholder="例如時長、地點、包含項目、適用日期與預約條件"/></label>
+          <label>{newProduct ? '商品名稱' : '服務名稱'}<input name="title" required maxLength={180}/></label>
+          <label>{newProduct ? '商品介紹' : '服務介紹'}<textarea name="description" required maxLength={4000}/></label>
+          <label>{newProduct ? '商品規格' : '服務規格'}<textarea name="specification" required maxLength={4000}
+            placeholder={newProduct ? '例如尺寸、包裝與保存條件' : '例如時長、地點、包含項目、適用日期與預約條件'}/></label>
           <label>年度<input name="year" type="number" required min="2026" max="2100"/></label>
           <label>承諾週期<select name="quarter" defaultValue=""><option value="">整年度</option>
             {[1, 2, 3, 4].map(quarter => <option key={quarter} value={quarter}>第 {quarter} 季</option>)}
           </select></label>
-          <label>承諾名額<input name="quantity" type="number" required min="1" max="2147483647"/></label>
+          <label>{newProduct ? '承諾數量' : '承諾名額'}<input name="quantity" type="number" required min="1" max="2147483647"/></label>
           <label>參考市價（新台幣）<input name="value" type="number" required min="1" max="9999999999"/></label>
           <label>市價佐證<textarea name="evidence" required maxLength={2000}/></label>
-          <label>服務照片（最多五張）<input name="photos" type="file" multiple disabled={busy}
+          {newProduct && <label>其他商品佐證（選填）<textarea name="productEvidence" maxLength={2000}/></label>}
+          <label>{newProduct ? '商品照片（最多五張）' : '服務照片（最多五張）'}<input name="photos" type="file" multiple disabled={busy}
             accept="image/jpeg,image/png,image/webp" onChange={event => {
               photoUploads.current = { files: Array.from(event.target.files ?? []), paths: [] };
             }}/></label>
-          <button disabled={busy}>送出服務承諾</button>
+          <button disabled={busy}>{newProduct ? '送出商品承諾' : '送出服務承諾'}</button>
+          </fieldset>
         </form>
+        </>
       ) : <p>已核准企業的管理員或編輯者可送審。</p>}
       {data.plans.length === 0 ? <p>目前沒有共享承諾紀錄。</p> : (
         <fieldset>
