@@ -1922,6 +1922,14 @@ try {
       await productCommitment.getByLabel('補件照片（整筆承諾合計最多五張）',{exact:true}).setInputFiles(supplementImage);
       await productCommitment.getByRole('button',{name:'補件並送回審核',exact:true}).click();
       await expect(productCommitment).toContainText('待審核');
+      await productCommitment.getByText('已送出的商品佐證',{exact:true}).click();
+      await expect(productCommitment.getByText('其他商品佐證：Synthetic private QC record 2027-01',{exact:true})).toBeVisible();
+      await expect(productCommitment.getByText('最近一次補件：每件獨立紙盒包裝',{exact:true})).toBeVisible();
+      expect(sql(`set role authenticated;
+        select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
+        select count(*) from jsonb_array_elements(public.partner_service_share_workspace_v2()->'plans') p
+        where p->>'id'='${productPlan}';`).split('\n').at(-1)).toBe('0');
+
       await commitmentReview.getByRole('button',{name:'查詢企業及待審承諾',exact:true}).click();
       await commitmentReview.getByRole('combobox',{name:'待審承諾',exact:true}).selectOption(productPlan);
       await expect(commitmentReview).toContainText('企業最新補件：每件獨立紙盒包裝');
@@ -2014,6 +2022,13 @@ try {
       console.log('PASS: mobile product renewal recovers after reloading a committed proposal without duplicating it');
       const renewalConfirmation=partnerCommitments.getByRole('status');
       await expect(renewalConfirmation).toContainText('2028 年第 1 季 · 承諾 3 份');
+      const submittedRenewal=productCommitment.filter({hasText:/ · 2028 年第 1 季 · /});
+      await submittedRenewal.getByText('已送出的商品佐證',{exact:true}).click();
+      await expect(submittedRenewal.getByText('參考市價 NT$ 280',{exact:true})).toBeVisible();
+      await expect(submittedRenewal.getByText('市價佐證：Synthetic 2028 quote',{exact:true})).toBeVisible();
+      await expect(submittedRenewal.getByText('其他商品佐證：Synthetic 2028 QC record',{exact:true})).toBeVisible();
+      console.log('PASS: partner can review persisted product renewal evidence and latest supplement');
+
       await renewalConfirmation.getByRole('link',{name:'查看本次送審提案',exact:true}).click();
       await expect(productCommitment.filter({hasText:/ · 2028 年第 1 季 · /})).toBeFocused();
       console.log('PASS: mobile renewal restores its confirmation link after failed and incomplete readbacks');

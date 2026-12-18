@@ -11,6 +11,8 @@ type Workspace = {
   plans: { id: string; enterprise_id: string; resource_type: 'product' | 'service'; title: string; period_year: number;
     period_quarter: number | null; committed_quantity: number; status: string;
     approved_points: number | null; points_review_note: string | null; supplement_request_id: string | null;
+    product_details?: {reference_value_twd: number | null; reference_value_evidence: string | null;
+      product_evidence: string | null; supplement_text: string | null} | null;
     renewal_source?: { id?: string; period_year: number; period_quarter: number | null } | null }[];
 };
 
@@ -339,6 +341,16 @@ export default function ServiceCommitments() {
         return <article key={plan.id} id={`share-commitment-${plan.id}`} tabIndex={-1} hidden={!visiblePlans.has(plan.id)}>
         <h3>{plan.title}</h3>
         <ServiceSharePhotos planId={plan.id} product={plan.resource_type === 'product'}/>
+        {plan.product_details && (
+          <details>
+            <summary>已送出的商品佐證</summary>
+            {plan.product_details.reference_value_twd !== null && <p>參考市價 NT$ {plan.product_details.reference_value_twd.toLocaleString('zh-TW')}</p>}
+            {plan.product_details.reference_value_evidence && <p style={{whiteSpace:'pre-wrap'}}>市價佐證：{plan.product_details.reference_value_evidence}</p>}
+            {plan.product_details.product_evidence && <p style={{whiteSpace:'pre-wrap'}}>其他商品佐證：{plan.product_details.product_evidence}</p>}
+            {plan.product_details.supplement_text && <p style={{whiteSpace:'pre-wrap'}}>最近一次補件：{plan.product_details.supplement_text}</p>}
+            {Object.values(plan.product_details).every(value => value === null || value === '') && <p>此承諾沒有已送出的商品佐證。</p>}
+          </details>
+        )}
         <p>{data.enterprises.find(company => company.id === plan.enterprise_id)?.name} · {plan.period_year} 年{plan.period_quarter ? `第 ${plan.period_quarter} 季` : '度'} · {plan.committed_quantity} {plan.resource_type === 'product' ? '份' : '席'} · {statuses[plan.status]}</p>
         {plan.renewal_source && <p>續自：{plan.renewal_source.period_year} 年{plan.renewal_source.period_quarter
           ? `第 ${plan.renewal_source.period_quarter} 季` : '度'}</p>}
