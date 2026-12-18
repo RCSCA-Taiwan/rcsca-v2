@@ -50,6 +50,49 @@ function SubmittedProductEvidence({details, label}: {details: ProductEvidence; l
   );
 }
 
+function ProductIntakeBatches({planId}: {planId: string}) {
+  const [batches, setBatches] = useState<{verified_on: string; received_quantity: number}[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const running = useRef(false);
+
+  async function load() {
+    if (running.current) return;
+    running.current = true;
+    setLoading(true);
+    setFailed(false);
+    try {
+      const {data, error} = await getFulfillmentClient().rpc('partner_product_intake_batches_v2', {p_plan: planId});
+      if (error) throw error;
+      setBatches(data ?? []);
+    } catch {
+      setFailed(true);
+    } finally {
+      running.current = false;
+      setLoading(false);
+    }
+  }
+
+  return (
+    <details onToggle={event => {
+      if (event.currentTarget.open && batches === null && !failed) void load();
+    }}>
+      <summary>查看實體驗收批次</summary>
+      {loading && <p role="status">讀取驗收批次中</p>}
+      {failed && <>
+        <p role="status">暫時無法讀取驗收批次。</p>
+        <button type="button" onClick={() => void load()}>重試讀取驗收批次</button>
+      </>}
+      {batches?.length === 0 && <p>目前沒有合格驗收批次。</p>}
+      {!!batches?.length && <ul aria-label="實體驗收批次">
+        {batches.map((batch,index) => <li key={index}>
+          <time dateTime={batch.verified_on}>{batch.verified_on}</time> · 合格入庫 {batch.received_quantity} 份
+        </li>)}
+      </ul>}
+    </details>
+  );
+}
+
 export default function ServiceCommitments() {
   const filtersId = useId();
   const [newProduct, setNewProduct] = useState(false);
@@ -412,9 +455,12 @@ export default function ServiceCommitments() {
           </li>)}
         </ul>}
         {plan.received_quantity != null && (
-          <p>實體驗收 {plan.received_quantity}／{plan.committed_quantity} 份
-            {plan.received_quantity >= plan.committed_quantity ? ' · 已達承諾數量' : ''}
-          </p>
+          <>
+            <p>實體驗收 {plan.received_quantity}／{plan.committed_quantity} 份
+              {plan.received_quantity >= plan.committed_quantity ? ' · 已達承諾數量' : ''}
+            </p>
+            {plan.received_quantity > 0 && <ProductIntakeBatches key={plan.received_quantity} planId={plan.id} />}
+          </>
         )}
         {plan.approved_points != null && <p>核定 {plan.approved_points} 點</p>}
         {plan.points_review_note && <p>審核說明：{plan.points_review_note}</p>}

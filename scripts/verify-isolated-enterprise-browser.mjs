@@ -2310,6 +2310,23 @@ try {
         await expect(freshProductCard).toContainText(`實體驗收 ${received}／4 份`);
       }
       await expect(freshProductCard).toContainText('已達承諾數量');
+      const batchesEndpoint='**/rest/v1/rpc/partner_product_intake_batches_v2';
+      await page.route(batchesEndpoint,
+        route=>route.fulfill({status:503,json:{message:'Synthetic intake batch read unavailable'}}),{times:1});
+      await freshProductCard.getByText('查看實體驗收批次',{exact:true}).click();
+      await expect(freshProductCard.getByRole('status')).toHaveText('暫時無法讀取驗收批次。');
+      await freshProductCard.getByRole('button',{name:'重試讀取驗收批次',exact:true}).click();
+      const batchHistory=freshProductCard.getByRole('list',{name:'實體驗收批次',exact:true});
+      await expect(batchHistory.getByRole('listitem')).toHaveText([
+        /^\d{4}-\d{2}-\d{2} · 合格入庫 2 份$/,
+        /^\d{4}-\d{2}-\d{2} · 合格入庫 2 份$/,
+      ]);
+      await expect(batchHistory).not.toContainText('Synthetic progress batch');
+      expect(sql(`set role authenticated;
+        select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
+        select count(*) from public.partner_product_intake_batches_v2('${freshProductId}');`).split('\n').at(-1)).toBe('0');
+      console.log('PASS: partner intake batch history shows only dates and quantities, recovers on retry and isolates enterprises');
+
       await expect(freshProductCard).not.toContainText('Synthetic internal inspection note');
       expect(sql(`set role authenticated;
         select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
