@@ -1315,3 +1315,8 @@
 
 - 企業可下載目前篩選結果中已核准商品的驗收進度 CSV，核對各承諾的期別、承諾數量、合格入庫量及尚差數量。手機隔離驗收確認下載只包含符合所選條件的承諾。
 - 提交 `27234a2b28d0454a22bed2e36cd51f8fb67eea93` 通過 [資料庫 CI #588](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50320467179) 與 [全站 CI #790](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50320467189)。305 項遷移重播、143 項隔離 Playwright 測試與備份還原均通過。整體加權工程估算為 58.65%。
+
+## 2026-12-18 企業商品實體驗收篩選結果合計
+
+- 企業可在對帳畫面直接查看符合篩選條件的承諾筆數、承諾量、合格入庫量及尚差量。尚差量依各筆承諾計算後加總，畫面與匯出使用相同篩選結果。
+- 提交 `15b58774c190923aeb499a7e10daaf37c015f6bf` 通過 [資料庫 CI #590](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50329308285) 與 [全站 CI #792](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50329308162)。隔離手機驗收涵蓋部分驗收及全數入庫合計。整體加權工程估算為 58.65%。
