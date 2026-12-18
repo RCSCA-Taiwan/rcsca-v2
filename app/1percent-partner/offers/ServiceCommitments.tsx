@@ -150,6 +150,10 @@ function ProductRenewalHistory({sourceId, openPlan, busy}: {
       </button>
       {failed && <p role="status">暫時無法讀取續期歷程，請重試。</p>}
       {rows?.length === 0 && <p>目前沒有後續商品承諾。</p>}
+      {!!rows?.length && <button type="button" disabled={busy || loading} onClick={() => downloadCsv([
+        ['原承諾編號','續期承諾編號','年度','季度','審核狀態'],
+        ...rows.map(row => [sourceId,row.id,row.period_year,row.period_quarter ?? '整年度',statuses[row.status] ?? row.status]),
+      ], `product-renewals-${sourceId}.csv`)}>下載續期歷程 CSV</button>}
       {!!rows?.length && <ul aria-label="完整續期紀錄">
         {rows.map(row => <li key={row.id}>
           <button type="button" disabled={busy || loading} onClick={() => openPlan(row.id)}>

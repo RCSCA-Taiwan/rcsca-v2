@@ -2465,6 +2465,17 @@ try {
       await historicalSource.getByText('查閱完整續期歷程',{exact:true}).click();
       await historicalSource.getByRole('button',{name:'讀取續期歷程',exact:true}).click();
       const renewalHistory=historicalSource.getByRole('list',{name:'完整續期紀錄',exact:true});
+      const renewalDownloadEvent=page.waitForEvent('download');
+      await historicalSource.getByRole('button',{name:'下載續期歷程 CSV',exact:true}).click();
+      const renewalFile=await renewalDownloadEvent;
+      expect(renewalFile.suggestedFilename()).toBe(`product-renewals-${productPlan}.csv`);
+      const renewalChunks=[];
+      for await(const chunk of await renewalFile.createReadStream()) renewalChunks.push(chunk);
+      const renewalRows=parseCSVMatrix(Buffer.concat(renewalChunks).toString('utf8').replace(/^\uFEFF/,''));
+      expect(renewalRows[0]).toEqual(['原承諾編號','續期承諾編號','年度','季度','審核狀態']);
+      expect(renewalRows.slice(1)).toContainEqual([productPlan,renewedProduct,'2028','1','已核准，待驗收']);
+      console.log('PASS: renewal history CSV preserves source and successor identifiers');
+
       await renewalHistory.getByRole('button',{name:'開啟 2028 年第 1 季提案',exact:true}).click();
       await expect(partnerCommitments.locator(`article[id="share-commitment-${renewedProduct}"]`)).toBeFocused();
       expect(sql(`set role authenticated;
