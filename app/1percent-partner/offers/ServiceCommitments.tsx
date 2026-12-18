@@ -119,6 +119,49 @@ function ProductIntakeBatches({plan}: {plan: Workspace['plans'][number]}) {
   );
 }
 
+function ProductRenewalHistory({sourceId, openPlan, busy}: {
+  sourceId: string;
+  openPlan: (id: string) => void;
+  busy: boolean;
+}) {
+  const [rows, setRows] = useState<Pick<Workspace['plans'][number], 'id' | 'period_year' | 'period_quarter' | 'status'>[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function load() {
+    setLoading(true);
+    setFailed(false);
+    try {
+      const {data, error} = await getFulfillmentClient().rpc('partner_product_renewal_history_v2', {p_source: sourceId});
+      if (error) throw error;
+      setRows(data ?? []);
+    } catch {
+      setFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <details>
+      <summary>查閱完整續期歷程</summary>
+      <button type="button" disabled={loading || busy} onClick={() => void load()}>
+        {loading ? '讀取中' : '讀取續期歷程'}
+      </button>
+      {failed && <p role="status">暫時無法讀取續期歷程，請重試。</p>}
+      {rows?.length === 0 && <p>目前沒有後續商品承諾。</p>}
+      {!!rows?.length && <ul aria-label="完整續期紀錄">
+        {rows.map(row => <li key={row.id}>
+          <button type="button" disabled={busy || loading} onClick={() => openPlan(row.id)}>
+            開啟 {row.period_year} 年{row.period_quarter ? `第 ${row.period_quarter} 季` : '度'}提案
+          </button>
+          {' · '}{statuses[row.status]}
+        </li>)}
+      </ul>}
+    </details>
+  );
+}
+
 export default function ServiceCommitments() {
   const filtersId = useId();
   const [newProduct, setNewProduct] = useState(false);
@@ -591,6 +634,9 @@ export default function ServiceCommitments() {
             {' · '}{statuses[item.status]}
           </li>)}
         </ul>}
+        {plan.resource_type === 'product' && ['accepted','completed'].includes(plan.status) && (
+          <ProductRenewalHistory sourceId={plan.id} busy={busy} openPlan={id => void lookupCommitment(id, true)} />
+        )}
         {plan.received_quantity != null && (
           <>
             <p>實體驗收 {plan.received_quantity}／{plan.committed_quantity} 份

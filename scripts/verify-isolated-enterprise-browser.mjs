@@ -2451,6 +2451,27 @@ try {
       await historicalSourceButton.click();
       await expect(partnerCommitments.locator(`article[id="share-commitment-${productPlan}"]`)).toBeFocused();
       console.log('PASS: mobile renewal retrieves a source commitment missing from the recent workspace');
+      await page.route('**/rest/v1/rpc/partner_service_share_workspace_v2',async route=>{
+        const response=await route.fetch();
+        const workspace=await response.json();
+        workspace.plans=workspace.plans.filter(plan=>plan.id!==renewedProduct);
+        const headers=response.headers();
+        delete headers['content-length'];
+        delete headers['content-encoding'];
+        await route.fulfill({status:response.status(),headers,json:workspace});
+      },{times:1});
+      await partnerCommitments.getByRole('button',{name:'讀取共享承諾',exact:true}).click();
+      const historicalSource=partnerCommitments.locator(`article[id="share-commitment-${productPlan}"]`);
+      await historicalSource.getByText('查閱完整續期歷程',{exact:true}).click();
+      await historicalSource.getByRole('button',{name:'讀取續期歷程',exact:true}).click();
+      const renewalHistory=historicalSource.getByRole('list',{name:'完整續期紀錄',exact:true});
+      await renewalHistory.getByRole('button',{name:'開啟 2028 年第 1 季提案',exact:true}).click();
+      await expect(partnerCommitments.locator(`article[id="share-commitment-${renewedProduct}"]`)).toBeFocused();
+      expect(sql(`set role authenticated;
+        select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
+        select count(*) from public.partner_product_renewal_history_v2('${productPlan}');`).split('\n').at(-1)).toBe('0');
+      console.log('PASS: renewal history finds hidden successor commitments and isolates other enterprises');
+
       await supplementReviewPage.close();
       await page.goto('http://127.0.0.1:3301/1percent-network/directory');
       await page.getByRole('textbox',{name:'搜尋名稱、產業、地區或服務',exact:true}).fill(signupCompany);
