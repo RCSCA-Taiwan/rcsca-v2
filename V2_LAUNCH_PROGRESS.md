@@ -1300,3 +1300,8 @@
 
 - 企業可從商品承諾下載已載入的驗收批次 CSV，欄位包含商品名稱、承諾期別、台北驗收日期及合格入庫數量。手機隔離驗收確認 CSV 與企業可查看的兩筆批次一致。
 - 提交 `5e93770b4fba806c482fd64d9c2922e9f6b946d8` 通過 [資料庫 CI #582](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50289418849) 與 [全站 CI #784](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50289418837)。305 項遷移重播、143 項隔離 Playwright 測試與備份還原均通過。整體加權工程估算為 58.65%。
+
+## 2026-12-18 企業重新讀取實體驗收批次
+
+- 企業可在單筆承諾的批次明細重新讀取。若讀取暫時失敗，畫面仍保留已載入的紀錄並提供重試，匯出仍可使用。
+- 提交 `36bf39726f4296a0a7404ff3321dba52e4f7b18b` 通過 [資料庫 CI #584](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50297137123) 與 [全站 CI #786](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50297137162)。305 項遷移重播、143 項隔離 Playwright 測試與備份還原均通過。整體加權工程估算為 58.65%。
