@@ -395,11 +395,20 @@ export default function ServiceCommitments() {
   const intakeReport = (data?.plans ?? []).flatMap(plan => {
     if (!visiblePlans.has(plan.id) || plan.received_quantity == null) return [];
     const company = data?.enterprises.find(enterprise => enterprise.id === plan.enterprise_id);
-    return [[company?.name ?? '', plan.title,
-      plan.period_quarter ? `${plan.period_year} 年第 ${plan.period_quarter} 季` : `${plan.period_year} 年度`,
-      plan.committed_quantity, plan.received_quantity, Math.max(0, plan.committed_quantity - plan.received_quantity),
-    ]];
+    return [{
+      company: company?.name ?? '',
+      title: plan.title,
+      period: plan.period_quarter ? `${plan.period_year} 年第 ${plan.period_quarter} 季` : `${plan.period_year} 年度`,
+      committed: plan.committed_quantity,
+      received: plan.received_quantity,
+      remaining: Math.max(0, plan.committed_quantity - plan.received_quantity),
+    }];
   });
+  const intakeTotals = intakeReport.reduce((totals, row) => ({
+    committed: totals.committed + row.committed,
+    received: totals.received + row.received,
+    remaining: totals.remaining + row.remaining,
+  }), {committed: 0, received: 0, remaining: 0});
 
   function resetFilters() {
     setYearFilter('');
@@ -482,9 +491,17 @@ export default function ServiceCommitments() {
           </select>
           <button type="button" onClick={resetFilters} disabled={!yearFilter && !statusFilter && !intakeFilter}>清除承諾篩選</button>
           {visiblePlans.size === 0 && <p>沒有符合篩選條件的共享承諾。</p>}
-          {intakeReport.length > 0 && <button type="button" disabled={busy} onClick={() => downloadCsv([
-            ['企業','商品名稱','承諾期別','承諾數量','合格入庫數量','尚差數量'], ...intakeReport,
-          ], 'product-intake-progress.csv')}>下載篩選結果驗收進度 CSV</button>}
+          {intakeReport.length > 0 && <>
+            <p aria-live="polite">符合篩選的驗收承諾 {intakeReport.length} 筆
+              {' · '}承諾 {intakeTotals.committed} 份
+              {' · '}合格入庫 {intakeTotals.received} 份
+              {' · '}尚差 {intakeTotals.remaining} 份
+            </p>
+            <button type="button" disabled={busy} onClick={() => downloadCsv([
+              ['企業','商品名稱','承諾期別','承諾數量','合格入庫數量','尚差數量'],
+              ...intakeReport.map(row => [row.company,row.title,row.period,row.committed,row.received,row.remaining]),
+            ], 'product-intake-progress.csv')}>下載篩選結果驗收進度 CSV</button>
+          </>}
         </fieldset>
       )}
       {data.plans.map(plan => {

@@ -2311,6 +2311,7 @@ try {
         if (received===2) {
           const filter=partnerCommitments.getByLabel('商品實體驗收進度',{exact:true});
           await filter.selectOption('partial');
+          await expect(partnerCommitments.getByText('符合篩選的驗收承諾 1 筆 · 承諾 4 份 · 合格入庫 2 份 · 尚差 2 份',{exact:true})).toBeVisible();
           await expect(freshProductCard).toBeVisible();
           await filter.selectOption('fulfilled');
           await expect(freshProductCard).toBeHidden();
@@ -2323,6 +2324,7 @@ try {
       await intakeProgressFilter.selectOption('fulfilled');
       await expect(freshProductCard).toBeVisible();
       await expect(sourceCommitment).toBeHidden();
+      await expect(partnerCommitments.getByText('符合篩選的驗收承諾 1 筆 · 承諾 4 份 · 合格入庫 4 份 · 尚差 0 份',{exact:true})).toBeVisible();
       const progressDownloadEvent=page.waitForEvent('download');
       await partnerCommitments.getByRole('button',{name:'下載篩選結果驗收進度 CSV',exact:true}).click();
       const progressFile=await progressDownloadEvent;
