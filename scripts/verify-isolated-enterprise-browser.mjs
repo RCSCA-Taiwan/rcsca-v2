@@ -2308,7 +2308,24 @@ try {
         await expect(periodIntake).toContainText(`承諾 4 份｜已驗收 ${received} 份`);
         await reloadProductProgress.click();
         await expect(freshProductCard).toContainText(`實體驗收 ${received}／4 份`);
+        if (received===2) {
+          const filter=partnerCommitments.getByLabel('商品實體驗收進度',{exact:true});
+          await filter.selectOption('partial');
+          await expect(freshProductCard).toBeVisible();
+          await filter.selectOption('fulfilled');
+          await expect(freshProductCard).toBeHidden();
+          await filter.selectOption('');
+        }
       }
+      const intakeProgressFilter=partnerCommitments.getByLabel('商品實體驗收進度',{exact:true});
+      await intakeProgressFilter.selectOption('pending');
+      await expect(freshProductCard).toBeHidden();
+      await intakeProgressFilter.selectOption('fulfilled');
+      await expect(freshProductCard).toBeVisible();
+      await expect(sourceCommitment).toBeHidden();
+      await partnerCommitments.getByRole('button',{name:'清除承諾篩選',exact:true}).click();
+      await expect(sourceCommitment).toBeVisible();
+      console.log('PASS: enterprise can filter product commitments by physical intake progress');
       await expect(freshProductCard).toContainText('已達承諾數量');
       const batchesEndpoint='**/rest/v1/rpc/partner_product_intake_batches_v2';
       await page.route(batchesEndpoint,

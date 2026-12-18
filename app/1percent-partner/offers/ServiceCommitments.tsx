@@ -120,6 +120,7 @@ export default function ServiceCommitments() {
   const [newProduct, setNewProduct] = useState(false);
   const [yearFilter, setYearFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [intakeFilter, setIntakeFilter] = useState('');
   const [data, setData] = useState<Workspace | null>(null);
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
@@ -377,13 +378,20 @@ export default function ServiceCommitments() {
 
   const companies = data?.enterprises.filter(company => company.can_submit) ?? [];
   const years = [...new Set(data?.plans.map(plan => plan.period_year))].sort((a,b) => b-a);
-  const visiblePlans = new Set(data?.plans.filter(plan =>
-    (!yearFilter || String(plan.period_year) === yearFilter) && (!statusFilter || plan.status === statusFilter)
-  ).map(plan => plan.id));
+  const visiblePlans = new Set(data?.plans.filter(plan => {
+    if (yearFilter && String(plan.period_year) !== yearFilter) return false;
+    if (statusFilter && plan.status !== statusFilter) return false;
+    if (!intakeFilter) return true;
+    if (plan.received_quantity == null) return false;
+    const progress = plan.received_quantity === 0 ? 'pending'
+      : plan.received_quantity < plan.committed_quantity ? 'partial' : 'fulfilled';
+    return progress === intakeFilter;
+  }).map(plan => plan.id));
 
   function resetFilters() {
     setYearFilter('');
     setStatusFilter('');
+    setIntakeFilter('');
   }
 
   function revealLinkedPlan(event: React.MouseEvent<HTMLAnchorElement>) {
@@ -452,7 +460,14 @@ export default function ServiceCommitments() {
             <option value="">所有狀態</option>
             {Object.entries(statuses).map(([value,label]) => <option key={value} value={value}>{label}</option>)}
           </select>
-          <button type="button" onClick={resetFilters} disabled={!yearFilter && !statusFilter}>清除承諾篩選</button>
+          <label htmlFor={`${filtersId}-intake`}>商品實體驗收進度</label>
+          <select id={`${filtersId}-intake`} value={intakeFilter} onChange={event => setIntakeFilter(event.target.value)}>
+            <option value="">所有驗收進度</option>
+            <option value="pending">待實體驗收</option>
+            <option value="partial">部分驗收</option>
+            <option value="fulfilled">已達承諾數量</option>
+          </select>
+          <button type="button" onClick={resetFilters} disabled={!yearFilter && !statusFilter && !intakeFilter}>清除承諾篩選</button>
           {visiblePlans.size === 0 && <p>沒有符合篩選條件的共享承諾。</p>}
         </fieldset>
       )}
