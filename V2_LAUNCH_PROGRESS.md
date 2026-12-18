@@ -1259,3 +1259,8 @@
 
 - 原商品承諾及續期提案可回查已儲存的參考市價、市價佐證、其他商品佐證及最近一次補件。資料庫驗收確認非該企業成員無法從企業工作區讀取。
 - 提交 `84dca4a39755b3f14c4fcdd6b47506de2fa67a14` 通過 [資料庫 CI #561](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50229360365)、[資料庫 CI #562](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50229364876) 與 [全站 CI #767](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50229364797)。302 項遷移重播、143 項隔離 Playwright 測試及備份還原均通過。整體加權工程估算為 57.45%。
+
+## 2026-12-18 續期表單查閱原期佐證
+
+- 企業可在續期表單展開原期參考市價、市價佐證、其他商品佐證與最近一次補件。本期佐證欄位維持空白，供企業填寫本期資料。
+- 提交 `a67d421ef807e2ecfae11a6377c30f300d3ad8f5` 通過 [資料庫 CI #564](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50234305287) 與 [全站 CI #769](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50234305252)。手機續期流程驗收、302 項遷移重播、142 項隔離 Playwright 測試及備份還原均通過。整體加權工程估算為 57.45%。
