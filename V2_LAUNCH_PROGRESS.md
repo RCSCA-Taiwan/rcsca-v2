@@ -1350,3 +1350,8 @@
 
 - 企業可下載已讀取的續期歷程 CSV，檔案保留原承諾與後續承諾編號、年度、季度及審核狀態，供日後回查。
 - 提交 `8dde3fe5bea9187eceb4337f544a031b11edae03` 通過 [資料庫 CI #604](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50379797536) 與 [全站 CI #804](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50379797624)。手機隔離驗收核對下載欄位與內容。307 項遷移重播、143 項隔離 Playwright 測試與備份還原均通過。整體加權工程估算為 59.05%。
+
+## 2026-12-19 企業依審核狀態篩選商品續期歷程
+
+- 企業可篩選續期提案的審核狀態。畫面與 CSV 使用同一批結果，沒有符合紀錄時顯示提示。
+- 提交 `a89611a2dbffa273c3afd130eacb1e6af6c3de91` 通過 [資料庫 CI #606](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50388967333) 與 [全站 CI #806](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50388967426)。手機隔離驗收確認篩選、空結果及 CSV 內容。307 項遷移重播、142 項隔離 Playwright 測試及備份還原均通過。整體加權工程估算為 59.05%。
