@@ -1264,3 +1264,8 @@
 
 - 企業可在續期表單展開原期參考市價、市價佐證、其他商品佐證與最近一次補件。本期佐證欄位維持空白，供企業填寫本期資料。
 - 提交 `a67d421ef807e2ecfae11a6377c30f300d3ad8f5` 通過 [資料庫 CI #564](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50234305287) 與 [全站 CI #769](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50234305252)。手機續期流程驗收、302 項遷移重播、142 項隔離 Playwright 測試及備份還原均通過。整體加權工程估算為 57.45%。
+
+## 2026-12-18 補件表單查閱現有商品佐證
+
+- 企業可在商品補件表單查看已送出的佐證，核對欄位留白時會保留的內容。手機隔離驗收確認續期補件可查閱原佐證，留白送審後仍保留該筆資料。
+- 提交 `80f879b47467598278c0e95797719c67e2b59fe3` 通過 [資料庫 CI #566](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50241778154) 與 [全站 CI #771](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50241778173)。資料庫演練首次遇到連接埠占用，全站重播首次被取消，兩項重跑後均通過。整體加權工程估算為 57.45%。
