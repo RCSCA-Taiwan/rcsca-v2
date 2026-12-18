@@ -2435,6 +2435,22 @@ try {
       console.log('PASS: enterprise sees two verified intake batches as progress without internal notes or cross-enterprise visibility');
 
       console.log('PASS: mobile enterprise submits a new product once, reviewer sees evidence and photo, and approval awaits physical intake');
+      await page.route('**/rest/v1/rpc/partner_service_share_workspace_v2',async route=>{
+        const response=await route.fetch();
+        const workspace=await response.json();
+        workspace.plans=workspace.plans.filter(plan=>plan.id!==productPlan);
+        const headers=response.headers();
+        delete headers['content-length'];
+        delete headers['content-encoding'];
+        await route.fulfill({status:response.status(),headers,json:workspace});
+      },{times:1});
+      await partnerCommitments.getByRole('button',{name:'讀取共享承諾',exact:true}).click();
+      const historicalSourceButton=partnerCommitments.locator(`article[id="share-commitment-${renewedProduct}"]`)
+        .getByRole('button',{name:'查看原商品承諾',exact:true});
+      await expect(historicalSourceButton).toBeVisible();
+      await historicalSourceButton.click();
+      await expect(partnerCommitments.locator(`article[id="share-commitment-${productPlan}"]`)).toBeFocused();
+      console.log('PASS: mobile renewal retrieves a source commitment missing from the recent workspace');
       await supplementReviewPage.close();
       await page.goto('http://127.0.0.1:3301/1percent-network/directory');
       await page.getByRole('textbox',{name:'搜尋名稱、產業、地區或服務',exact:true}).fill(signupCompany);

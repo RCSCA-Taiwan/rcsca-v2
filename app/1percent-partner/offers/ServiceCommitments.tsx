@@ -429,7 +429,11 @@ export default function ServiceCommitments() {
       setNotice('請輸入完整的承諾編號。');
       return;
     }
-    void run(async () => {
+    void lookupCommitment(id, false);
+  }
+
+  function lookupCommitment(id: string, focusResult: boolean) {
+    return run(async () => {
       const {data: result, error} = await getFulfillmentClient().rpc('partner_share_commitment_by_id_v2', {p_plan: id});
       if (error) throw error;
       if (!result) {
@@ -437,14 +441,26 @@ export default function ServiceCommitments() {
         return;
       }
       const plan = result as Workspace['plans'][number];
-      setData(current => {
-        if (!current) return current;
-        if (current.plans.some(item => item.id === id)) {
-          return {...current, plans: current.plans.map(item => item.id === id ? plan : item)};
-        }
-        return {...current, plans: [...current.plans, plan]};
-      });
-      setNotice(<a href={`#share-commitment-${id}`} onClick={revealLinkedPlan}>查看查到的承諾</a>);
+      function storePlan() {
+        setData(current => {
+          if (!current) return current;
+          if (current.plans.some(item => item.id === id)) {
+            return {...current, plans: current.plans.map(item => item.id === id ? plan : item)};
+          }
+          return {...current, plans: [...current.plans, plan]};
+        });
+      }
+      if (focusResult) {
+        flushSync(() => {
+          storePlan();
+          resetFilters();
+          setNotice('');
+        });
+        document.getElementById(`share-commitment-${id}`)?.focus();
+      } else {
+        storePlan();
+        setNotice(<a href={`#share-commitment-${id}`} onClick={revealLinkedPlan}>查看查到的承諾</a>);
+      }
     }, '暫時無法查詢承諾編號，請重試。');
   }
 
@@ -560,8 +576,14 @@ export default function ServiceCommitments() {
         <p>{data.enterprises.find(company => company.id === plan.enterprise_id)?.name} · {plan.period_year} 年{plan.period_quarter ? `第 ${plan.period_quarter} 季` : '度'} · {plan.committed_quantity} {plan.resource_type === 'product' ? '份' : '席'} · {status}</p>
         {plan.renewal_source && <p>續自：{plan.renewal_source.period_year} 年{plan.renewal_source.period_quarter
           ? `第 ${plan.renewal_source.period_quarter} 季` : '度'}</p>}
-        {plan.renewal_source?.id && data.plans.some(item => item.id === plan.renewal_source?.id)
-          && <a onClick={revealLinkedPlan} href={`#share-commitment-${plan.renewal_source.id}`}>查看原商品承諾</a>}
+        {plan.renewal_source?.id && (
+          data.plans.some(item => item.id === plan.renewal_source?.id)
+            ? <a onClick={revealLinkedPlan} href={`#share-commitment-${plan.renewal_source.id}`}>查看原商品承諾</a>
+            : <button type="button" disabled={busy} onClick={() => {
+              const sourceId = plan.renewal_source?.id;
+              if (sourceId) void lookupCommitment(sourceId, true);
+            }}>查看原商品承諾</button>
+        )}
         {renewals.length > 0 && <ul aria-label="後續商品承諾">
           {renewals.map(item => <li key={item.id}>
             <a onClick={revealLinkedPlan} href={`#share-commitment-${item.id}`}>查看後續承諾：{item.period_year} 年{item.period_quarter
