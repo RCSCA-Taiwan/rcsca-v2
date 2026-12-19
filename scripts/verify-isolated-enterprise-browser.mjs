@@ -2661,11 +2661,48 @@ try {
       expect(totalsBeyondPage.receipts).toHaveLength(1);
       expect(totalsBeyondPage.totals).toEqual({count:2,received:4,available:4});
       console.log('PASS: admin intake totals count filtered batches before pagination and return zero for empty results');
+      sql(`set role authenticated;
+        select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
+        select public.admin_verify_product_intake_v2(
+          '${freshProductId}',gen_random_uuid(),1,'Synthetic export batch '||g,null,'Synthetic private export note')
+        from generate_series(1,20) g;`);
+      await periodIntake.getByRole('button',{name:'讀取商品承諾及批次',exact:true}).click();
+      await expect(periodIntake.getByText('符合條件共 22 批 · 驗收 24 份 · 未分配 24 份',{exact:true})).toBeVisible();
+      await expect(periodIntake.getByRole('listitem')).toHaveCount(20);
+      await effectiveExpiry.selectOption('current');
+      await applyIntakeFilters.click();
+      const exportAllButton=periodIntake.getByRole('button',{name:'下載全部符合條件的驗收批次 CSV',exact:true});
+      await supplementReviewPage.route('**/rest/v1/rpc/admin_product_intake_receipt_export_v2',
+        route=>route.fulfill({status:503,json:{message:'Synthetic export error'}}),{times:1});
+      await exportAllButton.click();
+      await expect(periodIntake.getByText('無法匯出完整驗收批次，請重試。',{exact:true})).toBeVisible();
+      const exportAllEvent=supplementReviewPage.waitForEvent('download');
+      await exportAllButton.click();
+      const exportAllFile=await exportAllEvent;
+      expect(exportAllFile.suggestedFilename()).toBe(`product-intake-${freshProductId}-filtered.csv`);
+      const exportAllChunks=[];
+      for await(const chunk of await exportAllFile.createReadStream()) exportAllChunks.push(chunk);
+      const exportAllText=Buffer.concat(exportAllChunks).toString('utf8').replace(/^\uFEFF/,'');
+      expect(exportAllText).not.toContain('Synthetic private export note');
+      const exportAllRows=parseCSVMatrix(exportAllText);
+      expect(exportAllRows[0]).toEqual(adminExactRows[0]);
+      expect(exportAllRows.slice(1)).toHaveLength(22);
+      expect(new Set(exportAllRows.slice(1).map(row=>row[0])).size).toBe(22);
+      expect(exportAllRows.slice(1).every(row=>row[2]===freshProductTitle)).toBeTruthy();
+      expect(exportAllRows.slice(1).reduce((total,row)=>total+Number(row[6]),0)).toBe(24);
+      console.log('PASS: admin intake exports all matching batches beyond the current page and retries after errors');
+
 
 
       expect(sql(`set role authenticated;
         select set_config('request.jwt.claims','{"sub":"${packingMember.id}","role":"authenticated"}',false);
         do $$ begin
+          begin
+            perform public.admin_product_intake_receipt_export_v2(null,null,null,null);
+            raise exception 'Expected export admin_required';
+          exception when raise_exception then
+            if sqlerrm <> 'admin_required' then raise; end if;
+          end;
           perform public.admin_product_intake_receipt_page_v3(null,0,'${renewalReceipt}');
           raise exception 'Expected admin_required';
         exception when raise_exception then

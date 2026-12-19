@@ -207,18 +207,34 @@ export default function ProductIntake() {
     available: totals.available + receipt.available_quantity,
   }), {received: 0, available: 0});
 
-  function downloadReceipts() {
-    if (receiptRows.length === 0) return;
+  function downloadReceipts(rows: Workspace['receipts'], filename: string) {
+    if (rows.length === 0) return;
     downloadCsv([
       ['驗收批次編號','企業','商品名稱','承諾期別','批次標記','驗收日期（台北時間）',
         '驗收數量','未分配數量','批次效期','是否已過期','目錄草稿編號'],
-      ...receiptRows.map(receipt => [
+      ...rows.map(receipt => [
         receipt.id,receipt.enterprise_name,receipt.title,formatPeriod(receipt),receipt.physical_batch_label ?? '',
         verifiedDate.format(new Date(receipt.verified_at)),receipt.quantity,receipt.available_quantity,
         receipt.physical_expires_on ?? '',receipt.expired ? '是' : '否',receipt.catalog_draft_id ?? '',
       ]),
-    ], receiptId ? `product-intake-receipt-${receiptId.toLowerCase()}.csv`
-      : `product-intake-${planId || 'all'}-page-${offset / pageSize + 1}.csv`);
+    ], filename);
+  }
+
+  function exportFilteredReceipts() {
+    void run(async () => {
+      setNotice('');
+      const {data, error} = await getFulfillmentClient().rpc('admin_product_intake_receipt_export_v2', {
+        p_plan: planId || null, p_from: filters.from || null, p_through: filters.through || null,
+        p_expired: filters.expiry ? filters.expiry === 'expired' : null,
+      });
+      if (error) throw error;
+      const rows = data as unknown as Workspace['receipts'];
+      if (rows.length === 0) {
+        setNotice('目前沒有符合條件的批次可匯出。');
+        return;
+      }
+      downloadReceipts(rows, `product-intake-${planId || 'all'}-filtered.csv`);
+    }, '無法匯出完整驗收批次，請重試。');
   }
 
   return <section className="panel" aria-labelledby="enterprise-product-intake" style={{overflowWrap: 'anywhere'}}>
@@ -275,10 +291,14 @@ export default function ProductIntake() {
         <p aria-live="polite">{receiptId ? '查詢結果' : '本頁'} {receiptRows.length} 批
           {' · '}驗收 {receiptTotals.received} 份 · 未分配 {receiptTotals.available} 份
         </p>
-        <button type="button" disabled={busy} onClick={downloadReceipts}>
+        <button type="button" disabled={busy} onClick={() => downloadReceipts(receiptRows,
+          receiptId ? `product-intake-receipt-${receiptId.toLowerCase()}.csv`
+            : `product-intake-${planId || 'all'}-page-${offset / pageSize + 1}.csv`)}>
           {receiptId ? '下載查詢結果 CSV' : '下載本頁驗收批次 CSV'}
         </button>
       </>}
+      {!receiptId && !!receiptPage.totals?.count &&
+        <button type="button" disabled={busy} onClick={exportFilteredReceipts}>下載全部符合條件的驗收批次 CSV</button>}
       <ul>{receiptRows.map(receipt => <li key={receipt.id}>
         {receipt.enterprise_name}｜{receipt.title}｜{formatPeriod(receipt)}｜{receipt.physical_batch_label ?? '批次未標記'}｜驗收 {receipt.quantity} 份｜未分配 {receipt.available_quantity} 份
         {receipt.physical_expires_on && `｜效期 ${receipt.physical_expires_on}`}

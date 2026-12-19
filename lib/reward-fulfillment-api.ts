@@ -191,6 +191,7 @@ type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Fun
  admin_product_redemptions_v2:{Args:Record<PropertyKey,never>;Returns:{reservation_id:string;title:string;quantity:number;points:number;status:string;tracking_reference:string|null}[]};
  admin_update_product_redemption_v2:{Args:{p_reservation:string;p_action:string;p_tracking:string|null};Returns:undefined};
  admin_link_product_batch_v2:{Args:{p_receipt:string};Returns:string};
+ admin_product_intake_receipt_export_v2:{Args:{p_plan:string|null;p_from:string|null;p_through:string|null;p_expired:boolean|null};Returns:Json};
  admin_product_intake_receipt_page_v4:{Args:{p_plan:string|null;p_offset:number;p_receipt:string|null;p_from:string|null;p_through:string|null;p_expired:boolean|null};Returns:Json};
  admin_product_intake_receipt_page_v3:{Args:{p_plan:string|null;p_offset:number;p_receipt:string|null};Returns:Json};
  admin_product_intake_receipt_page_v2:{Args:{p_plan:string|null;p_offset:number};Returns:Json};
