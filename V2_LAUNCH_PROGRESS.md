@@ -1355,3 +1355,8 @@
 
 - 企業可篩選續期提案的審核狀態。畫面與 CSV 使用同一批結果，沒有符合紀錄時顯示提示。
 - 提交 `a89611a2dbffa273c3afd130eacb1e6af6c3de91` 通過 [資料庫 CI #606](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50388967333) 與 [全站 CI #806](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50388967426)。手機隔離驗收確認篩選、空結果及 CSV 內容。307 項遷移重播、142 項隔離 Playwright 測試及備份還原均通過。整體加權工程估算為 59.05%。
+
+## 2026-12-19 企業依年度與週期篩選商品續期歷程
+
+- 從原商品承諾讀取續期歷程後，企業可組合篩選年度、整年度或季度及審核狀態。畫面與 CSV 使用相同篩選條件，可一鍵清除條件。手機隔離驗收確認空結果提示、符合條件的 CSV 欄位與內容，以及清除條件後仍可定位後續提案。
+- 提交 `1c2d4cb88be15fb13c2062f69b2dfe8e8a50f250` 通過 [資料庫 CI #608](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50453939320) 與 [全站 CI #808](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50453939449)。資料庫重播、142 項隔離 Playwright 測試、應用與備份還原均通過。此次改善既有續期查詢，階段估算與整體加權工程估算維持 59.05%。
