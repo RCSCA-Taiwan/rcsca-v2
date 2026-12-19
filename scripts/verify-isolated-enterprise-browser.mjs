@@ -2643,6 +2643,7 @@ try {
       await effectiveExpiry.selectOption('expired');
       await applyIntakeFilters.click();
       await expect(periodIntake.getByText('這一頁沒有驗收批次。',{exact:true})).toBeVisible();
+      await expect(periodIntake.getByText('符合條件共 0 批 · 驗收 0 份 · 未分配 0 份',{exact:true})).toBeVisible();
       await expect(periodIntake.getByRole('button',{name:'下載本頁驗收批次 CSV',exact:true})).toHaveCount(0);
       await effectiveExpiry.selectOption('current');
       await applyIntakeFilters.click();
@@ -2653,6 +2654,14 @@ try {
       await expect(effectiveExpiry).toHaveValue('');
       await expect(periodIntake.getByText('本頁 2 批 · 驗收 4 份 · 未分配 4 份',{exact:true})).toBeVisible();
       console.log('PASS: admin intake filters apply before pagination and include the full Taiwan verification date');
+      await expect(periodIntake.getByText('符合條件共 2 批 · 驗收 4 份 · 未分配 4 份',{exact:true})).toBeVisible();
+      const totalsBeyondPage=JSON.parse(sql(`set role authenticated;
+        select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
+        select public.admin_product_intake_receipt_page_v4('${freshProductId}',1,null,null,null,false);`).split('\n').at(-1));
+      expect(totalsBeyondPage.receipts).toHaveLength(1);
+      expect(totalsBeyondPage.totals).toEqual({count:2,received:4,available:4});
+      console.log('PASS: admin intake totals count filtered batches before pagination and return zero for empty results');
+
 
       expect(sql(`set role authenticated;
         select set_config('request.jwt.claims','{"sub":"${packingMember.id}","role":"authenticated"}',false);

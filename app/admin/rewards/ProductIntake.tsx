@@ -18,7 +18,11 @@ type Workspace = {
 };
 
 const emptyFilters = {from: '', through: '', expiry: ''};
-type ReceiptPage = {receipts: Workspace['receipts']; has_more: boolean};
+type ReceiptPage = {
+  receipts: Workspace['receipts'];
+  has_more: boolean;
+  totals?: {count: number; received: number; available: number};
+};
 const pageSize = 20;
 const receiptNumber = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
@@ -263,6 +267,9 @@ export default function ProductIntake() {
     </form>}
     {receiptPage && <>
       <h3>{receiptId ? '批次編號查詢結果' : plan ? '此承諾的驗收批次' : '全部驗收批次'}</h3>
+      {!receiptId && receiptPage.totals && <p aria-live="polite">符合條件共 {receiptPage.totals.count} 批
+        {' · '}驗收 {receiptPage.totals.received} 份 · 未分配 {receiptPage.totals.available} 份
+      </p>}
       {receiptPage.receipts.length === 0 && <p>{receiptId ? '找不到此驗收批次。' : '這一頁沒有驗收批次。'}</p>}
       {receiptRows.length > 0 && <>
         <p aria-live="polite">{receiptId ? '查詢結果' : '本頁'} {receiptRows.length} 批
