@@ -18,6 +18,7 @@ type Workspace = {
 
 type ReceiptPage = {receipts: Workspace['receipts']; has_more: boolean};
 const pageSize = 20;
+const receiptNumber = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 const errors: Record<string, string> = {
   admin_required: '需要協會管理員權限。',
@@ -35,15 +36,17 @@ export default function ProductIntake() {
   const [planId, setPlanId] = useState('');
   const [receiptPage, setReceiptPage] = useState<ReceiptPage | null>(null);
   const [offset, setOffset] = useState(0);
+  const [lookup, setLookup] = useState('');
+  const [receiptId, setReceiptId] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const request = useRef<{ payload: string; id: string } | null>(null);
   const plan = workspace?.plans.find(item => item.id === planId);
 
-  async function loadReceipts(selectedPlan: string, nextOffset: number) {
-    const {data, error} = await getFulfillmentClient().rpc('admin_product_intake_receipt_page_v2', {
-      p_plan: selectedPlan || null, p_offset: nextOffset,
+  async function loadReceipts(selectedPlan: string, nextOffset: number, exactReceipt = receiptId) {
+    const {data, error} = await getFulfillmentClient().rpc('admin_product_intake_receipt_page_v3', {
+      p_plan: exactReceipt ? null : selectedPlan || null, p_offset: nextOffset, p_receipt: exactReceipt || null,
     });
     if (error) throw error;
     setReceiptPage(data as unknown as ReceiptPage);
@@ -81,8 +84,33 @@ export default function ProductIntake() {
       setPlanId(selectedPlan);
       setNotice('');
       setReceiptPage(null);
-      await loadReceipts(selectedPlan, 0);
+      setLookup('');
+      setReceiptId('');
+      await loadReceipts(selectedPlan, 0, '');
     }, '無法讀取此商品的批次，請重新讀取。');
+  }
+
+  function findReceipt(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const exactReceipt = lookup.trim();
+    if (!receiptNumber.test(exactReceipt)) {
+      setNotice('請輸入完整的驗收批次編號。');
+      return;
+    }
+    void run(async () => {
+      setNotice('');
+      await loadReceipts(planId, 0, exactReceipt);
+      setReceiptId(exactReceipt);
+    }, '無法查詢驗收批次，請重試。');
+  }
+
+  function clearReceiptLookup() {
+    void run(async () => {
+      setNotice('');
+      await loadReceipts(planId, 0, '');
+      setLookup('');
+      setReceiptId('');
+    }, '無法讀取驗收批次清單，請重試。');
   }
 
   function changePage(nextOffset: number) {
@@ -158,14 +186,21 @@ export default function ProductIntake() {
         <button disabled={busy}>確認驗收入庫</button>
       </form>
     </>}
+    {workspace && <form className="partnerComposerGrid" onSubmit={findReceipt}>
+      <label>驗收批次編號<input type="search" value={lookup} disabled={busy}
+        onChange={event => setLookup(event.target.value)} /></label>
+      <button type="submit" disabled={busy || !lookup.trim()}>查詢驗收批次</button>
+      <button type="button" disabled={busy || (!lookup && !receiptId)} onClick={clearReceiptLookup}>清除批次查詢</button>
+    </form>}
     {receiptPage && <>
-      <h3>{plan ? '此承諾的驗收批次' : '全部驗收批次'}</h3>
-      {receiptPage.receipts.length === 0 && <p>這一頁沒有驗收批次。</p>}
+      <h3>{receiptId ? '批次編號查詢結果' : plan ? '此承諾的驗收批次' : '全部驗收批次'}</h3>
+      {receiptPage.receipts.length === 0 && <p>{receiptId ? '找不到此驗收批次。' : '這一頁沒有驗收批次。'}</p>}
       <ul>{receiptPage.receipts.map(receipt => <li key={receipt.id}>
         {receipt.enterprise_name}｜{receipt.title}｜{formatPeriod(receipt)}｜{receipt.physical_batch_label ?? '批次未標記'}｜驗收 {receipt.quantity} 份｜未分配 {receipt.available_quantity} 份
         {receipt.physical_expires_on && `｜效期 ${receipt.physical_expires_on}`}
         {'｜'}{new Date(receipt.verified_at).toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei' })}
         {receipt.expired && <span>｜已過期</span>}
+        <div>驗收批次編號 <code>{receipt.id}</code></div>
         {receipt.reference_note && <details>
           <summary>查看驗收紀錄</summary>
           <p style={{whiteSpace: 'pre-wrap', overflowWrap: 'anywhere'}}>{receipt.reference_note}</p>
@@ -174,8 +209,10 @@ export default function ProductIntake() {
           <button type="button" disabled={busy} onClick={() => linkBatch(receipt.id)}>連結至目錄草稿</button>}
 
       </li>)}</ul>
+      {!receiptId && <>
       <button type="button" disabled={busy || offset === 0} onClick={() => changePage(offset - pageSize)}>上一頁</button>
       <button type="button" disabled={busy || !receiptPage.has_more} onClick={() => changePage(offset + pageSize)}>下一頁</button>
+      </>}
     </>}
     {notice && <p role="status">{notice}</p>}
   </section>;

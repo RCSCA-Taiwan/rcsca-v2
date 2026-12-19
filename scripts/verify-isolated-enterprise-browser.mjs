@@ -2583,6 +2583,38 @@ try {
         [productPlan,renewedProduct,'2028','1',renewalBatchRows[1][2],'1',renewalReceipt,'2099-12-31'],
       ]);
       console.log('PASS: renewal batch audit matches verified receipt identifiers and expiry in the UI and both exports');
+      await periodSelect.selectOption(freshProductId);
+      await expect(periodIntake.getByText('Synthetic renewal progress batch',{exact:false})).toHaveCount(0);
+      const adminBatchLookup=periodIntake.getByRole('searchbox',{name:'驗收批次編號',exact:true});
+      const adminBatchSearch=periodIntake.getByRole('button',{name:'查詢驗收批次',exact:true});
+      await adminBatchLookup.fill('invalid');
+      await adminBatchSearch.click();
+      await expect(periodIntake.getByText('請輸入完整的驗收批次編號。',{exact:true})).toBeVisible();
+      await adminBatchLookup.fill(renewalReceipt.toUpperCase());
+      await adminBatchSearch.click();
+      await expect(periodIntake.getByRole('heading',{name:'批次編號查詢結果',exact:true})).toBeVisible();
+      const locatedBatch=periodIntake.getByRole('listitem').filter({hasText:renewalReceipt});
+      await expect(locatedBatch).toContainText('2028 年第 1 季');
+      await expect(locatedBatch).toContainText('2099-12-31');
+      await locatedBatch.getByText('查看驗收紀錄',{exact:true}).click();
+      await expect(locatedBatch.getByText('Synthetic confidential renewal inspection',{exact:true})).toBeVisible();
+      await adminBatchLookup.fill(randomUUID());
+      await adminBatchSearch.click();
+      await expect(periodIntake.getByText('找不到此驗收批次。',{exact:true})).toBeVisible();
+      await periodIntake.getByRole('button',{name:'清除批次查詢',exact:true}).click();
+      await expect(periodIntake.getByRole('heading',{name:'此承諾的驗收批次',exact:true})).toBeVisible();
+      await expect(periodSelect).toHaveValue(freshProductId);
+      expect(sql(`set role authenticated;
+        select set_config('request.jwt.claims','{"sub":"${packingMember.id}","role":"authenticated"}',false);
+        do $$ begin
+          perform public.admin_product_intake_receipt_page_v3(null,0,'${renewalReceipt}');
+          raise exception 'Expected admin_required';
+        exception when raise_exception then
+          if sqlerrm <> 'admin_required' then raise; end if;
+        end $$;
+        select 'denied';`).split('\n').at(-1)).toBe('denied');
+      console.log('PASS: admin batch lookup finds a receipt outside the selected plan and rejects non-admin access');
+
 
       const renewalDownloadEvent=page.waitForEvent('download');
       await historicalSource.getByRole('button',{name:'下載續期歷程 CSV',exact:true}).click();
