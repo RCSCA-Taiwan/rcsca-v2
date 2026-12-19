@@ -1,6 +1,14 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import type {Database,Json} from './database.types';
 import {getSupabaseBrowserClient} from './supabase-browser';
+
+export type ProductIntakeBatch = {
+  batch_id: string;
+  verified_on: string;
+  received_quantity: number;
+  expires_on: string | null;
+};
+
 type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Functions:Database['public']['Functions']&{
  admin_record_group_buy_preview_refund_v2:{Args:{p_order:string;p_product:number;p_shipping:number;p_reference:string};Returns:undefined};
  my_group_buy_preview_refunds_v2:{Args:Record<PropertyKey,never>;Returns:{order_id:string;product_amount:number;shipping_amount:number}[]};
@@ -108,6 +116,7 @@ type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Fun
  partner_product_renewal_history_v2:{Args:{p_source:string};Returns:{id:string;period_year:number;period_quarter:number|null;status:string}[]};
  partner_product_renewal_progress_v2:{Args:{p_source:string};Returns:{id:string;period_year:number;period_quarter:number|null;status:string;committed_quantity:number;received_quantity:number|null}[]};
  partner_share_commitment_by_id_v2:{Args:{p_plan:string};Returns:unknown};
+ partner_product_intake_batch_audit_v2:{Args:{p_plan:string};Returns:ProductIntakeBatch[]};
  partner_product_intake_batches_v2:{Args:{p_plan:string};Returns:{verified_on:string;received_quantity:number}[]};
  partner_submit_product_share_v2:{Args:{p_operation:string;p_enterprise:string;p_title:string;p_description:string;p_specification:string;p_year:number;p_quarter:number|null;p_quantity:number;p_reference_value:number;p_reference_evidence:string;p_photos:string[];p_evidence:string};Returns:string};
  admin_request_service_share_supplement_v2:{Args:{p_plan:string;p_operation:string;p_expected_updated_at:string;p_note:string};Returns:string};

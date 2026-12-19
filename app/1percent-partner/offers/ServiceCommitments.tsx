@@ -5,7 +5,7 @@ import { csvCell } from '../../../lib/spreadsheet-csv.mjs';
 import { flushSync } from 'react-dom';
 import { prepareCommunityImage } from '../../../lib/community-images';
 import ServiceSharePhotos from '../../components/ServiceSharePhotos';
-import { getFulfillmentClient } from '../../../lib/reward-fulfillment-api';
+import { getFulfillmentClient, type ProductIntakeBatch } from '../../../lib/reward-fulfillment-api';
 
 type ProductEvidence = {
   reference_value_twd: number | null;
@@ -66,7 +66,7 @@ function downloadCsv(rows: (string | number)[][], filename: string) {
 function ProductIntakeBatches({plan}: {
   plan: Pick<Workspace['plans'][number], 'id' | 'title' | 'period_year' | 'period_quarter'>;
 }) {
-  const [batches, setBatches] = useState<{verified_on: string; received_quantity: number}[] | null>(null);
+  const [batches, setBatches] = useState<ProductIntakeBatch[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const running = useRef(false);
@@ -77,7 +77,7 @@ function ProductIntakeBatches({plan}: {
     setLoading(true);
     setFailed(false);
     try {
-      const {data, error} = await getFulfillmentClient().rpc('partner_product_intake_batches_v2', {p_plan: plan.id});
+      const {data, error} = await getFulfillmentClient().rpc('partner_product_intake_batch_audit_v2', {p_plan: plan.id});
       if (error) throw error;
       setBatches(data ?? []);
     } catch {
@@ -92,8 +92,8 @@ function ProductIntakeBatches({plan}: {
     if (!batches?.length) return;
     const period = plan.period_quarter ? `${plan.period_year} 年第 ${plan.period_quarter} 季` : `${plan.period_year} 年度`;
     const rows = [
-      ['商品名稱','承諾期別','驗收日期（台北時間）','合格入庫數量'],
-      ...batches.map(batch => [plan.title,period,batch.verified_on,batch.received_quantity]),
+      ['商品名稱','承諾期別','驗收日期（台北時間）','合格入庫數量','驗收批次編號','批次效期'],
+      ...batches.map(batch => [plan.title,period,batch.verified_on,batch.received_quantity,batch.batch_id,batch.expires_on ?? '']),
     ];
     downloadCsv(rows, `product-intake-${plan.id}.csv`);
   }
@@ -113,8 +113,10 @@ function ProductIntakeBatches({plan}: {
       {batches?.length === 0 && <p>目前沒有合格驗收批次。</p>}
       {!!batches?.length && <button type="button" onClick={download}>下載驗收批次 CSV</button>}
       {!!batches?.length && <ul aria-label="實體驗收批次">
-        {batches.map((batch,index) => <li key={index}>
+        {batches.map(batch => <li key={batch.batch_id}>
           <time dateTime={batch.verified_on}>{batch.verified_on}</time> · 合格入庫 {batch.received_quantity} 份
+          {batch.expires_on && <> · 批次效期 <time dateTime={batch.expires_on}>{batch.expires_on}</time></>}
+          <div>驗收批次編號 <code style={{overflowWrap:'anywhere'}}>{batch.batch_id}</code></div>
         </li>)}
       </ul>}
     </details>
@@ -167,10 +169,10 @@ function ProductRenewalHistory({source, openPlan, busy}: {
     try {
       const client = getFulfillmentClient();
       const records: (string | number)[][] = [
-        ['原承諾編號','續期承諾編號','年度','季度','驗收日期（台北時間）','合格入庫數量'],
+        ['原承諾編號','續期承諾編號','年度','季度','驗收日期（台北時間）','合格入庫數量','驗收批次編號','批次效期'],
       ];
       for (const plan of batchPlans) {
-        const {data, error} = await client.rpc('partner_product_intake_batches_v2', {p_plan: plan.id});
+        const {data, error} = await client.rpc('partner_product_intake_batch_audit_v2', {p_plan: plan.id});
         if (error) throw error;
         const batches = data ?? [];
         if (batches.reduce((total, batch) => total + batch.received_quantity, 0) !== plan.received_quantity) {
@@ -179,7 +181,7 @@ function ProductRenewalHistory({source, openPlan, busy}: {
         }
         for (const batch of batches) {
           records.push([source.id,plan.id,plan.period_year,plan.period_quarter ?? '整年度',
-            batch.verified_on,batch.received_quantity]);
+            batch.verified_on,batch.received_quantity,batch.batch_id,batch.expires_on ?? '']);
         }
       }
       downloadCsv(records, `product-renewal-batches-${source.id}.csv`);

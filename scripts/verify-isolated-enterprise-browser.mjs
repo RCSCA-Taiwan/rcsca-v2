@@ -2387,7 +2387,7 @@ try {
       console.log('PASS: exact partner commitment lookup reaches past the first 50 loaded plans');
 
 
-      const batchesEndpoint='**/rest/v1/rpc/partner_product_intake_batches_v2';
+      const batchesEndpoint='**/rest/v1/rpc/partner_product_intake_batch_audit_v2';
       await page.route(batchesEndpoint,
         route=>route.fulfill({status:503,json:{message:'Synthetic intake batch read unavailable'}}),{times:1});
       await freshProductCard.getByText('查看實體驗收批次',{exact:true}).click();
@@ -2395,8 +2395,8 @@ try {
       await freshProductCard.getByRole('button',{name:'重試讀取驗收批次',exact:true}).click();
       const batchHistory=freshProductCard.getByRole('list',{name:'實體驗收批次',exact:true});
       await expect(batchHistory.getByRole('listitem')).toHaveText([
-        /^\d{4}-\d{2}-\d{2} · 合格入庫 2 份$/,
-        /^\d{4}-\d{2}-\d{2} · 合格入庫 2 份$/,
+        /^\d{4}-\d{2}-\d{2} · 合格入庫 2 份\s*驗收批次編號\s+[a-f0-9-]{36}$/,
+        /^\d{4}-\d{2}-\d{2} · 合格入庫 2 份\s*驗收批次編號\s+[a-f0-9-]{36}$/,
       ]);
       await expect(batchHistory).not.toContainText('Synthetic progress batch');
       await page.route(batchesEndpoint,
@@ -2416,16 +2416,17 @@ try {
       const intakeChunks=[];
       for await (const chunk of intakeStream) intakeChunks.push(chunk);
       const intakeRows=parseCSVMatrix(Buffer.concat(intakeChunks).toString('utf8').replace(/^\uFEFF/,''));
-      expect(intakeRows[0]).toEqual(['商品名稱','承諾期別','驗收日期（台北時間）','合格入庫數量']);
+      expect(intakeRows[0]).toEqual(['商品名稱','承諾期別','驗收日期（台北時間）','合格入庫數量','驗收批次編號','批次效期']);
       expect(intakeRows.slice(1)).toEqual(Array.from({length:2},()=>[
-        freshProductTitle,'2029 年第 2 季',expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),'2',
+        freshProductTitle,'2029 年第 2 季',expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),'2',expect.stringMatching(/^[a-f0-9-]{36}$/),'',
       ]));
       console.log('PASS: enterprise intake CSV matches the permitted batch history rows');
 
       expect(sql(`set role authenticated;
         select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
-        select count(*) from public.partner_product_intake_batches_v2('${freshProductId}');`).split('\n').at(-1)).toBe('0');
-      console.log('PASS: partner intake batch history shows only dates and quantities, recovers on retry and isolates enterprises');
+        select count(*) from public.partner_product_intake_batch_audit_v2('${freshProductId}');`).split('\n').at(-1)).toBe('0');
+      expect(sql("select has_function_privilege('anon','public.partner_product_intake_batch_audit_v2(uuid)','execute');")).toBe('f');
+      console.log('PASS: partner batch audit recovers on retry and limits access to the owning enterprise');
 
       await expect(freshProductCard).not.toContainText('Synthetic internal inspection note');
       expect(sql(`set role authenticated;
@@ -2485,6 +2486,7 @@ try {
       await periodSelect.selectOption(renewedProduct);
       await periodIntake.getByLabel('合格入庫數量',{exact:true}).fill('1');
       await periodIntake.getByLabel('批次識別',{exact:true}).fill('Synthetic renewal progress batch');
+      await periodIntake.getByLabel('有效日期（選填）',{exact:true}).fill('2099-12-31');
       await periodIntake.getByLabel('驗收紀錄',{exact:true}).fill('Synthetic confidential renewal inspection');
       await periodIntake.getByRole('button',{name:'確認驗收入庫',exact:true}).click();
       await expect(periodIntake).toContainText('承諾 3 份｜已驗收 1 份');
@@ -2497,7 +2499,10 @@ try {
       const renewalRow=renewalHistory.getByRole('listitem').filter({hasText:'開啟 2028 年第 1 季提案'});
       await renewalRow.getByText('查看實體驗收批次',{exact:true}).click();
       const renewalBatches=renewalRow.getByRole('list',{name:'實體驗收批次',exact:true});
-      await expect(renewalBatches.getByRole('listitem')).toHaveText(/^\d{4}-\d{2}-\d{2} · 合格入庫 1 份$/);
+      const renewalReceipt=sql(`select id from public.enterprise_share_receipts
+        where plan_id='${renewedProduct}' and physical_batch_label='Synthetic renewal progress batch';`);
+      await expect(renewalBatches.getByRole('listitem')).toContainText('合格入庫 1 份 · 批次效期 2099-12-31');
+      await expect(renewalBatches.getByRole('listitem')).toContainText(renewalReceipt);
       await expect(renewalBatches).not.toContainText('Synthetic confidential renewal inspection');
       const renewalBatchDownloadEvent=page.waitForEvent('download');
       await renewalRow.getByRole('button',{name:'下載驗收批次 CSV',exact:true}).click();
@@ -2507,16 +2512,16 @@ try {
       for await(const chunk of await renewalBatchFile.createReadStream()) renewalBatchChunks.push(chunk);
       const renewalBatchRows=parseCSVMatrix(Buffer.concat(renewalBatchChunks).toString('utf8').replace(/^\uFEFF/,''));
       expect(renewalBatchRows.slice(1)).toEqual([[
-        'Synthetic registration product','2028 年第 1 季',expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),'1',
+        'Synthetic registration product','2028 年第 1 季',expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),'1',renewalReceipt,'2099-12-31',
       ]]);
       await expect(partnerCommitments.locator(`article[id="share-commitment-${renewedProduct}"]`)).toHaveCount(0);
       console.log('PASS: mobile renewal history opens and exports verified intake batches without loading the successor card');
       const batchReport=historicalSource.getByRole('button',{name:'下載篩選結果驗收批次 CSV',exact:true});
-      await page.route('**/rest/v1/rpc/partner_product_intake_batches_v2',
+      await page.route('**/rest/v1/rpc/partner_product_intake_batch_audit_v2',
         route=>route.fulfill({status:503,json:{message:'Synthetic batch export unavailable'}}),{times:1});
       await batchReport.click();
       await expect(historicalSource.getByText('暫時無法匯出續期驗收批次，請重試。',{exact:true})).toBeVisible();
-      await page.route('**/rest/v1/rpc/partner_product_intake_batches_v2',
+      await page.route('**/rest/v1/rpc/partner_product_intake_batch_audit_v2',
         route=>route.fulfill({status:200,json:[]}),{times:1});
       await batchReport.click();
       await expect(historicalSource.getByText('驗收批次與清單數量不符，請重新讀取續期歷程後再匯出。',{exact:true})).toBeVisible();
@@ -2527,10 +2532,10 @@ try {
       const batchReportChunks=[];
       for await(const chunk of await batchReportFile.createReadStream()) batchReportChunks.push(chunk);
       expect(parseCSVMatrix(Buffer.concat(batchReportChunks).toString('utf8').replace(/^\uFEFF/,''))).toEqual([
-        ['原承諾編號','續期承諾編號','年度','季度','驗收日期（台北時間）','合格入庫數量'],
-        [productPlan,renewedProduct,'2028','1',renewalBatchRows[1][2],'1'],
+        ['原承諾編號','續期承諾編號','年度','季度','驗收日期（台北時間）','合格入庫數量','驗收批次編號','批次效期'],
+        [productPlan,renewedProduct,'2028','1',renewalBatchRows[1][2],'1',renewalReceipt,'2099-12-31'],
       ]);
-      console.log('PASS: filtered renewal batch report retries and preserves the source and successor period');
+      console.log('PASS: renewal batch audit matches verified receipt identifiers and expiry in the UI and both exports');
 
       const renewalDownloadEvent=page.waitForEvent('download');
       await historicalSource.getByRole('button',{name:'下載續期歷程 CSV',exact:true}).click();
