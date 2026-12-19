@@ -1415,3 +1415,8 @@
 
 - 管理員可一次匯出符合已套用承諾、驗收日期及效期篩選的全部批次。分頁清單、跨頁總計與完整匯出共用相同的資料庫條件。匯出使用一次查詢取得完整資料，內部驗收備註保留於後台明細。
 - 提交 `39938c356384aa962feceacba27e58a4ea3b1c3a` 通過 [資料庫 CI #636](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50521068991)、[資料庫 CI #637](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50521074410) 與 [全站 CI #831](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50521074342)。手機隔離驗收核對當頁 20 筆與完整 CSV 22 筆，以及失敗重試和一般會員的權限限制。143 項隔離 Playwright 測試、資料庫重播、應用與備份還原均通過。整體加權工程估算維持 59.05%。
+
+## 2026-12-20 管理端驗收批次的目錄連結篩選
+
+- 管理員可在驗收清單篩選已連結目錄與尚未連結目錄的批次，並搭配商品承諾、台北驗收日期與有效狀態。分頁、總計及完整 CSV 使用相同條件，已連結批次保留對應目錄草稿編號。
+- 提交 `5ff7f3f4d75b014193931009d969e084c4c03a2f` 通過 [資料庫 CI #639](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50529427104)、[資料庫 CI #640](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50529430915) 與 [全站 CI #833](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50529430924)。手機隔離驗收核對連結篩選、總計、草稿編號與跨頁匯出。142 項隔離 Playwright 測試、資料庫重播、應用及備份還原均通過。整體加權工程估算維持 59.05%。
