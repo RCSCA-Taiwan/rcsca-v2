@@ -17,7 +17,7 @@ type Workspace = {
     physical_expires_on: string | null; verified_at: string; catalog_draft_id: string | null; expired: boolean })[];
 };
 
-const emptyFilters = {from: '', through: '', expiry: ''};
+const emptyFilters = {from: '', through: '', expiry: '', catalog: ''};
 type ReceiptPage = {
   receipts: Workspace['receipts'];
   has_more: boolean;
@@ -57,11 +57,12 @@ export default function ProductIntake() {
   const plan = workspace?.plans.find(item => item.id === planId);
 
   async function loadReceipts(selectedPlan: string, nextOffset: number, exactReceipt = receiptId, criteria = filters) {
-    const {data, error} = await getFulfillmentClient().rpc('admin_product_intake_receipt_page_v4', {
+    const {data, error} = await getFulfillmentClient().rpc('admin_product_intake_receipt_page_v5', {
       p_plan: exactReceipt ? null : selectedPlan || null, p_offset: nextOffset, p_receipt: exactReceipt || null,
       p_from: exactReceipt ? null : criteria.from || null,
       p_through: exactReceipt ? null : criteria.through || null,
       p_expired: exactReceipt || !criteria.expiry ? null : criteria.expiry === 'expired',
+      p_linked: exactReceipt || !criteria.catalog ? null : criteria.catalog === 'linked',
     });
     if (error) throw error;
     setReceiptPage(data as unknown as ReceiptPage);
@@ -135,6 +136,7 @@ export default function ProductIntake() {
       from: String(fields.get('verifiedFrom') ?? ''),
       through: String(fields.get('verifiedThrough') ?? ''),
       expiry: String(fields.get('expiry') ?? ''),
+      catalog: String(fields.get('catalog') ?? ''),
     };
     if (criteria.from && criteria.through && criteria.from > criteria.through) {
       setNotice(errors.invalid_product_intake_dates);
@@ -223,9 +225,10 @@ export default function ProductIntake() {
   function exportFilteredReceipts() {
     void run(async () => {
       setNotice('');
-      const {data, error} = await getFulfillmentClient().rpc('admin_product_intake_receipt_export_v2', {
+      const {data, error} = await getFulfillmentClient().rpc('admin_product_intake_receipt_export_v3', {
         p_plan: planId || null, p_from: filters.from || null, p_through: filters.through || null,
         p_expired: filters.expiry ? filters.expiry === 'expired' : null,
+        p_linked: filters.catalog ? filters.catalog === 'linked' : null,
       });
       if (error) throw error;
       const rows = data as unknown as Workspace['receipts'];
@@ -274,6 +277,12 @@ export default function ProductIntake() {
         <option value="">所有狀態</option>
         <option value="current">未逾有效日期</option>
         <option value="expired">已過期</option>
+      </select>
+      <label htmlFor="product-intake-catalog-status">目錄連結狀態</label>
+      <select id="product-intake-catalog-status" name="catalog" defaultValue={filters.catalog} disabled={busy}>
+        <option value="">所有連結狀態</option>
+        <option value="linked">已連結目錄</option>
+        <option value="unlinked">尚未連結目錄</option>
       </select>
       <button type="submit" disabled={busy}>套用驗收批次篩選</button>
       <button type="button" disabled={busy} onClick={event => {

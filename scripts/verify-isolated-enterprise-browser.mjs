@@ -139,6 +139,29 @@ try {
   expect(sql(`select count(*) from public.reward_catalog c join public.enterprise_reward_stock_catalog_v2 l on l.reward_id=c.id
     where l.receipt_id in ('${packingItems[0].receipt}','${packingItems[1].receipt}') and c.status='draft'`)).toBe('2');
   console.log('PASS: mobile admin intake verifies two enterprise batches, reads inspection notes and links private catalog drafts');
+  await planSelect.selectOption(packingItems[0].plan);
+  const catalogLinkFilter=intakePanel.getByLabel('目錄連結狀態',{exact:true});
+  const applyCatalogLinkFilter=intakePanel.getByRole('button',{name:'套用驗收批次篩選',exact:true});
+  await catalogLinkFilter.selectOption('unlinked');
+  await applyCatalogLinkFilter.click();
+  await expect(intakePanel.getByText('符合條件共 0 批 · 驗收 0 份 · 未分配 0 份',{exact:true})).toBeVisible();
+  await catalogLinkFilter.selectOption('linked');
+  await applyCatalogLinkFilter.click();
+  await expect(intakePanel.getByText('符合條件共 1 批 · 驗收 4 份 · 未分配 4 份',{exact:true})).toBeVisible();
+  const intakeLinkedDownloadEvent=historyAdminPage.waitForEvent('download');
+  await intakePanel.getByRole('button',{name:'下載全部符合條件的驗收批次 CSV',exact:true}).click();
+  const intakeLinkedFile=await intakeLinkedDownloadEvent;
+  const intakeLinkedChunks=[];
+  for await(const chunk of await intakeLinkedFile.createReadStream()) intakeLinkedChunks.push(chunk);
+  const intakeLinkedRows=parseCSVMatrix(Buffer.concat(intakeLinkedChunks).toString('utf8').replace(/^\uFEFF/,''));
+  expect(intakeLinkedRows.slice(1).map(row=>row[0])).toEqual([packingItems[0].receipt]);
+  expect(intakeLinkedRows[1][10]).toBe(sql(`select reward_id from public.enterprise_reward_stock_catalog_v2
+    where receipt_id='${packingItems[0].receipt}'`));
+  await intakePanel.getByRole('button',{name:'清除驗收批次篩選',exact:true}).click();
+  await expect(catalogLinkFilter).toHaveValue('');
+  await planSelect.selectOption('');
+  console.log('PASS: admin intake filters linked batches and exports the matching draft identifier');
+
 
   const packingPage=await browser.newPage({viewport:{width:390,height:844}});
   diagnosticPages.push(packingPage);
@@ -2670,9 +2693,10 @@ try {
       await expect(periodIntake.getByText('符合條件共 22 批 · 驗收 24 份 · 未分配 24 份',{exact:true})).toBeVisible();
       await expect(periodIntake.getByRole('listitem')).toHaveCount(20);
       await effectiveExpiry.selectOption('current');
+      await periodIntake.getByLabel('目錄連結狀態',{exact:true}).selectOption('unlinked');
       await applyIntakeFilters.click();
       const exportAllButton=periodIntake.getByRole('button',{name:'下載全部符合條件的驗收批次 CSV',exact:true});
-      await supplementReviewPage.route('**/rest/v1/rpc/admin_product_intake_receipt_export_v2',
+      await supplementReviewPage.route('**/rest/v1/rpc/admin_product_intake_receipt_export_v3',
         route=>route.fulfill({status:503,json:{message:'Synthetic export error'}}),{times:1});
       await exportAllButton.click();
       await expect(periodIntake.getByText('無法匯出完整驗收批次，請重試。',{exact:true})).toBeVisible();
