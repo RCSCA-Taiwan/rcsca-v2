@@ -249,11 +249,12 @@ export default function ProductIntake() {
     {workspace && !receiptId && <form key={JSON.stringify(filters)} className="partnerComposerGrid" onSubmit={applyReceiptFilters}>
       <label>驗收日期起日（台北時間）<input name="verifiedFrom" type="date" defaultValue={filters.from} disabled={busy} /></label>
       <label>驗收日期迄日（台北時間）<input name="verifiedThrough" type="date" defaultValue={filters.through} disabled={busy} /></label>
-      <label>批次有效狀態<select name="expiry" defaultValue={filters.expiry} disabled={busy}>
+      <label htmlFor="product-intake-expiry">批次有效狀態</label>
+      <select id="product-intake-expiry" name="expiry" defaultValue={filters.expiry} disabled={busy}>
         <option value="">所有狀態</option>
         <option value="current">未逾有效日期</option>
         <option value="expired">已過期</option>
-      </select></label>
+      </select>
       <button type="submit" disabled={busy}>套用驗收批次篩選</button>
       <button type="button" disabled={busy} onClick={event => {
         event.currentTarget.form?.reset();
