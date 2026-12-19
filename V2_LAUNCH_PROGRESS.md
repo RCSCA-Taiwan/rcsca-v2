@@ -1365,3 +1365,8 @@
 
 - 企業可從原商品承諾核對各期後續提案的承諾量與合格入庫量，並隨篩選結果匯出。已核准且尚無合格入庫批次的提案顯示 0；尚未到驗收階段的提案在 CSV 留空。歷程僅提供該企業可查閱的數量與狀態。
 - 提交 `f6c772e85e29b5a697d688b75b02fdfccb9769ea` 通過 [資料庫 CI #610](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50462519541)、[資料庫 CI #611](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50462522845) 與 [全站 CI #810](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50462522849)。手機隔離驗收確認一批入庫後更新歷程、CSV、近期清單之外的提案及跨企業權限。資料庫重播、143 項隔離 Playwright 測試、應用及備份還原皆通過。此次補足既有履行回查的資訊，整體加權工程估算維持 59.05%。
+
+## 2026-12-19 從商品續期歷程查閱實體驗收批次
+
+- 企業可從原承諾的續期清單直接展開已有合格入庫量的提案，查閱台北時間驗收日期、單批合格入庫量並下載該期批次 CSV。沿用既有企業權限及批次欄位。
+- 提交 `aefd781045c955fb801a432ed895d940d028a496` 通過 [資料庫 CI #613](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50466944418) 與 [全站 CI #812](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50466944367)。手機驗收確認近期清單之外的續期提案也能直接查閱和匯出批次。143 項隔離 Playwright 測試、資料庫重播、應用與備份還原均通過。此次補足續期回查的批次入口，整體加權工程估算維持 59.05%。
