@@ -1405,3 +1405,8 @@
 
 - 管理員可依台北日期起迄與批次有效狀態查詢商品驗收批次。條件於分頁前套用，當頁小計及 CSV 使用查詢結果。驗收日期含完整起迄日，單筆完整編號可直接回查，清除編號後回到已套用的清單條件。
 - 主提交 `01cc9b542e42229fc39a9b1090141c776162bebe` 通過 [資料庫 CI #629](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50507164868) 與 [#630](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50507170052)。[全站 CI #826](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50507170064) 的手機測試在效期選單的標籤定位逾時。修正提交 `37f570ed089e903bd7529569463ca25dc7741090` 通過 [資料庫 CI #631](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50507961279) 與 [全站 CI #827](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50507961297)，含資料庫重播、143 項隔離 Playwright 測試及備份還原。整體加權工程估算維持 59.05%。
+
+## 2026-12-20 管理端驗收批次篩選總計
+
+- 管理員可在驗收批次清單核對所有符合條件的批次總數、驗收總量與未分配總量。查詢與總計使用同一組條件，從同一次資料庫查詢取得，總計涵蓋分頁外的資料；空結果顯示零。畫面另保留當頁小計及當頁 CSV。
+- 提交 `407654e0d13657d0d5d4dda9841db095bcd6fd4c` 通過 [資料庫 CI #633](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50514252393)、[資料庫 CI #634](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50514258674) 與 [全站 CI #829](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50514258704)。隔離驗收確認空結果與分頁偏移下的總計，142 項 Playwright 測試、資料庫重播、應用及備份還原均通過。整體加權工程估算維持 59.05%。
