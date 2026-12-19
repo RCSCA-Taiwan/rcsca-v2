@@ -2477,6 +2477,7 @@ try {
       await expect(historicalSource.getByText('沒有符合篩選條件的續期提案。',{exact:true})).toBeVisible();
       await historyQuarter.selectOption('1');
       await expect(renewalHistory).toContainText('承諾 3 份 · 合格入庫 0 份');
+      await expect(renewalHistory.getByText('查看實體驗收批次',{exact:true})).toHaveCount(0);
       await periodIntake.getByRole('button',{name:'讀取商品承諾及批次',exact:true}).click();
       await periodSelect.selectOption(renewedProduct);
       await periodIntake.getByLabel('合格入庫數量',{exact:true}).fill('1');
@@ -2487,6 +2488,23 @@ try {
       await historicalSource.getByRole('button',{name:'讀取續期歷程',exact:true}).click();
       await expect(renewalHistory).toContainText('承諾 3 份 · 合格入庫 1 份');
       await expect(renewalHistory).not.toContainText('Synthetic confidential renewal inspection');
+      const renewalRow=renewalHistory.getByRole('listitem').filter({hasText:'開啟 2028 年第 1 季提案'});
+      await renewalRow.getByText('查看實體驗收批次',{exact:true}).click();
+      const renewalBatches=renewalRow.getByRole('list',{name:'實體驗收批次',exact:true});
+      await expect(renewalBatches.getByRole('listitem')).toHaveText(/^\d{4}-\d{2}-\d{2} · 合格入庫 1 份$/);
+      await expect(renewalBatches).not.toContainText('Synthetic confidential renewal inspection');
+      const renewalBatchDownloadEvent=page.waitForEvent('download');
+      await renewalRow.getByRole('button',{name:'下載驗收批次 CSV',exact:true}).click();
+      const renewalBatchFile=await renewalBatchDownloadEvent;
+      expect(renewalBatchFile.suggestedFilename()).toBe(`product-intake-${renewedProduct}.csv`);
+      const renewalBatchChunks=[];
+      for await(const chunk of await renewalBatchFile.createReadStream()) renewalBatchChunks.push(chunk);
+      const renewalBatchRows=parseCSVMatrix(Buffer.concat(renewalBatchChunks).toString('utf8').replace(/^\uFEFF/,''));
+      expect(renewalBatchRows.slice(1)).toEqual([[
+        'Synthetic registration product','2028 年第 1 季',expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),'1',
+      ]]);
+      await expect(partnerCommitments.locator(`article[id="share-commitment-${renewedProduct}"]`)).toHaveCount(0);
+      console.log('PASS: mobile renewal history opens and exports verified intake batches without loading the successor card');
       const renewalDownloadEvent=page.waitForEvent('download');
       await historicalSource.getByRole('button',{name:'下載續期歷程 CSV',exact:true}).click();
       const renewalFile=await renewalDownloadEvent;

@@ -63,7 +63,9 @@ function downloadCsv(rows: (string | number)[][], filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(url),1000);
 }
 
-function ProductIntakeBatches({plan}: {plan: Workspace['plans'][number]}) {
+function ProductIntakeBatches({plan}: {
+  plan: Pick<Workspace['plans'][number], 'id' | 'title' | 'period_year' | 'period_quarter'>;
+}) {
   const [batches, setBatches] = useState<{verified_on: string; received_quantity: number}[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -119,8 +121,8 @@ function ProductIntakeBatches({plan}: {plan: Workspace['plans'][number]}) {
   );
 }
 
-function ProductRenewalHistory({sourceId, openPlan, busy}: {
-  sourceId: string;
+function ProductRenewalHistory({source, openPlan, busy}: {
+  source: Pick<Workspace['plans'][number], 'id' | 'title'>;
   openPlan: (id: string) => void;
   busy: boolean;
 }) {
@@ -142,7 +144,7 @@ function ProductRenewalHistory({sourceId, openPlan, busy}: {
     setLoading(true);
     setFailed(false);
     try {
-      const {data, error} = await getFulfillmentClient().rpc('partner_product_renewal_progress_v2', {p_source: sourceId});
+      const {data, error} = await getFulfillmentClient().rpc('partner_product_renewal_progress_v2', {p_source: source.id});
       if (error) throw error;
       setRows(data ?? []);
     } catch {
@@ -186,9 +188,9 @@ function ProductRenewalHistory({sourceId, openPlan, busy}: {
       </>}
       {visibleRows.length > 0 && <button type="button" disabled={busy || loading} onClick={() => downloadCsv([
         ['原承諾編號','續期承諾編號','年度','季度','審核狀態','承諾數量','合格入庫數量'],
-        ...visibleRows.map(row => [sourceId,row.id,row.period_year,row.period_quarter ?? '整年度',
+        ...visibleRows.map(row => [source.id,row.id,row.period_year,row.period_quarter ?? '整年度',
           statuses[row.status] ?? row.status,row.committed_quantity,row.received_quantity ?? '']),
-      ], `product-renewals-${sourceId}.csv`)}>下載續期歷程 CSV</button>}
+      ], `product-renewals-${source.id}.csv`)}>下載續期歷程 CSV</button>}
       {visibleRows.length > 0 && <ul aria-label="完整續期紀錄">
         {visibleRows.map(row => <li key={row.id}>
           <button type="button" disabled={busy || loading} onClick={() => openPlan(row.id)}>
@@ -196,6 +198,9 @@ function ProductRenewalHistory({sourceId, openPlan, busy}: {
           </button>
           {' · '}{statuses[row.status]}{' · '}承諾 {row.committed_quantity} 份
           {row.received_quantity != null && <> · 合格入庫 {row.received_quantity} 份</>}
+          {!!row.received_quantity && (
+            <ProductIntakeBatches key={row.received_quantity} plan={{...row, title: source.title}} />
+          )}
         </li>)}
       </ul>}
     </details>
@@ -675,7 +680,7 @@ export default function ServiceCommitments() {
           </li>)}
         </ul>}
         {plan.resource_type === 'product' && ['accepted','completed'].includes(plan.status) && (
-          <ProductRenewalHistory sourceId={plan.id} busy={busy} openPlan={id => void lookupCommitment(id, true)} />
+          <ProductRenewalHistory source={plan} busy={busy} openPlan={id => void lookupCommitment(id, true)} />
         )}
         {plan.received_quantity != null && (
           <>
