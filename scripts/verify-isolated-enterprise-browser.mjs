@@ -2511,6 +2511,27 @@ try {
       ]]);
       await expect(partnerCommitments.locator(`article[id="share-commitment-${renewedProduct}"]`)).toHaveCount(0);
       console.log('PASS: mobile renewal history opens and exports verified intake batches without loading the successor card');
+      const batchReport=historicalSource.getByRole('button',{name:'下載篩選結果驗收批次 CSV',exact:true});
+      await page.route('**/rest/v1/rpc/partner_product_intake_batches_v2',
+        route=>route.fulfill({status:503,json:{message:'Synthetic batch export unavailable'}}),{times:1});
+      await batchReport.click();
+      await expect(historicalSource.getByText('暫時無法匯出續期驗收批次，請重試。',{exact:true})).toBeVisible();
+      await page.route('**/rest/v1/rpc/partner_product_intake_batches_v2',
+        route=>route.fulfill({status:200,json:[]}),{times:1});
+      await batchReport.click();
+      await expect(historicalSource.getByText('驗收批次與清單數量不符，請重新讀取續期歷程後再匯出。',{exact:true})).toBeVisible();
+      const batchReportEvent=page.waitForEvent('download');
+      await batchReport.click();
+      const batchReportFile=await batchReportEvent;
+      expect(batchReportFile.suggestedFilename()).toBe(`product-renewal-batches-${productPlan}.csv`);
+      const batchReportChunks=[];
+      for await(const chunk of await batchReportFile.createReadStream()) batchReportChunks.push(chunk);
+      expect(parseCSVMatrix(Buffer.concat(batchReportChunks).toString('utf8').replace(/^\uFEFF/,''))).toEqual([
+        ['原承諾編號','續期承諾編號','年度','季度','驗收日期（台北時間）','合格入庫數量'],
+        [productPlan,renewedProduct,'2028','1',renewalBatchRows[1][2],'1'],
+      ]);
+      console.log('PASS: filtered renewal batch report retries and preserves the source and successor period');
+
       const renewalDownloadEvent=page.waitForEvent('download');
       await historicalSource.getByRole('button',{name:'下載續期歷程 CSV',exact:true}).click();
       const renewalFile=await renewalDownloadEvent;

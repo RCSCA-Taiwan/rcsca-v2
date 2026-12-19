@@ -157,6 +157,39 @@ function ProductRenewalHistory({source, openPlan, busy}: {
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
 
+  const [exportingBatches, setExportingBatches] = useState(false);
+  const [batchExportNotice, setBatchExportNotice] = useState('');
+  const batchPlans = visibleRows.filter(row => (row.received_quantity ?? 0) > 0);
+
+  async function exportBatches() {
+    setExportingBatches(true);
+    setBatchExportNotice('');
+    try {
+      const client = getFulfillmentClient();
+      const records: (string | number)[][] = [
+        ['原承諾編號','續期承諾編號','年度','季度','驗收日期（台北時間）','合格入庫數量'],
+      ];
+      for (const plan of batchPlans) {
+        const {data, error} = await client.rpc('partner_product_intake_batches_v2', {p_plan: plan.id});
+        if (error) throw error;
+        const batches = data ?? [];
+        if (batches.reduce((total, batch) => total + batch.received_quantity, 0) !== plan.received_quantity) {
+          setBatchExportNotice('驗收批次與清單數量不符，請重新讀取續期歷程後再匯出。');
+          return;
+        }
+        for (const batch of batches) {
+          records.push([source.id,plan.id,plan.period_year,plan.period_quarter ?? '整年度',
+            batch.verified_on,batch.received_quantity]);
+        }
+      }
+      downloadCsv(records, `product-renewal-batches-${source.id}.csv`);
+    } catch {
+      setBatchExportNotice('暫時無法匯出續期驗收批次，請重試。');
+    } finally {
+      setExportingBatches(false);
+    }
+  }
+
   async function load() {
     setLoading(true);
     setFailed(false);
@@ -174,7 +207,7 @@ function ProductRenewalHistory({source, openPlan, busy}: {
   return (
     <details>
       <summary>查閱完整續期歷程</summary>
-      <button type="button" disabled={loading || busy} onClick={() => void load()}>
+      <button type="button" disabled={loading || busy || exportingBatches} onClick={() => void load()}>
         {loading ? '讀取中' : '讀取續期歷程'}
       </button>
       {failed && <p role="status">暫時無法讀取續期歷程，請重試。</p>}
@@ -220,6 +253,11 @@ function ProductRenewalHistory({source, openPlan, busy}: {
           statuses[row.status] ?? row.status,row.committed_quantity,row.received_quantity ?? '',
           row.received_quantity == null ? '' : Math.max(0, row.committed_quantity - row.received_quantity)]),
       ], `product-renewals-${source.id}.csv`)}>下載續期歷程 CSV</button>}
+      {batchPlans.length > 0 && <button type="button" disabled={busy || loading || exportingBatches}
+        onClick={() => void exportBatches()}>
+        {exportingBatches ? '正在匯出續期驗收批次' : '下載篩選結果驗收批次 CSV'}
+      </button>}
+      {batchExportNotice && <p role="status">{batchExportNotice}</p>}
       {visibleRows.length > 0 && <ul aria-label="完整續期紀錄">
         {visibleRows.map(row => <li key={row.id}>
           <button type="button" disabled={busy || loading} onClick={() => openPlan(row.id)}>
