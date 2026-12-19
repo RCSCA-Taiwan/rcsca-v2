@@ -126,8 +126,15 @@ function ProductRenewalHistory({sourceId, openPlan, busy}: {
 }) {
   const [rows, setRows] = useState<Pick<Workspace['plans'][number], 'id' | 'period_year' | 'period_quarter' | 'status'>[] | null>(null);
   const [statusFilter, setStatusFilter] = useState('');
+  const [yearFilter, setYearFilter] = useState('');
+  const [quarterFilter, setQuarterFilter] = useState('');
   const filterId = useId();
-  const visibleRows = rows?.filter(row => !statusFilter || row.status === statusFilter) ?? [];
+  const years = [...new Set(rows?.map(row => row.period_year))].sort((a,b) => b-a);
+  const visibleRows = rows?.filter(row =>
+    (!statusFilter || row.status === statusFilter)
+    && (!yearFilter || String(row.period_year) === yearFilter)
+    && (!quarterFilter || String(row.period_quarter ?? 0) === quarterFilter)
+  ) ?? [];
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -159,7 +166,23 @@ function ProductRenewalHistory({sourceId, openPlan, busy}: {
           <option value="">所有續期狀態</option>
           {Object.entries(statuses).map(([value,label]) => <option key={value} value={value}>{label}</option>)}
         </select>
-        {visibleRows.length === 0 && <p>沒有符合狀態的續期提案。</p>}
+        <label htmlFor={`${filterId}-year`}>續期年度</label>
+        <select id={`${filterId}-year`} value={yearFilter} onChange={event => setYearFilter(event.target.value)}>
+          <option value="">所有續期年度</option>
+          {years.map(year => <option key={year} value={year}>{year} 年</option>)}
+        </select>
+        <label htmlFor={`${filterId}-quarter`}>續期週期</label>
+        <select id={`${filterId}-quarter`} value={quarterFilter} onChange={event => setQuarterFilter(event.target.value)}>
+          <option value="">所有續期週期</option>
+          <option value="0">整年度</option>
+          {[1,2,3,4].map(quarter => <option key={quarter} value={quarter}>第 {quarter} 季</option>)}
+        </select>
+        <button type="button" disabled={!statusFilter && !yearFilter && !quarterFilter} onClick={() => {
+          setStatusFilter('');
+          setYearFilter('');
+          setQuarterFilter('');
+        }}>清除續期篩選</button>
+        {visibleRows.length === 0 && <p>沒有符合篩選條件的續期提案。</p>}
       </>}
       {visibleRows.length > 0 && <button type="button" disabled={busy || loading} onClick={() => downloadCsv([
         ['原承諾編號','續期承諾編號','年度','季度','審核狀態'],

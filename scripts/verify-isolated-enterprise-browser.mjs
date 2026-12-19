@@ -2467,9 +2467,15 @@ try {
       const renewalHistory=historicalSource.getByRole('list',{name:'完整續期紀錄',exact:true});
       const renewalStatus=historicalSource.getByLabel('續期審核狀態',{exact:true});
       await renewalStatus.selectOption('needs_info');
-      await expect(historicalSource.getByText('沒有符合狀態的續期提案。',{exact:true})).toBeVisible();
+      await expect(historicalSource.getByText('沒有符合篩選條件的續期提案。',{exact:true})).toBeVisible();
       await expect(historicalSource.getByRole('button',{name:'下載續期歷程 CSV',exact:true})).toHaveCount(0);
       await renewalStatus.selectOption('accepted');
+      const historyYear=historicalSource.getByLabel('續期年度',{exact:true});
+      const historyQuarter=historicalSource.getByLabel('續期週期',{exact:true});
+      await historyYear.selectOption('2028');
+      await historyQuarter.selectOption('0');
+      await expect(historicalSource.getByText('沒有符合篩選條件的續期提案。',{exact:true})).toBeVisible();
+      await historyQuarter.selectOption('1');
       const renewalDownloadEvent=page.waitForEvent('download');
       await historicalSource.getByRole('button',{name:'下載續期歷程 CSV',exact:true}).click();
       const renewalFile=await renewalDownloadEvent;
@@ -2479,8 +2485,12 @@ try {
       const renewalRows=parseCSVMatrix(Buffer.concat(renewalChunks).toString('utf8').replace(/^\uFEFF/,''));
       expect(renewalRows[0]).toEqual(['原承諾編號','續期承諾編號','年度','季度','審核狀態']);
       expect(renewalRows.slice(1)).toContainEqual([productPlan,renewedProduct,'2028','1','已核准，待驗收']);
-      expect(renewalRows.slice(1).every(row=>row[4]==='已核准，待驗收')).toBeTruthy();
-      console.log('PASS: renewal status filter limits both visible history and CSV export');
+      expect(renewalRows.slice(1).every(row=>row[2]==='2028'&&row[3]==='1'&&row[4]==='已核准，待驗收')).toBeTruthy();
+      await historicalSource.getByRole('button',{name:'清除續期篩選',exact:true}).click();
+      await expect(historyYear).toHaveValue('');
+      await expect(historyQuarter).toHaveValue('');
+      await expect(renewalStatus).toHaveValue('');
+      console.log('PASS: renewal history combines period and status filters for display and CSV export');
       console.log('PASS: renewal history CSV preserves source and successor identifiers');
 
       await renewalHistory.getByRole('button',{name:'開啟 2028 年第 1 季提案',exact:true}).click();
