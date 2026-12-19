@@ -2630,6 +2630,30 @@ try {
       expect(adminPageRows[0]).toEqual(adminExactRows[0]);
       expect(adminPageRows.slice(1).map(row=>row[0]).sort()).toEqual(intakeRows.slice(1).map(row=>row[4]).sort());
       console.log('PASS: admin intake export matches the exact lookup or current plan page and its totals');
+      const verifiedFrom=periodIntake.getByLabel('驗收日期起日（台北時間）',{exact:true});
+      const verifiedThrough=periodIntake.getByLabel('驗收日期迄日（台北時間）',{exact:true});
+      const effectiveExpiry=periodIntake.getByLabel('批次有效狀態',{exact:true});
+      const applyIntakeFilters=periodIntake.getByRole('button',{name:'套用驗收批次篩選',exact:true});
+      await verifiedFrom.fill('2099-01-01');
+      await verifiedThrough.fill('2000-01-01');
+      await applyIntakeFilters.click();
+      await expect(periodIntake.getByText('請確認驗收日期起日早於或等於迄日。',{exact:true})).toBeVisible();
+      await verifiedFrom.fill(adminPageRows[1][5]);
+      await verifiedThrough.fill(adminPageRows[1][5]);
+      await effectiveExpiry.selectOption('expired');
+      await applyIntakeFilters.click();
+      await expect(periodIntake.getByText('這一頁沒有驗收批次。',{exact:true})).toBeVisible();
+      await expect(periodIntake.getByRole('button',{name:'下載本頁驗收批次 CSV',exact:true})).toHaveCount(0);
+      await effectiveExpiry.selectOption('current');
+      await applyIntakeFilters.click();
+      await expect(periodIntake.getByRole('listitem').filter({hasText:adminPageRows[1][0]})).toBeVisible();
+      await periodIntake.getByRole('button',{name:'清除驗收批次篩選',exact:true}).click();
+      await expect(verifiedFrom).toHaveValue('');
+      await expect(verifiedThrough).toHaveValue('');
+      await expect(effectiveExpiry).toHaveValue('');
+      await expect(periodIntake.getByText('本頁 2 批 · 驗收 4 份 · 未分配 4 份',{exact:true})).toBeVisible();
+      console.log('PASS: admin intake filters apply before pagination and include the full Taiwan verification date');
+
       expect(sql(`set role authenticated;
         select set_config('request.jwt.claims','{"sub":"${packingMember.id}","role":"authenticated"}',false);
         do $$ begin

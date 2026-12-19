@@ -17,6 +17,7 @@ type Workspace = {
     physical_expires_on: string | null; verified_at: string; catalog_draft_id: string | null; expired: boolean })[];
 };
 
+const emptyFilters = {from: '', through: '', expiry: ''};
 type ReceiptPage = {receipts: Workspace['receipts']; has_more: boolean};
 const pageSize = 20;
 const receiptNumber = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -26,6 +27,7 @@ const verifiedDate = new Intl.DateTimeFormat('en-CA', {
 });
 
 const errors: Record<string, string> = {
+  invalid_product_intake_dates: '請確認驗收日期起日早於或等於迄日。',
   admin_required: '需要協會管理員權限。',
   invalid_product_intake: '請填寫實際驗收數量、批次與驗收紀錄。',
   product_batch_not_eligible: '此批次目前無法連結草稿，請確認商品資格、效期與庫存。',
@@ -43,15 +45,19 @@ export default function ProductIntake() {
   const [offset, setOffset] = useState(0);
   const [lookup, setLookup] = useState('');
   const [receiptId, setReceiptId] = useState('');
+  const [filters, setFilters] = useState(emptyFilters);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const request = useRef<{ payload: string; id: string } | null>(null);
   const plan = workspace?.plans.find(item => item.id === planId);
 
-  async function loadReceipts(selectedPlan: string, nextOffset: number, exactReceipt = receiptId) {
-    const {data, error} = await getFulfillmentClient().rpc('admin_product_intake_receipt_page_v3', {
+  async function loadReceipts(selectedPlan: string, nextOffset: number, exactReceipt = receiptId, criteria = filters) {
+    const {data, error} = await getFulfillmentClient().rpc('admin_product_intake_receipt_page_v4', {
       p_plan: exactReceipt ? null : selectedPlan || null, p_offset: nextOffset, p_receipt: exactReceipt || null,
+      p_from: exactReceipt ? null : criteria.from || null,
+      p_through: exactReceipt ? null : criteria.through || null,
+      p_expired: exactReceipt || !criteria.expiry ? null : criteria.expiry === 'expired',
     });
     if (error) throw error;
     setReceiptPage(data as unknown as ReceiptPage);
@@ -116,6 +122,29 @@ export default function ProductIntake() {
       setLookup('');
       setReceiptId('');
     }, '無法讀取驗收批次清單，請重試。');
+  }
+
+  function applyReceiptFilters(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const criteria = {
+      from: String(fields.get('verifiedFrom') ?? ''),
+      through: String(fields.get('verifiedThrough') ?? ''),
+      expiry: String(fields.get('expiry') ?? ''),
+    };
+    if (criteria.from && criteria.through && criteria.from > criteria.through) {
+      setNotice(errors.invalid_product_intake_dates);
+      return;
+    }
+    updateReceiptFilters(criteria);
+  }
+
+  function updateReceiptFilters(criteria: typeof emptyFilters) {
+    void run(async () => {
+      setNotice('');
+      await loadReceipts(planId, 0, '', criteria);
+      setFilters(criteria);
+    }, '無法讀取符合條件的驗收批次，請重試。');
   }
 
   function changePage(nextOffset: number) {
@@ -216,6 +245,20 @@ export default function ProductIntake() {
         onChange={event => setLookup(event.target.value)} /></label>
       <button type="submit" disabled={busy || !lookup.trim()}>查詢驗收批次</button>
       <button type="button" disabled={busy || (!lookup && !receiptId)} onClick={clearReceiptLookup}>清除批次查詢</button>
+    </form>}
+    {workspace && !receiptId && <form key={JSON.stringify(filters)} className="partnerComposerGrid" onSubmit={applyReceiptFilters}>
+      <label>驗收日期起日（台北時間）<input name="verifiedFrom" type="date" defaultValue={filters.from} disabled={busy} /></label>
+      <label>驗收日期迄日（台北時間）<input name="verifiedThrough" type="date" defaultValue={filters.through} disabled={busy} /></label>
+      <label>批次有效狀態<select name="expiry" defaultValue={filters.expiry} disabled={busy}>
+        <option value="">所有狀態</option>
+        <option value="current">未逾有效日期</option>
+        <option value="expired">已過期</option>
+      </select></label>
+      <button type="submit" disabled={busy}>套用驗收批次篩選</button>
+      <button type="button" disabled={busy} onClick={event => {
+        event.currentTarget.form?.reset();
+        updateReceiptFilters(emptyFilters);
+      }}>清除驗收批次篩選</button>
     </form>}
     {receiptPage && <>
       <h3>{receiptId ? '批次編號查詢結果' : plan ? '此承諾的驗收批次' : '全部驗收批次'}</h3>
