@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { taiwanDate } from '../../../lib/membership';
 import { csvCell } from '../../../lib/spreadsheet-csv.mjs';
 import { flushSync } from 'react-dom';
 import { prepareCommunityImage } from '../../../lib/community-images';
@@ -69,6 +70,16 @@ function ProductIntakeBatches({plan}: {
   const [batches, setBatches] = useState<ProductIntakeBatch[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
+  const filterId = useId();
+  const [batchLookup, setBatchLookup] = useState('');
+  const [expiryFilter, setExpiryFilter] = useState('');
+  const today = taiwanDate();
+  const normalizedBatchLookup = batchLookup.trim().toLowerCase();
+  const visibleBatches = (batches ?? []).filter(batch => {
+    const expiry = batch.expires_on == null ? 'unrecorded' : batch.expires_on < today ? 'expired' : 'current';
+    return (!normalizedBatchLookup || batch.batch_id === normalizedBatchLookup)
+      && (!expiryFilter || expiry === expiryFilter);
+  });
   const running = useRef(false);
 
   async function load() {
@@ -89,11 +100,11 @@ function ProductIntakeBatches({plan}: {
   }
 
   function download() {
-    if (!batches?.length) return;
+    if (!visibleBatches.length) return;
     const period = plan.period_quarter ? `${plan.period_year} 年第 ${plan.period_quarter} 季` : `${plan.period_year} 年度`;
     const rows = [
       ['商品名稱','承諾期別','驗收日期（台北時間）','合格入庫數量','驗收批次編號','批次效期'],
-      ...batches.map(batch => [plan.title,period,batch.verified_on,batch.received_quantity,batch.batch_id,batch.expires_on ?? '']),
+      ...visibleBatches.map(batch => [plan.title,period,batch.verified_on,batch.received_quantity,batch.batch_id,batch.expires_on ?? '']),
     ];
     downloadCsv(rows, `product-intake-${plan.id}.csv`);
   }
@@ -111,11 +122,29 @@ function ProductIntakeBatches({plan}: {
         </button>
       )}
       {batches?.length === 0 && <p>目前沒有合格驗收批次。</p>}
-      {!!batches?.length && <button type="button" onClick={download}>下載驗收批次 CSV</button>}
-      {!!batches?.length && <ul aria-label="實體驗收批次">
-        {batches.map(batch => <li key={batch.batch_id}>
+      {!!batches?.length && <>
+        <label htmlFor={`${filterId}-batch`}>查詢驗收批次編號</label>
+        <input id={`${filterId}-batch`} type="search" value={batchLookup}
+          onChange={event => setBatchLookup(event.target.value)} />
+        <label htmlFor={`${filterId}-expiry`}>批次效期篩選</label>
+        <select id={`${filterId}-expiry`} value={expiryFilter} onChange={event => setExpiryFilter(event.target.value)}>
+          <option value="">所有批次效期</option>
+          <option value="current">效期未過</option>
+          <option value="expired">效期已過</option>
+          <option value="unrecorded">未登錄效期</option>
+        </select>
+        <button type="button" disabled={!batchLookup && !expiryFilter} onClick={() => {
+          setBatchLookup('');
+          setExpiryFilter('');
+        }}>清除批次篩選</button>
+        {visibleBatches.length === 0 && <p role="status">沒有符合篩選條件的驗收批次。</p>}
+      </>}
+      {visibleBatches.length > 0 && <button type="button" onClick={download}>下載驗收批次 CSV</button>}
+      {visibleBatches.length > 0 && <ul aria-label="實體驗收批次">
+        {visibleBatches.map(batch => <li key={batch.batch_id}>
           <time dateTime={batch.verified_on}>{batch.verified_on}</time> · 合格入庫 {batch.received_quantity} 份
           {batch.expires_on && <> · 批次效期 <time dateTime={batch.expires_on}>{batch.expires_on}</time></>}
+          {batch.expires_on && batch.expires_on < today && <> · 效期已過</>}
           <div>驗收批次編號 <code style={{overflowWrap:'anywhere'}}>{batch.batch_id}</code></div>
         </li>)}
       </ul>}

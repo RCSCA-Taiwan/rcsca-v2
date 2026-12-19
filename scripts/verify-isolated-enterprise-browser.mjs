@@ -2421,6 +2421,47 @@ try {
         freshProductTitle,'2029 年第 2 季',expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),'2',expect.stringMatching(/^[a-f0-9-]{36}$/),'',
       ]));
       console.log('PASS: enterprise intake CSV matches the permitted batch history rows');
+      const batchIdSearch=freshProductCard.getByRole('searchbox',{name:'查詢驗收批次編號',exact:true});
+      const batchExpiryFilter=freshProductCard.getByLabel('批次效期篩選',{exact:true});
+      await batchExpiryFilter.selectOption('expired');
+      await expect(freshProductCard.getByText('沒有符合篩選條件的驗收批次。',{exact:true})).toBeVisible();
+      await expect(freshProductCard.getByRole('button',{name:'下載驗收批次 CSV',exact:true})).toHaveCount(0);
+      await batchExpiryFilter.selectOption('unrecorded');
+      const selectedBatch=intakeRows[1];
+      await batchIdSearch.fill(`  ${selectedBatch[4].toUpperCase()}  `);
+      await expect(batchHistory.getByRole('listitem')).toHaveCount(1);
+      await expect(batchHistory.getByRole('listitem')).toContainText(selectedBatch[4]);
+      const filteredBatchDownload=page.waitForEvent('download');
+      await freshProductCard.getByRole('button',{name:'下載驗收批次 CSV',exact:true}).click();
+      const filteredBatchFile=await filteredBatchDownload;
+      const filteredBatchChunks=[];
+      for await(const chunk of await filteredBatchFile.createReadStream()) filteredBatchChunks.push(chunk);
+      expect(parseCSVMatrix(Buffer.concat(filteredBatchChunks).toString('utf8').replace(/^\uFEFF/,''))).toEqual([
+        intakeRows[0],selectedBatch,
+      ]);
+      await freshProductCard.getByRole('button',{name:'清除批次篩選',exact:true}).click();
+      await expect(batchHistory.getByRole('listitem')).toHaveCount(2);
+      const otherBatch=intakeRows[2];
+      const taipeiToday=sql("select (now() at time zone 'Asia/Taipei')::date;");
+      const taipeiYesterday=sql("select (now() at time zone 'Asia/Taipei')::date-1;");
+      await page.route(batchesEndpoint,async route=>{
+        const response=await route.fetch();
+        const rows=await response.json();
+        for (const row of rows) {
+          row.expires_on=row.batch_id===selectedBatch[4] ? taipeiYesterday : taipeiToday;
+        }
+        await route.fulfill({response,json:rows});
+      },{times:1});
+      await freshProductCard.getByRole('button',{name:'重新讀取驗收批次',exact:true}).click();
+      await expect(batchHistory.getByText('效期已過',{exact:false})).toHaveCount(1);
+      await batchExpiryFilter.selectOption('expired');
+      await expect(batchHistory.getByRole('listitem')).toContainText(selectedBatch[4]);
+      await batchExpiryFilter.selectOption('current');
+      await expect(batchHistory.getByRole('listitem')).toContainText(otherBatch[4]);
+      await freshProductCard.getByRole('button',{name:'清除批次篩選',exact:true}).click();
+      console.log('PASS: batch identifier and expiry filters match CSV and include the Taiwan expiry day');
+
+
 
       expect(sql(`set role authenticated;
         select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
@@ -2504,6 +2545,12 @@ try {
       await expect(renewalBatches.getByRole('listitem')).toContainText('合格入庫 1 份 · 批次效期 2099-12-31');
       await expect(renewalBatches.getByRole('listitem')).toContainText(renewalReceipt);
       await expect(renewalBatches).not.toContainText('Synthetic confidential renewal inspection');
+      const renewalExpiryFilter=renewalRow.getByLabel('批次效期篩選',{exact:true});
+      await renewalExpiryFilter.selectOption('unrecorded');
+      await expect(renewalRow.getByText('沒有符合篩選條件的驗收批次。',{exact:true})).toBeVisible();
+      await renewalExpiryFilter.selectOption('current');
+      await expect(renewalBatches.getByRole('listitem')).toContainText(renewalReceipt);
+
       const renewalBatchDownloadEvent=page.waitForEvent('download');
       await renewalRow.getByRole('button',{name:'下載驗收批次 CSV',exact:true}).click();
       const renewalBatchFile=await renewalBatchDownloadEvent;
