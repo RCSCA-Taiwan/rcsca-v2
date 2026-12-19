@@ -2476,7 +2476,10 @@ try {
       await historyQuarter.selectOption('0');
       await expect(historicalSource.getByText('沒有符合篩選條件的續期提案。',{exact:true})).toBeVisible();
       await historyQuarter.selectOption('1');
+      const renewalIntakeFilter=historicalSource.getByLabel('續期實體驗收進度',{exact:true});
+      await renewalIntakeFilter.selectOption('pending');
       await expect(renewalHistory).toContainText('承諾 3 份 · 合格入庫 0 份');
+      await expect(historicalSource.getByText('符合篩選的續期驗收 1 筆 · 承諾 3 份 · 合格入庫 0 份 · 尚差 3 份',{exact:true})).toBeVisible();
       await expect(renewalHistory.getByText('查看實體驗收批次',{exact:true})).toHaveCount(0);
       await periodIntake.getByRole('button',{name:'讀取商品承諾及批次',exact:true}).click();
       await periodSelect.selectOption(renewedProduct);
@@ -2486,7 +2489,10 @@ try {
       await periodIntake.getByRole('button',{name:'確認驗收入庫',exact:true}).click();
       await expect(periodIntake).toContainText('承諾 3 份｜已驗收 1 份');
       await historicalSource.getByRole('button',{name:'讀取續期歷程',exact:true}).click();
+      await expect(historicalSource.getByText('沒有符合篩選條件的續期提案。',{exact:true})).toBeVisible();
+      await renewalIntakeFilter.selectOption('partial');
       await expect(renewalHistory).toContainText('承諾 3 份 · 合格入庫 1 份');
+      await expect(historicalSource.getByText('符合篩選的續期驗收 1 筆 · 承諾 3 份 · 合格入庫 1 份 · 尚差 2 份',{exact:true})).toBeVisible();
       await expect(renewalHistory).not.toContainText('Synthetic confidential renewal inspection');
       const renewalRow=renewalHistory.getByRole('listitem').filter({hasText:'開啟 2028 年第 1 季提案'});
       await renewalRow.getByText('查看實體驗收批次',{exact:true}).click();
@@ -2512,13 +2518,15 @@ try {
       const renewalChunks=[];
       for await(const chunk of await renewalFile.createReadStream()) renewalChunks.push(chunk);
       const renewalRows=parseCSVMatrix(Buffer.concat(renewalChunks).toString('utf8').replace(/^\uFEFF/,''));
-      expect(renewalRows[0]).toEqual(['原承諾編號','續期承諾編號','年度','季度','審核狀態','承諾數量','合格入庫數量']);
-      expect(renewalRows.slice(1)).toContainEqual([productPlan,renewedProduct,'2028','1','已核准，待驗收','3','1']);
+      expect(renewalRows[0]).toEqual(['原承諾編號','續期承諾編號','年度','季度','審核狀態','承諾數量','合格入庫數量','尚差數量']);
+      expect(renewalRows.slice(1)).toContainEqual([productPlan,renewedProduct,'2028','1','已核准，待驗收','3','1','2']);
       expect(renewalRows.slice(1).every(row=>row[2]==='2028'&&row[3]==='1'&&row[4]==='已核准，待驗收')).toBeTruthy();
       await historicalSource.getByRole('button',{name:'清除續期篩選',exact:true}).click();
       await expect(historyYear).toHaveValue('');
       await expect(historyQuarter).toHaveValue('');
       await expect(renewalStatus).toHaveValue('');
+      await expect(renewalIntakeFilter).toHaveValue('');
+      console.log('PASS: renewal intake filter follows verified receipts and exports matching outstanding quantities');
       console.log('PASS: renewal history combines period and status filters for display and CSV export');
       console.log('PASS: renewal history CSV preserves identifiers and reflects verified physical intake');
 

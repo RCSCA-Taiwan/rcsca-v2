@@ -121,6 +121,12 @@ function ProductIntakeBatches({plan}: {
   );
 }
 
+function intakeProgress(received: number | null | undefined, committed: number) {
+  if (received == null) return null;
+  if (received === 0) return 'pending';
+  return received < committed ? 'partial' : 'fulfilled';
+}
+
 function ProductRenewalHistory({source, openPlan, busy}: {
   source: Pick<Workspace['plans'][number], 'id' | 'title'>;
   openPlan: (id: string) => void;
@@ -130,13 +136,24 @@ function ProductRenewalHistory({source, openPlan, busy}: {
   const [statusFilter, setStatusFilter] = useState('');
   const [yearFilter, setYearFilter] = useState('');
   const [quarterFilter, setQuarterFilter] = useState('');
+  const [intakeFilter, setIntakeFilter] = useState('');
   const filterId = useId();
   const years = [...new Set(rows?.map(row => row.period_year))].sort((a,b) => b-a);
   const visibleRows = rows?.filter(row =>
     (!statusFilter || row.status === statusFilter)
     && (!yearFilter || String(row.period_year) === yearFilter)
     && (!quarterFilter || String(row.period_quarter ?? 0) === quarterFilter)
+    && (!intakeFilter || intakeProgress(row.received_quantity, row.committed_quantity) === intakeFilter)
   ) ?? [];
+  const intakeTotals = visibleRows.reduce((totals, row) => {
+    if (row.received_quantity == null) return totals;
+    return {
+      count: totals.count + 1,
+      committed: totals.committed + row.committed_quantity,
+      received: totals.received + row.received_quantity,
+      remaining: totals.remaining + Math.max(0, row.committed_quantity - row.received_quantity),
+    };
+  }, {count: 0, committed: 0, received: 0, remaining: 0});
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -179,17 +196,29 @@ function ProductRenewalHistory({source, openPlan, busy}: {
           <option value="0">整年度</option>
           {[1,2,3,4].map(quarter => <option key={quarter} value={quarter}>第 {quarter} 季</option>)}
         </select>
-        <button type="button" disabled={!statusFilter && !yearFilter && !quarterFilter} onClick={() => {
+        <label htmlFor={`${filterId}-intake`}>續期實體驗收進度</label>
+        <select id={`${filterId}-intake`} value={intakeFilter} onChange={event => setIntakeFilter(event.target.value)}>
+          <option value="">所有驗收進度</option>
+          <option value="pending">待實體驗收</option>
+          <option value="partial">部分驗收</option>
+          <option value="fulfilled">已達承諾數量</option>
+        </select>
+        <button type="button" disabled={!statusFilter && !yearFilter && !quarterFilter && !intakeFilter} onClick={() => {
           setStatusFilter('');
           setYearFilter('');
           setQuarterFilter('');
+          setIntakeFilter('');
         }}>清除續期篩選</button>
         {visibleRows.length === 0 && <p>沒有符合篩選條件的續期提案。</p>}
       </>}
+      {intakeTotals.count > 0 && <p aria-live="polite">符合篩選的續期驗收 {intakeTotals.count} 筆
+        {' · '}承諾 {intakeTotals.committed} 份 · 合格入庫 {intakeTotals.received} 份 · 尚差 {intakeTotals.remaining} 份
+      </p>}
       {visibleRows.length > 0 && <button type="button" disabled={busy || loading} onClick={() => downloadCsv([
-        ['原承諾編號','續期承諾編號','年度','季度','審核狀態','承諾數量','合格入庫數量'],
+        ['原承諾編號','續期承諾編號','年度','季度','審核狀態','承諾數量','合格入庫數量','尚差數量'],
         ...visibleRows.map(row => [source.id,row.id,row.period_year,row.period_quarter ?? '整年度',
-          statuses[row.status] ?? row.status,row.committed_quantity,row.received_quantity ?? '']),
+          statuses[row.status] ?? row.status,row.committed_quantity,row.received_quantity ?? '',
+          row.received_quantity == null ? '' : Math.max(0, row.committed_quantity - row.received_quantity)]),
       ], `product-renewals-${source.id}.csv`)}>下載續期歷程 CSV</button>}
       {visibleRows.length > 0 && <ul aria-label="完整續期紀錄">
         {visibleRows.map(row => <li key={row.id}>
@@ -477,11 +506,7 @@ export default function ServiceCommitments() {
     if (searchName && !plan.title.toLocaleLowerCase('zh-TW').includes(searchName)) return false;
     if (yearFilter && String(plan.period_year) !== yearFilter) return false;
     if (statusFilter && plan.status !== statusFilter) return false;
-    if (!intakeFilter) return true;
-    if (plan.received_quantity == null) return false;
-    const progress = plan.received_quantity === 0 ? 'pending'
-      : plan.received_quantity < plan.committed_quantity ? 'partial' : 'fulfilled';
-    return progress === intakeFilter;
+    return !intakeFilter || intakeProgress(plan.received_quantity, plan.committed_quantity) === intakeFilter;
   }).map(plan => plan.id));
 
   const intakeReport = (data?.plans ?? []).flatMap(plan => {
