@@ -2598,12 +2598,38 @@ try {
       await expect(locatedBatch).toContainText('2099-12-31');
       await locatedBatch.getByText('查看驗收紀錄',{exact:true}).click();
       await expect(locatedBatch.getByText('Synthetic confidential renewal inspection',{exact:true})).toBeVisible();
+      await expect(periodIntake.getByText('查詢結果 1 批 · 驗收 1 份 · 未分配 1 份',{exact:true})).toBeVisible();
+      const adminExactExport=supplementReviewPage.waitForEvent('download');
+      await periodIntake.getByRole('button',{name:'下載查詢結果 CSV',exact:true}).click();
+      const adminExactFile=await adminExactExport;
+      expect(adminExactFile.suggestedFilename()).toBe(`product-intake-receipt-${renewalReceipt}.csv`);
+      const adminExactChunks=[];
+      for await(const chunk of await adminExactFile.createReadStream()) adminExactChunks.push(chunk);
+      const adminExactCsv=Buffer.concat(adminExactChunks).toString('utf8').replace(/^\uFEFF/,'');
+      expect(adminExactCsv).not.toContain('Synthetic confidential renewal inspection');
+      const adminExactRows=parseCSVMatrix(adminExactCsv);
+      expect(adminExactRows[1]).toEqual([
+        renewalReceipt,signupCompany,'Synthetic registration product','2028 年第 1 季',
+        'Synthetic renewal progress batch',renewalBatchRows[1][2],'1','1','2099-12-31','否','',
+      ]);
+
       await adminBatchLookup.fill(randomUUID());
       await adminBatchSearch.click();
       await expect(periodIntake.getByText('找不到此驗收批次。',{exact:true})).toBeVisible();
       await periodIntake.getByRole('button',{name:'清除批次查詢',exact:true}).click();
       await expect(periodIntake.getByRole('heading',{name:'此承諾的驗收批次',exact:true})).toBeVisible();
       await expect(periodSelect).toHaveValue(freshProductId);
+      await expect(periodIntake.getByText('本頁 2 批 · 驗收 4 份 · 未分配 4 份',{exact:true})).toBeVisible();
+      const adminPageExport=supplementReviewPage.waitForEvent('download');
+      await periodIntake.getByRole('button',{name:'下載本頁驗收批次 CSV',exact:true}).click();
+      const adminPageFile=await adminPageExport;
+      expect(adminPageFile.suggestedFilename()).toBe(`product-intake-${freshProductId}-page-1.csv`);
+      const adminPageChunks=[];
+      for await(const chunk of await adminPageFile.createReadStream()) adminPageChunks.push(chunk);
+      const adminPageRows=parseCSVMatrix(Buffer.concat(adminPageChunks).toString('utf8').replace(/^\uFEFF/,''));
+      expect(adminPageRows[0]).toEqual(adminExactRows[0]);
+      expect(adminPageRows.slice(1).map(row=>row[0]).sort()).toEqual(intakeRows.slice(1).map(row=>row[4]).sort());
+      console.log('PASS: admin intake export matches the exact lookup or current plan page and its totals');
       expect(sql(`set role authenticated;
         select set_config('request.jwt.claims','{"sub":"${packingMember.id}","role":"authenticated"}',false);
         do $$ begin

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { downloadCsv } from '../../../lib/download-csv';
 import { getFulfillmentClient } from '../../../lib/reward-fulfillment-api';
 
 type ProductPeriod = { period_year: number; period_quarter: number | null };
@@ -19,6 +20,10 @@ type Workspace = {
 type ReceiptPage = {receipts: Workspace['receipts']; has_more: boolean};
 const pageSize = 20;
 const receiptNumber = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+const verifiedDate = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit',
+});
 
 const errors: Record<string, string> = {
   admin_required: '需要協會管理員權限。',
@@ -163,6 +168,26 @@ export default function ProductIntake() {
     }, '連結結果尚未確認，請重試或重新讀取清單。');
   }
 
+  const receiptRows = receiptPage?.receipts ?? [];
+  const receiptTotals = receiptRows.reduce((totals, receipt) => ({
+    received: totals.received + receipt.quantity,
+    available: totals.available + receipt.available_quantity,
+  }), {received: 0, available: 0});
+
+  function downloadReceipts() {
+    if (receiptRows.length === 0) return;
+    downloadCsv([
+      ['驗收批次編號','企業','商品名稱','承諾期別','批次標記','驗收日期（台北時間）',
+        '驗收數量','未分配數量','批次效期','是否已過期','目錄草稿編號'],
+      ...receiptRows.map(receipt => [
+        receipt.id,receipt.enterprise_name,receipt.title,formatPeriod(receipt),receipt.physical_batch_label ?? '',
+        verifiedDate.format(new Date(receipt.verified_at)),receipt.quantity,receipt.available_quantity,
+        receipt.physical_expires_on ?? '',receipt.expired ? '是' : '否',receipt.catalog_draft_id ?? '',
+      ]),
+    ], receiptId ? `product-intake-receipt-${receiptId.toLowerCase()}.csv`
+      : `product-intake-${planId || 'all'}-page-${offset / pageSize + 1}.csv`);
+  }
+
   return <section className="panel" aria-labelledby="enterprise-product-intake" style={{overflowWrap: 'anywhere'}}>
     <h2 id="enterprise-product-intake">企業商品實體驗收入庫</h2>
     <p>只登錄實際合格的數量，並記下批次、效期及檢查結果。入庫後保留在內部庫存。</p>
@@ -195,7 +220,15 @@ export default function ProductIntake() {
     {receiptPage && <>
       <h3>{receiptId ? '批次編號查詢結果' : plan ? '此承諾的驗收批次' : '全部驗收批次'}</h3>
       {receiptPage.receipts.length === 0 && <p>{receiptId ? '找不到此驗收批次。' : '這一頁沒有驗收批次。'}</p>}
-      <ul>{receiptPage.receipts.map(receipt => <li key={receipt.id}>
+      {receiptRows.length > 0 && <>
+        <p aria-live="polite">{receiptId ? '查詢結果' : '本頁'} {receiptRows.length} 批
+          {' · '}驗收 {receiptTotals.received} 份 · 未分配 {receiptTotals.available} 份
+        </p>
+        <button type="button" disabled={busy} onClick={downloadReceipts}>
+          {receiptId ? '下載查詢結果 CSV' : '下載本頁驗收批次 CSV'}
+        </button>
+      </>}
+      <ul>{receiptRows.map(receipt => <li key={receipt.id}>
         {receipt.enterprise_name}｜{receipt.title}｜{formatPeriod(receipt)}｜{receipt.physical_batch_label ?? '批次未標記'}｜驗收 {receipt.quantity} 份｜未分配 {receipt.available_quantity} 份
         {receipt.physical_expires_on && `｜效期 ${receipt.physical_expires_on}`}
         {'｜'}{new Date(receipt.verified_at).toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei' })}

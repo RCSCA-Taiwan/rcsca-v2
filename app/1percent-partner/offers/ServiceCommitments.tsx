@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { taiwanDate } from '../../../lib/membership';
-import { csvCell } from '../../../lib/spreadsheet-csv.mjs';
+import { downloadCsv } from '../../../lib/download-csv';
 import { flushSync } from 'react-dom';
 import { prepareCommunityImage } from '../../../lib/community-images';
 import ServiceSharePhotos from '../../components/ServiceSharePhotos';
@@ -50,18 +50,6 @@ function SubmittedProductEvidence({details, label}: {details: ProductEvidence; l
       {Object.values(details).every(value => value === null || value === '') && <p>此承諾沒有已送出的商品佐證。</p>}
     </details>
   );
-}
-
-function downloadCsv(rows: (string | number)[][], filename: string) {
-  const csv = '\uFEFF' + rows.map(row => row.map(value => csvCell(value)).join(',')).join('\r\n') + '\r\n';
-  const url = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url),1000);
 }
 
 function ProductIntakeBatches({plan}: {
