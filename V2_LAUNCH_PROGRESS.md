@@ -1380,3 +1380,8 @@
 
 - 企業可一次匯出符合篩選條件各期的合格入庫批次。CSV 保留原承諾編號、續期提案編號、期別、台北時間驗收日期及合格入庫量。若任一批次查詢失敗或加總與歷程數量不符，匯出會停止並顯示提示。
 - 提交 `48cbe375cd2910c9731d1413b3eeb5cb0fa4f7e2` 通過 [資料庫 CI #617](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50479216472) 與 [全站 CI #816](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50479216567)。手機隔離驗收涵蓋查詢失敗、批次數量不符及成功重試後的 CSV 內容。資料庫重播、142 項隔離 Playwright 測試、應用與備份還原均通過。整體加權工程估算維持 59.05%。
+
+## 2026-12-19 企業核對實體驗收批次編號與效期
+
+- 企業可在商品承諾與續期歷程核對合格入庫批次編號及批次效期。單期與跨期 CSV 均包含這兩個欄位，未登錄效期時留空。僅該企業有權限的帳號可讀取，驗收內部備註仍限後台。
+- 提交 `d024c49912cd874320bcb148502373bf5eac38f8` 通過 [資料庫 CI #619](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50486128726)、[資料庫 CI #620](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50486132941) 與 [全站 CI #818](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50486132933)。手機隔離驗收比對實際驗收資料、畫面與兩種 CSV，並驗證跨企業及匿名存取限制。資料庫重播、143 項隔離 Playwright 測試、應用與備份還原均通過。整體加權工程估算維持 59.05%。
