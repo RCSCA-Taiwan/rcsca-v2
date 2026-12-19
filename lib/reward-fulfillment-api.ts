@@ -106,6 +106,7 @@ type D=Omit<Database,'public'>&{public:Omit<Database['public'],'Functions'>&{Fun
  service_share_photo_paths_v2:{Args:{p_plan:string};Returns:string[]};
  partner_submit_service_share_with_photos_v2:{Args:{p_operation:string;p_enterprise:string;p_title:string;p_description:string;p_specification:string;p_year:number;p_quarter:number|null;p_quantity:number;p_reference_value:number;p_reference_evidence:string;p_photos:string[]};Returns:string};
  partner_product_renewal_history_v2:{Args:{p_source:string};Returns:{id:string;period_year:number;period_quarter:number|null;status:string}[]};
+ partner_product_renewal_progress_v2:{Args:{p_source:string};Returns:{id:string;period_year:number;period_quarter:number|null;status:string;committed_quantity:number;received_quantity:number|null}[]};
  partner_share_commitment_by_id_v2:{Args:{p_plan:string};Returns:unknown};
  partner_product_intake_batches_v2:{Args:{p_plan:string};Returns:{verified_on:string;received_quantity:number}[]};
  partner_submit_product_share_v2:{Args:{p_operation:string;p_enterprise:string;p_title:string;p_description:string;p_specification:string;p_year:number;p_quarter:number|null;p_quantity:number;p_reference_value:number;p_reference_evidence:string;p_photos:string[];p_evidence:string};Returns:string};

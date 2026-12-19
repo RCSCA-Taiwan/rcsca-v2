@@ -124,7 +124,7 @@ function ProductRenewalHistory({sourceId, openPlan, busy}: {
   openPlan: (id: string) => void;
   busy: boolean;
 }) {
-  const [rows, setRows] = useState<Pick<Workspace['plans'][number], 'id' | 'period_year' | 'period_quarter' | 'status'>[] | null>(null);
+  const [rows, setRows] = useState<Pick<Workspace['plans'][number], 'id' | 'period_year' | 'period_quarter' | 'status' | 'committed_quantity' | 'received_quantity'>[] | null>(null);
   const [statusFilter, setStatusFilter] = useState('');
   const [yearFilter, setYearFilter] = useState('');
   const [quarterFilter, setQuarterFilter] = useState('');
@@ -142,7 +142,7 @@ function ProductRenewalHistory({sourceId, openPlan, busy}: {
     setLoading(true);
     setFailed(false);
     try {
-      const {data, error} = await getFulfillmentClient().rpc('partner_product_renewal_history_v2', {p_source: sourceId});
+      const {data, error} = await getFulfillmentClient().rpc('partner_product_renewal_progress_v2', {p_source: sourceId});
       if (error) throw error;
       setRows(data ?? []);
     } catch {
@@ -185,15 +185,17 @@ function ProductRenewalHistory({sourceId, openPlan, busy}: {
         {visibleRows.length === 0 && <p>沒有符合篩選條件的續期提案。</p>}
       </>}
       {visibleRows.length > 0 && <button type="button" disabled={busy || loading} onClick={() => downloadCsv([
-        ['原承諾編號','續期承諾編號','年度','季度','審核狀態'],
-        ...visibleRows.map(row => [sourceId,row.id,row.period_year,row.period_quarter ?? '整年度',statuses[row.status] ?? row.status]),
+        ['原承諾編號','續期承諾編號','年度','季度','審核狀態','承諾數量','合格入庫數量'],
+        ...visibleRows.map(row => [sourceId,row.id,row.period_year,row.period_quarter ?? '整年度',
+          statuses[row.status] ?? row.status,row.committed_quantity,row.received_quantity ?? '']),
       ], `product-renewals-${sourceId}.csv`)}>下載續期歷程 CSV</button>}
       {visibleRows.length > 0 && <ul aria-label="完整續期紀錄">
         {visibleRows.map(row => <li key={row.id}>
           <button type="button" disabled={busy || loading} onClick={() => openPlan(row.id)}>
             開啟 {row.period_year} 年{row.period_quarter ? `第 ${row.period_quarter} 季` : '度'}提案
           </button>
-          {' · '}{statuses[row.status]}
+          {' · '}{statuses[row.status]}{' · '}承諾 {row.committed_quantity} 份
+          {row.received_quantity != null && <> · 合格入庫 {row.received_quantity} 份</>}
         </li>)}
       </ul>}
     </details>
