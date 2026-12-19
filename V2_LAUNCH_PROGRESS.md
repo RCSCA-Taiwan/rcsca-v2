@@ -1395,3 +1395,8 @@
 
 - 管理員可使用企業提供的完整驗收批次編號，跨商品承諾查回原驗收紀錄、期別、批次效期和入庫量。清除查詢會回到原先選擇的承諾清單。查詢結果仍需管理員權限。
 - 提交 `663659e2fc6e7f321f23f6fe4671dd36dbece948` 通過 [資料庫 CI #624](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50497116354)、[資料庫 CI #625](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50497120071) 與 [全站 CI #822](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50497120163)。手機隔離驗收核對另一承諾的批次、格式錯誤、查無結果、清除還原及一般會員權限。資料庫重播、143 項隔離 Playwright 測試、應用與備份還原均通過。整體加權工程估算維持 59.05%。
+
+## 2026-12-19 管理端驗收批次小計與 CSV 匯出
+
+- 管理員可匯出批次編號查詢結果或目前頁面的驗收批次，並核對驗收量及未分配量小計。CSV 包含批次與目錄草稿識別、驗收日期、數量及效期。內部驗收備註保留於後台明細。
+- 提交 `017455a5b902a4909eed1c6eebab4ccba3d12279` 通過 [資料庫 CI #627](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50501873268) 與 [全站 CI #824](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50501873262)。手機隔離驗收比對單筆查詢與承諾清單的數量小計、匯出內容和備註存取。資料庫重播、142 項隔離 Playwright 測試、應用與備份還原均通過。整體加權工程估算維持 59.05%。
