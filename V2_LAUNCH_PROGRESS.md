@@ -1445,3 +1445,8 @@
 
 - 管理員可依商品名稱或完整草稿編號查詢所有符合可兌換資格的品項。資料庫按字面比對名稱，將同一次查詢的結果用於畫面、庫存小計與 CSV，沿用既有管理員權限。
 - 提交 `489c44400615ad0f50c41cb8048adb2acf0f186a` 通過 [資料庫 CI #651](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50609356746)、[資料庫 CI #652](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50609361092) 與 [全站 CI #843](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50609361104)。手機隔離驗收確認名稱、草稿編號、百分號字面比對及 CSV 結果一致。141 項隔離 Playwright 測試、資料庫重播、應用及備份還原均通過。整體加權工程估算維持 59.05%。
+
+## 2026-12-20 管理端依可用件數與兌換點數篩選目錄
+
+- 管理員可搭配商品名稱或完整草稿編號篩選最低可用件數及每件最高兌換點數。資料庫先套用門檻，清單、小計與匯出使用同一查詢結果，等於門檻的品項列入。
+- 提交 `a802b200911ac3ea6d2d2e1c9ccee0709e6e3ed7` 通過 [資料庫 CI #654](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50614704525)、[資料庫 CI #655](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50614708737) 與 [全站 CI #845](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50614708784)。手機隔離驗收核對兩種門檻、查無結果、重設與 CSV。142 項隔離 Playwright 測試、資料庫重播、應用及備份還原均通過。整體加權工程估算維持 59.05%。
