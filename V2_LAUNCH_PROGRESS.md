@@ -1425,3 +1425,8 @@
 
 - 已連結批次會顯示目錄草稿編號。管理員可用完整編號搭配承諾、驗收日期、效期及連結狀態篩選，回查同一草稿的批次。當頁、跨頁總計與完整 CSV 共用條件。
 - 提交 `f117040465e480bfe744a1c60e913c71e8162a02` 通過 [資料庫 CI #642](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50585113699)、[資料庫 CI #643](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50585118422) 與 [全站 CI #835](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50585118385)。手機隔離驗收比對同一草稿的兩筆入庫批次及 CSV 並確認格式錯誤提示。143 項隔離 Playwright 測試、資料庫重播、應用與備份還原均通過。整體加權工程估算維持 59.05%。
+
+## 2026-12-20 從管理端商品目錄預覽查閱來源批次
+
+- 管理員可從可兌換商品目錄預覽直接查閱來源驗收批次。入口帶入草稿編號並聚焦驗收區，即使尚未讀取驗收工作區也能載入結果。沿用既有管理員權限、總計及匯出。
+- 提交 `ce34253dffee343b9382b9d678e238897ca5d604` 通過 [資料庫 CI #645](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50593932473) 與 [全站 CI #837](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50593932500)。手機隔離驗收確認重新開啟後台後，從同一目錄草稿可查回兩筆批次。143 項隔離 Playwright 測試、資料庫重播、應用與備份還原均通過。整體加權工程估算維持 59.05%。
