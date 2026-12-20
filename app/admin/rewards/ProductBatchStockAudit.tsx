@@ -32,14 +32,15 @@ const localTime = new Intl.DateTimeFormat('zh-TW', {
   timeZone: 'Asia/Taipei', dateStyle: 'short', timeStyle: 'medium', hourCycle: 'h23',
 });
 
-export default function ProductBatchStockAudit({receiptId, onOrder}: {
+export default function ProductBatchStockAudit({receiptId, initialOrderId, onOrder}: {
   receiptId: string;
+  initialOrderId: string;
   onOrder: (orderId: string) => void;
 }) {
   const [audit, setAudit] = useState<StockAudit | null>(null);
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState('');
-  const [orderSearch, setOrderSearch] = useState('');
+  const [orderSearch, setOrderSearch] = useState(initialOrderId);
   const [movement, setMovement] = useState('all');
 
   async function load() {
@@ -69,7 +70,7 @@ export default function ProductBatchStockAudit({receiptId, onOrder}: {
     return true;
   }) ?? [];
 
-  return <details>
+  return <details open={initialOrderId ? true : undefined}>
     <summary>查看批次庫存異動</summary>
     <button type="button" disabled={loading} onClick={() => void load()}>讀取庫存異動</button>
     {notice && <p role="status">{notice}</p>}

@@ -26,7 +26,7 @@ export type ProductRedemptionsHandle = {showOrder: (orderId: string) => void};
 
 export default function ProductRedemptions({ref, onReceipt}: {
   ref?: Ref<ProductRedemptionsHandle>;
-  onReceipt: (receiptId: string) => void;
+  onReceipt: (receiptId: string, orderId: string) => void;
 }) {
   const [rows, setRows] = useState<Redemption[]>([]);
   const [busy, setBusy] = useState(false);

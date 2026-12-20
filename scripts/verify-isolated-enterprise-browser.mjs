@@ -600,6 +600,14 @@ try {
   await expect(intakePanel.getByRole('heading',{name:'企業商品實體驗收入庫',exact:true})).toBeFocused();
   await expect(intakePanel.getByRole('searchbox',{name:'驗收批次編號',exact:true})).toHaveValue(packingItems[1].receipt);
   await expect(intakePanel.getByRole('listitem').filter({hasText:packingItems[1].receipt})).toBeVisible();
+  const tracedReceipt=intakePanel.locator('li').filter({has:historyAdminPage.getByText(packingItems[1].receipt,{exact:true})});
+  await tracedReceipt.getByRole('button',{name:'讀取庫存異動',exact:true}).click();
+  await expect(tracedReceipt.getByRole('searchbox',{name:'篩選異動的完整訂單編號',exact:true})).toHaveValue(packingCancel);
+  const tracedMovements=tracedReceipt.getByRole('list',{name:'批次庫存異動',exact:true});
+  await expect(tracedMovements.getByRole('listitem')).toHaveCount(1);
+  await expect(tracedMovements.getByRole('listitem').first()).toContainText('取消釋回 1 件');
+  await tracedReceipt.getByRole('button',{name:'重設異動篩選',exact:true}).click();
+  await expect(tracedMovements).toContainText(packingPartial);
   await expect(sourceBatches.getByRole('listitem')).toHaveCount(2);
   console.log('PASS: admin can trace a cancelled order back to the exact enterprise receipt and keep the order open');
   const sourceOrderLookup=packingQueue.getByRole('textbox',{name:'合併兌換編號或物流單號',exact:true});

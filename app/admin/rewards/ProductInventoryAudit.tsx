@@ -14,6 +14,6 @@ export default function ProductInventoryAudit() {
     <ProductIntake ref={intake} onPreview={catalogId => preview.current?.showCatalog(catalogId)}
       onOrder={orderId => redemptions.current?.showOrder(orderId)} />
     <ProductCatalogPreview ref={preview} onTrace={catalogId => intake.current?.traceCatalog(catalogId)} />
-    <ProductRedemptions ref={redemptions} onReceipt={receiptId => intake.current?.traceReceipt(receiptId)} />
+    <ProductRedemptions ref={redemptions} onReceipt={(receiptId, orderId) => intake.current?.traceReceipt(receiptId, orderId)} />
   </>;
 }

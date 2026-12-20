@@ -43,7 +43,7 @@ const errors: Record<string, string> = {
 
 export type ProductIntakeHandle = {
   traceCatalog: (catalogId: string) => void;
-  traceReceipt: (receiptId: string) => void;
+  traceReceipt: (receiptId: string, orderId: string) => void;
 };
 
 export default function ProductIntake({ref, onPreview, onOrder}: {
@@ -59,6 +59,7 @@ export default function ProductIntake({ref, onPreview, onOrder}: {
   const [offset, setOffset] = useState(0);
   const [lookup, setLookup] = useState('');
   const [receiptId, setReceiptId] = useState('');
+  const [sourceOrderId, setSourceOrderId] = useState('');
   const [filters, setFilters] = useState(emptyFilters);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -112,13 +113,13 @@ export default function ProductIntake({ref, onPreview, onOrder}: {
 
   const heading = useRef<HTMLHeadingElement>(null);
   useImperativeHandle(ref, () => ({
-    traceReceipt(exactReceipt) {
+    traceReceipt(exactReceipt, orderId) {
       heading.current?.focus();
       if (running.current) {
         setNotice('驗收批次正在讀取，完成後請再試一次。');
         return;
       }
-      lookupReceipt(exactReceipt);
+      lookupReceipt(exactReceipt, orderId);
     },
     traceCatalog(catalogId) {
       heading.current?.focus();
@@ -135,6 +136,7 @@ export default function ProductIntake({ref, onPreview, onOrder}: {
         setPlanId('');
         setLookup('');
         setReceiptId('');
+        setSourceOrderId('');
         setFilters(criteria);
       }, '無法讀取此目錄草稿的驗收批次，請重試。');
     },
@@ -147,6 +149,7 @@ export default function ProductIntake({ref, onPreview, onOrder}: {
       setReceiptPage(null);
       setLookup('');
       setReceiptId('');
+      setSourceOrderId('');
       await loadReceipts(selectedPlan, 0, '');
     }, '無法讀取此商品的批次，請重新讀取。');
   }
@@ -161,7 +164,7 @@ export default function ProductIntake({ref, onPreview, onOrder}: {
     lookupReceipt(exactReceipt);
   }
 
-  function lookupReceipt(exactReceipt: string) {
+  function lookupReceipt(exactReceipt: string, orderId = '') {
     void run(async () => {
       setNotice('');
       const current = workspace ?? await readWorkspace();
@@ -169,6 +172,7 @@ export default function ProductIntake({ref, onPreview, onOrder}: {
       setWorkspace(current);
       setLookup(exactReceipt);
       setReceiptId(exactReceipt);
+      setSourceOrderId(orderId);
     }, '無法查詢驗收批次，請重試。');
   }
 
@@ -178,6 +182,7 @@ export default function ProductIntake({ref, onPreview, onOrder}: {
       await loadReceipts(planId, 0, '');
       setLookup('');
       setReceiptId('');
+      setSourceOrderId('');
     }, '無法讀取驗收批次清單，請重試。');
   }
 
@@ -373,7 +378,7 @@ export default function ProductIntake({ref, onPreview, onOrder}: {
         {'｜'}{new Date(receipt.verified_at).toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei' })}
         {receipt.expired && <span>｜已過期</span>}
         <div>驗收批次編號 <code>{receipt.id}</code></div>
-        <ProductBatchStockAudit receiptId={receipt.id} onOrder={onOrder} />
+        <ProductBatchStockAudit key={sourceOrderId} receiptId={receipt.id} initialOrderId={sourceOrderId} onOrder={onOrder} />
         {receipt.reference_note && <details>
           <summary>查看驗收紀錄</summary>
           <p style={{whiteSpace: 'pre-wrap', overflowWrap: 'anywhere'}}>{receipt.reference_note}</p>

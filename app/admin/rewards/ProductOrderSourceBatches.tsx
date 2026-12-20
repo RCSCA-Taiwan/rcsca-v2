@@ -28,7 +28,7 @@ function allocationBreakdown(row: Pick<Batch, 'quantity' | 'returned' | 'restock
 
 export default function ProductOrderSourceBatches({orderId, onReceipt}: {
   orderId: string;
-  onReceipt: (receiptId: string) => void;
+  onReceipt: (receiptId: string, orderId: string) => void;
 }) {
   const [rows, setRows] = useState<Batch[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -90,7 +90,7 @@ export default function ProductOrderSourceBatches({orderId, onReceipt}: {
             <p>原分配 {row.quantity} 件 · 退回 {row.returned} 件 · 合格回補 {row.restocked} 件 · 取消釋回 {row.released} 件</p>
             <p>未退回或釋回 {notReturnedOrReleased} 件 · 退回未回補 {returnedWithoutRestock} 件</p>
             {row.expires_on && <p>批次效期 <time dateTime={row.expires_on}>{row.expires_on}</time></p>}
-            {row.batch_source === 'enterprise' && <button type="button" onClick={() => onReceipt(row.batch_id)}>查閱來源驗收批次</button>}
+            {row.batch_source === 'enterprise' && <button type="button" onClick={() => onReceipt(row.batch_id, orderId)}>查閱來源驗收批次</button>}
           </li>;
         })}
       </ul>
