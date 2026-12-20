@@ -17,14 +17,14 @@ type Workspace = {
     physical_expires_on: string | null; verified_at: string; catalog_draft_id: string | null; expired: boolean })[];
 };
 
-const emptyFilters = {from: '', through: '', expiry: '', catalog: ''};
+const emptyFilters = {from: '', through: '', expiry: '', catalog: '', catalogId: ''};
 type ReceiptPage = {
   receipts: Workspace['receipts'];
   has_more: boolean;
   totals?: {count: number; received: number; available: number};
 };
 const pageSize = 20;
-const receiptNumber = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 const verifiedDate = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -57,12 +57,13 @@ export default function ProductIntake() {
   const plan = workspace?.plans.find(item => item.id === planId);
 
   async function loadReceipts(selectedPlan: string, nextOffset: number, exactReceipt = receiptId, criteria = filters) {
-    const {data, error} = await getFulfillmentClient().rpc('admin_product_intake_receipt_page_v5', {
+    const {data, error} = await getFulfillmentClient().rpc('admin_product_intake_receipt_page_v6', {
       p_plan: exactReceipt ? null : selectedPlan || null, p_offset: nextOffset, p_receipt: exactReceipt || null,
       p_from: exactReceipt ? null : criteria.from || null,
       p_through: exactReceipt ? null : criteria.through || null,
       p_expired: exactReceipt || !criteria.expiry ? null : criteria.expiry === 'expired',
       p_linked: exactReceipt || !criteria.catalog ? null : criteria.catalog === 'linked',
+      p_reward: exactReceipt ? null : criteria.catalogId || null,
     });
     if (error) throw error;
     setReceiptPage(data as unknown as ReceiptPage);
@@ -109,7 +110,7 @@ export default function ProductIntake() {
   function findReceipt(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const exactReceipt = lookup.trim();
-    if (!receiptNumber.test(exactReceipt)) {
+    if (!uuidPattern.test(exactReceipt)) {
       setNotice('請輸入完整的驗收批次編號。');
       return;
     }
@@ -137,9 +138,14 @@ export default function ProductIntake() {
       through: String(fields.get('verifiedThrough') ?? ''),
       expiry: String(fields.get('expiry') ?? ''),
       catalog: String(fields.get('catalog') ?? ''),
+      catalogId: String(fields.get('catalogId') ?? '').trim().toLowerCase(),
     };
     if (criteria.from && criteria.through && criteria.from > criteria.through) {
       setNotice(errors.invalid_product_intake_dates);
+      return;
+    }
+    if (criteria.catalogId && !uuidPattern.test(criteria.catalogId)) {
+      setNotice('請輸入完整的目錄草稿編號。');
       return;
     }
     updateReceiptFilters(criteria);
@@ -225,10 +231,11 @@ export default function ProductIntake() {
   function exportFilteredReceipts() {
     void run(async () => {
       setNotice('');
-      const {data, error} = await getFulfillmentClient().rpc('admin_product_intake_receipt_export_v3', {
+      const {data, error} = await getFulfillmentClient().rpc('admin_product_intake_receipt_export_v4', {
         p_plan: planId || null, p_from: filters.from || null, p_through: filters.through || null,
         p_expired: filters.expiry ? filters.expiry === 'expired' : null,
         p_linked: filters.catalog ? filters.catalog === 'linked' : null,
+        p_reward: filters.catalogId || null,
       });
       if (error) throw error;
       const rows = data as unknown as Workspace['receipts'];
@@ -284,6 +291,7 @@ export default function ProductIntake() {
         <option value="linked">已連結目錄</option>
         <option value="unlinked">尚未連結目錄</option>
       </select>
+      <label>目錄草稿編號<input name="catalogId" type="search" defaultValue={filters.catalogId} disabled={busy} /></label>
       <button type="submit" disabled={busy}>套用驗收批次篩選</button>
       <button type="button" disabled={busy} onClick={event => {
         event.currentTarget.form?.reset();
@@ -318,7 +326,7 @@ export default function ProductIntake() {
           <summary>查看驗收紀錄</summary>
           <p style={{whiteSpace: 'pre-wrap', overflowWrap: 'anywhere'}}>{receipt.reference_note}</p>
         </details>}
-        {receipt.catalog_draft_id ? <span>｜已連結目錄草稿</span> : !receipt.expired &&
+        {receipt.catalog_draft_id ? <div>已連結目錄草稿 <code>{receipt.catalog_draft_id}</code></div> : !receipt.expired &&
           <button type="button" disabled={busy} onClick={() => linkBatch(receipt.id)}>連結至目錄草稿</button>}
 
       </li>)}</ul>

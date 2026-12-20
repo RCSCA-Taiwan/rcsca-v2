@@ -2696,7 +2696,7 @@ try {
       await periodIntake.getByLabel('目錄連結狀態',{exact:true}).selectOption('unlinked');
       await applyIntakeFilters.click();
       const exportAllButton=periodIntake.getByRole('button',{name:'下載全部符合條件的驗收批次 CSV',exact:true});
-      await supplementReviewPage.route('**/rest/v1/rpc/admin_product_intake_receipt_export_v3',
+      await supplementReviewPage.route('**/rest/v1/rpc/admin_product_intake_receipt_export_v4',
         route=>route.fulfill({status:503,json:{message:'Synthetic export error'}}),{times:1});
       await exportAllButton.click();
       await expect(periodIntake.getByText('無法匯出完整驗收批次，請重試。',{exact:true})).toBeVisible();
@@ -2715,6 +2715,29 @@ try {
       expect(exportAllRows.slice(1).every(row=>row[2]===freshProductTitle)).toBeTruthy();
       expect(exportAllRows.slice(1).reduce((total,row)=>total+Number(row[6]),0)).toBe(24);
       console.log('PASS: admin intake exports all matching batches beyond the current page and retries after errors');
+      const intakeDraftId=sql(`set role authenticated;
+        select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
+        select public.admin_link_product_batch_v2('${exportAllRows[1][0]}');
+        select public.admin_link_product_batch_v2('${exportAllRows[2][0]}');`).split('\n').at(-1);
+      await periodIntake.getByRole('button',{name:'清除驗收批次篩選',exact:true}).click();
+      const draftLookup=periodIntake.getByRole('searchbox',{name:'目錄草稿編號',exact:true});
+      await draftLookup.fill('invalid');
+      await applyIntakeFilters.click();
+      await expect(periodIntake.getByText('請輸入完整的目錄草稿編號。',{exact:true})).toBeVisible();
+      await draftLookup.fill(intakeDraftId.toUpperCase());
+      await applyIntakeFilters.click();
+      await expect(periodIntake.getByRole('listitem')).toHaveCount(2);
+      await expect(periodIntake.getByText(intakeDraftId,{exact:true})).toHaveCount(2);
+      const draftExportEvent=supplementReviewPage.waitForEvent('download');
+      await exportAllButton.click();
+      const draftFile=await draftExportEvent;
+      const draftChunks=[];
+      for await(const chunk of await draftFile.createReadStream()) draftChunks.push(chunk);
+      const draftRows=parseCSVMatrix(Buffer.concat(draftChunks).toString('utf8').replace(/^\uFEFF/,''));
+      expect(draftRows.slice(1).map(row=>row[0]).sort()).toEqual(exportAllRows.slice(1,3).map(row=>row[0]).sort());
+      expect(draftRows.slice(1).every(row=>row[10]===intakeDraftId)).toBeTruthy();
+      console.log('PASS: admin intake traces all matching batches back to one draft and exports the same records');
+
 
 
 
