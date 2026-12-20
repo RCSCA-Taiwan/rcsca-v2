@@ -553,15 +553,16 @@ try {
   const sourceBatches=sourceOrder.getByRole('list',{name:'訂單來源批次',exact:true});
   await expect(sourceBatches.getByRole('listitem')).toHaveCount(2);
   await expect(sourceOrder.getByText('原分配共 3 件 · 退回共 0 件 · 合格回補共 0 件 · 取消釋回共 3 件',{exact:true})).toBeVisible();
+  await expect(sourceOrder.getByText('未退回或釋回共 0 件 · 退回未回補共 0 件',{exact:true})).toBeVisible();
   const cancelledSourceExport=historyAdminPage.waitForEvent('download');
   await sourceOrder.getByRole('button',{name:'下載訂單來源批次 CSV',exact:true}).click();
   const cancelledSourceFile=await cancelledSourceExport;
   const cancelledSourceChunks=[];
   for await(const chunk of await cancelledSourceFile.createReadStream()) cancelledSourceChunks.push(chunk);
   const cancelledSourceRows=parseCSVMatrix(Buffer.concat(cancelledSourceChunks).toString('utf8').replace(/^\uFEFF/,''));
-  expect(cancelledSourceRows.slice(1).map(row=>[row[3],...row.slice(-4)])).toEqual([
-    [packingItems[0].receipt,'2','0','0','2'],
-    [packingItems[1].receipt,'1','0','0','1'],
+  expect(cancelledSourceRows.slice(1).map(row=>[row[3],...row.slice(-6)])).toEqual([
+    [packingItems[0].receipt,'2','0','0','2','0','0'],
+    [packingItems[1].receipt,'1','0','0','1','0','0'],
   ]);
   console.log('PASS: cancelled order sources show actual released units separately from post-delivery restocking');
 
@@ -579,6 +580,7 @@ try {
   await returnedSourceOrder.getByText('查看訂單來源批次',{exact:true}).click();
   await returnedSourceOrder.getByRole('button',{name:'讀取訂單來源批次',exact:true}).click();
   await expect(returnedSourceOrder.getByText('原分配共 3 件 · 退回共 3 件 · 合格回補共 2 件 · 取消釋回共 0 件',{exact:true})).toBeVisible();
+  await expect(returnedSourceOrder.getByText('未退回或釋回共 0 件 · 退回未回補共 1 件',{exact:true})).toBeVisible();
   const sourceExportEvent=historyAdminPage.waitForEvent('download');
   await returnedSourceOrder.getByRole('button',{name:'下載訂單來源批次 CSV',exact:true}).click();
   const sourceExportFile=await sourceExportEvent;
@@ -586,12 +588,12 @@ try {
   const sourceExportChunks=[];
   for await(const chunk of await sourceExportFile.createReadStream()) sourceExportChunks.push(chunk);
   const sourceExportRows=parseCSVMatrix(Buffer.concat(sourceExportChunks).toString('utf8').replace(/^\uFEFF/,''));
-  expect(sourceExportRows[0]).toEqual(['訂單編號','分配編號','來源類型','來源批次編號','商品名稱','批次標記','批次效期','原分配件數','退回件數','合格回補件數','取消釋回件數']);
-  expect(sourceExportRows.slice(1).map(row=>[row[0],row[2],row[3],...row.slice(-4)])).toEqual([
-    [packingPartial,'企業共享品',packingItems[0].receipt,'2','2','1','0'],
-    [packingPartial,'企業共享品',packingItems[1].receipt,'1','1','1','0'],
+  expect(sourceExportRows[0]).toEqual(['訂單編號','分配編號','來源類型','來源批次編號','商品名稱','批次標記','批次效期','原分配件數','退回件數','合格回補件數','取消釋回件數','未退回或釋回件數','退回未回補件數']);
+  expect(sourceExportRows.slice(1).map(row=>[row[0],row[2],row[3],...row.slice(-6)])).toEqual([
+    [packingPartial,'企業共享品',packingItems[0].receipt,'2','2','1','0','0','1'],
+    [packingPartial,'企業共享品',packingItems[1].receipt,'1','1','1','0','0','0'],
   ]);
-  console.log('PASS: order source batch CSV matches original allocation, returned and restocked totals for two enterprises');
+  console.log('PASS: order source batch breakdown reconciles allocations and returns without restock');
 
 
 
