@@ -1,6 +1,6 @@
 'use client';
 
-import {useImperativeHandle, useRef, useState, type Ref} from 'react';
+import {useImperativeHandle, useRef, useState, type FormEvent, type Ref} from 'react';
 import {downloadCsv} from '../../../lib/download-csv';
 import {getFulfillmentClient} from '../../../lib/reward-fulfillment-api';
 
@@ -22,6 +22,7 @@ export default function ProductCatalogPreview({onTrace, ref}: {
   const [error, setError] = useState('');
 
   const [search, setSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const requestNumber = useRef(0);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -33,16 +34,18 @@ export default function ProductCatalogPreview({onTrace, ref}: {
     },
   }));
 
-  async function loadPreview(catalogId: string | null = null) {
+  async function loadPreview(catalogId: string | null = null, term = '') {
     const request = ++requestNumber.current;
     setSelectedId(catalogId);
-    setSearch('');
+    setSearch(term);
+    setAppliedSearch(term);
     setLoading(true);
     setError('');
     setItems(null);
     try {
-      const query = getFulfillmentClient().rpc('admin_preview_enterprise_product_catalog_v2');
-      const result = await (catalogId ? query.eq('reward_id',catalogId) : query);
+      const result = await getFulfillmentClient().rpc('admin_search_enterprise_product_catalog_v2', {
+        p_search: term || null, p_reward: catalogId,
+      });
       if (request !== requestNumber.current) return;
       if (result.error) throw result.error;
       setItems(result.data ?? []);
@@ -53,10 +56,12 @@ export default function ProductCatalogPreview({onTrace, ref}: {
     }
   }
 
-  const searchTerm = search.trim().toLocaleLowerCase('zh-TW');
-  const visibleItems = (items ?? []).filter(item =>
-    item.title.toLocaleLowerCase('zh-TW').includes(searchTerm) || item.reward_id === searchTerm
-  );
+  function searchPreview(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void loadPreview(null, search.trim());
+  }
+
+  const visibleItems = items ?? [];
   const totalAvailable = visibleItems.reduce((total, item) => total + item.available_quantity, 0);
 
   return (
@@ -68,13 +73,17 @@ export default function ProductCatalogPreview({onTrace, ref}: {
       {error && <p role="alert">{error}</p>}
       {selectedId && <p>目錄草稿 <code style={{overflowWrap:'anywhere'}}>{selectedId}</code></p>}
       {error && selectedId && <button type="button" onClick={() => void loadPreview(selectedId)}>重試讀取此草稿</button>}
-      {items?.length === 0 && <p>{selectedId ? '此草稿目前沒有合格的可兌換庫存。' : '目前沒有合格的可兌換庫存。'}</p>}
-      {!selectedId && !!items?.length && <div>
-        <label htmlFor="product-preview-search">搜尋已載入的目錄商品</label>
-        <input id="product-preview-search" type="search" value={search} onChange={event => setSearch(event.target.value)} />
-        <button type="button" disabled={!search} onClick={() => setSearch('')}>清除目錄搜尋</button>
-      </div>}
-      {!!items?.length && visibleItems.length === 0 && <p role="status">沒有符合搜尋條件的目錄商品。</p>}
+      {items?.length === 0 && <p role="status">{selectedId
+        ? '此草稿目前沒有合格的可兌換庫存。'
+        : appliedSearch ? '沒有符合搜尋條件的目錄商品。' : '目前沒有合格的可兌換庫存。'}</p>}
+      {!selectedId && <form onSubmit={searchPreview}>
+        <label htmlFor="product-preview-search">搜尋目錄商品</label>
+        <input id="product-preview-search" type="search" value={search} disabled={loading}
+          onChange={event => setSearch(event.target.value)} />
+        <button type="submit" disabled={loading}>搜尋庫存</button>
+        <button type="button" disabled={loading || (!search && !appliedSearch)}
+          onClick={() => void loadPreview()}>清除目錄搜尋</button>
+      </form>}
       {visibleItems.length > 0 && <>
         <p aria-live="polite">顯示 {visibleItems.length} 項商品 · 可用共 {totalAvailable} 件</p>
         <button type="button" onClick={() => downloadCsv([

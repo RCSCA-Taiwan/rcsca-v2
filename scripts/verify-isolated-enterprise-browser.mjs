@@ -2750,7 +2750,7 @@ try {
       const followDraft=periodIntake.getByRole('listitem')
         .filter({hasText:exportAllRows[1][0]})
         .getByRole('button',{name:'查閱此草稿的可兌換庫存',exact:true});
-      await supplementReviewPage.route('**/rest/v1/rpc/admin_preview_enterprise_product_catalog_v2*',
+      await supplementReviewPage.route('**/rest/v1/rpc/admin_search_enterprise_product_catalog_v2',
         route=>route.fulfill({status:503,json:{message:'Synthetic catalog preview error'}}),{times:1});
       await followDraft.click();
       await expect(catalogPreview.getByRole('heading')).toBeFocused();
@@ -2764,14 +2764,18 @@ try {
       await expect(catalogPreview.getByText(intakeDraftId,{exact:true})).toHaveCount(0);
       await expect(tracedItem).toBeVisible();
       console.log('PASS: admin intake follows a linked batch to its exact catalog availability and restores the full preview');
-      const previewSearch=catalogPreview.getByRole('searchbox',{name:'搜尋已載入的目錄商品',exact:true});
-      await previewSearch.fill('no matching synthetic product');
+      const previewSearch=catalogPreview.getByRole('searchbox',{name:'搜尋目錄商品',exact:true});
+      const runPreviewSearch=catalogPreview.getByRole('button',{name:'搜尋庫存',exact:true});
+      await previewSearch.fill('%');
+      await runPreviewSearch.click();
       await expect(catalogPreview.getByText('沒有符合搜尋條件的目錄商品。',{exact:true})).toBeVisible();
       const previewExport=catalogPreview.getByRole('button',{name:'下載顯示的庫存 CSV',exact:true});
       await expect(previewExport).toHaveCount(0);
       await previewSearch.fill('standalone product');
+      await runPreviewSearch.click();
       await expect(catalogPreview.getByText('顯示 1 項商品 · 可用共 2 件',{exact:true})).toBeVisible();
       await previewSearch.fill(intakeDraftId.toUpperCase());
+      await runPreviewSearch.click();
       await expect(catalogPreview.getByRole('listitem')).toHaveCount(1);
       const previewExportEvent=supplementReviewPage.waitForEvent('download');
       await previewExport.click();
@@ -2785,7 +2789,7 @@ try {
       ]);
       await catalogPreview.getByRole('button',{name:'清除目錄搜尋',exact:true}).click();
       await expect(previewSearch).toHaveValue('');
-      console.log('PASS: admin catalog search and CSV agree with the displayed available stock');
+      console.log('PASS: server catalog search treats percent literally and exports exact matching available stock');
 
 
 
