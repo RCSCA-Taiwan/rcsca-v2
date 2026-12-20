@@ -39,6 +39,8 @@ export default function ProductBatchStockAudit({receiptId, onOrder}: {
   const [audit, setAudit] = useState<StockAudit | null>(null);
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState('');
+  const [orderSearch, setOrderSearch] = useState('');
+  const [movement, setMovement] = useState('all');
 
   async function load() {
     setLoading(true);
@@ -58,6 +60,15 @@ export default function ProductBatchStockAudit({receiptId, onOrder}: {
   const reconciliation = audit ? reconcileStock(audit) : null;
   const difference = reconciliation?.difference ?? 0;
 
+  const orderId = orderSearch.trim().toLowerCase();
+  const filtered = orderId !== '' || movement !== 'all';
+  const allocations = audit?.allocations.filter(row => {
+    if (orderId && row.order_id !== orderId) return false;
+    if (movement === 'released') return row.released > 0;
+    if (movement === 'returned-without-restock') return row.returned > row.restocked;
+    return true;
+  }) ?? [];
+
   return <details>
     <summary>查看批次庫存異動</summary>
     <button type="button" disabled={loading} onClick={() => void load()}>讀取庫存異動</button>
@@ -69,7 +80,7 @@ export default function ProductBatchStockAudit({receiptId, onOrder}: {
         <p>依異動紀錄推算未分配 {reconciliation.expected} 件</p>
         <p role="status">{difference === 0 ? '推算與目前未分配件數一致。'
           : `目前未分配比推算${difference > 0 ? '多' : '少'} ${Math.abs(difference)} 件，請核對異動紀錄。`}</p>
-        <button type="button" disabled={loading} onClick={() => downloadCsv([
+        <button type="button" disabled={loading || !!notice} onClick={() => downloadCsv([
           ['驗收批次編號','原入庫件數','累計分配件數','取消釋回件數','合格回補件數',
             '推算未分配件數','目前未分配件數','差異方向','差異件數'],
           [receiptId,audit.received,reconciliation.allocated,reconciliation.released,reconciliation.restocked,
@@ -78,15 +89,28 @@ export default function ProductBatchStockAudit({receiptId, onOrder}: {
         ], `product-stock-reconciliation-${receiptId}.csv`)}>下載批次對帳 CSV</button>
       </section>
       {audit.allocations.length === 0 ? <p>此批次尚無分配紀錄。</p> : <>
-        <button type="button" disabled={loading} onClick={() => downloadCsv([
+        <label>篩選異動的完整訂單編號 <input type="search" value={orderSearch}
+          onChange={event => setOrderSearch(event.target.value)} /></label>
+        <label>異動類型 <select value={movement} onChange={event => setMovement(event.target.value)}>
+          <option value="all">全部</option>
+          <option value="released">取消釋回</option>
+          <option value="returned-without-restock">退回未回補</option>
+        </select></label>
+        {filtered && <>
+          <button type="button" onClick={() => { setOrderSearch(''); setMovement('all'); }}>重設異動篩選</button>
+          <p role="status">符合篩選 {allocations.length} 筆，共 {audit.allocations.length} 筆異動。</p>
+        </>}
+        <button type="button" disabled={loading || !!notice || allocations.length === 0} onClick={() => downloadCsv([
           ['驗收批次編號','分配編號','訂單編號','分配時間（台北時間）','原分配','取消釋回','退回','合格回補'],
-          ...audit.allocations.map(row => [
+          ...allocations.map(row => [
             receiptId,row.reservation_id,row.order_id ?? '',localTime.format(new Date(row.created_at)),
             row.quantity,row.released,row.returned,row.restocked,
           ]),
-        ], `product-stock-audit-${receiptId}.csv`)}>下載庫存異動 CSV</button>
-        <ul aria-label="批次庫存異動">
-          {audit.allocations.map(row => <li key={row.reservation_id}>
+        ], `product-stock-audit-${receiptId}${filtered ? '-filtered' : ''}.csv`)}>
+          {filtered ? '下載篩選後庫存異動 CSV' : '下載庫存異動 CSV'}
+        </button>
+        {allocations.length === 0 ? <p>沒有符合篩選的異動。</p> : <ul aria-label="批次庫存異動">
+          {allocations.map(row => <li key={row.reservation_id}>
             <div>{row.order_id ? '訂單' : '分配'} <code>{row.order_id ?? row.reservation_id}</code></div>
             {row.order_id && <button type="button" onClick={() => { if (row.order_id) onOrder(row.order_id); }}>
               查閱兌換訂單
@@ -94,7 +118,7 @@ export default function ProductBatchStockAudit({receiptId, onOrder}: {
             <time dateTime={row.created_at}>{localTime.format(new Date(row.created_at))}</time>
             {' · '}原分配 {row.quantity} 件 · 取消釋回 {row.released} 件 · 退回 {row.returned} 件 · 合格回補 {row.restocked} 件
           </li>)}
-        </ul>
+        </ul>}
       </>}
     </>}
   </details>;
