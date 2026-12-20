@@ -1470,3 +1470,8 @@
 
 - 管理員可在合併兌換訂單查閱各來源批次的原分配、退回、合格回補與效期，並從企業批次開啟對應的驗收紀錄。已取消的訂單仍可回查來源，原訂單明細保持可查閱。
 - 提交 `ac2658b3bd25cbcb30b9340047e7fbab129e0ba7` 通過 [資料庫 CI #664](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50643043719)、[資料庫 CI #665](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50643048536) 與 [全站 CI #853](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50643048577)。手機隔離驗收確認取消訂單的跨企業來源批次、精確驗收回查與非管理員限制。143 項隔離 Playwright 測試、資料庫重播、應用及備份還原均通過。整體加權工程估算維持 59.05%。
+
+## 2026-12-21 兌換訂單來源批次對帳與匯出
+
+- 管理員可在合併兌換訂單的來源批次明細核對原分配、退回與合格回補合計。CSV 逐批保留訂單、分配與來源批次編號、來源類型、商品、批次標記、效期及數量。
+- 提交 `21e61b6a51cb4fae7c988d45564df2eb3606de40` 通過 [資料庫 CI #667](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50653949259) 與 [全站 CI #855](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50653949208)。手機隔離驗收比對跨兩家企業的分次退件訂單，原分配 3 件、退回 3 件、合格回補 2 件，CSV 逐批數量與畫面相符。143 項隔離 Playwright 測試、資料庫重播、應用與備份還原均通過。整體加權工程估算維持 59.05%。
