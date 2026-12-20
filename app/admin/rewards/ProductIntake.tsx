@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState, type FormEvent, type Ref } from 'react';
 import { downloadCsv } from '../../../lib/download-csv';
 import { getFulfillmentClient } from '../../../lib/reward-fulfillment-api';
 
@@ -40,7 +40,9 @@ const errors: Record<string, string> = {
   product_intake_request_mismatch: '請求與既有驗收紀錄不符，請核對最近批次。',
 };
 
-export default function ProductIntake() {
+export type ProductIntakeHandle = {traceCatalog: (catalogId: string) => void};
+
+export default function ProductIntake({ref}: {ref?: Ref<ProductIntakeHandle>}) {
   const [ready, setReady] = useState(false);
   useEffect(() => { setReady(true); }, []);
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
@@ -70,10 +72,14 @@ export default function ProductIntake() {
     setOffset(nextOffset);
   }
 
-  async function load() {
+  async function readWorkspace() {
     const { data, error } = await getFulfillmentClient().rpc('admin_product_intake_workspace_v2');
     if (error) throw error;
-    const current = data as unknown as Workspace;
+    return data as unknown as Workspace;
+  }
+
+  async function load() {
+    const current = await readWorkspace();
     setWorkspace(current);
     const selectedPlan = current.plans.some(item => item.id === planId) ? planId : '';
     setPlanId(selectedPlan);
@@ -95,6 +101,28 @@ export default function ProductIntake() {
       setBusy(false);
     }
   }
+
+  const heading = useRef<HTMLHeadingElement>(null);
+  useImperativeHandle(ref, () => ({
+    traceCatalog(catalogId) {
+      heading.current?.focus();
+      if (running.current) {
+        setNotice('驗收批次正在讀取，完成後請再試一次。');
+        return;
+      }
+      const criteria = {...emptyFilters, catalogId};
+      void run(async () => {
+        setNotice('');
+        const current = workspace ?? await readWorkspace();
+        await loadReceipts('', 0, '', criteria);
+        setWorkspace(current);
+        setPlanId('');
+        setLookup('');
+        setReceiptId('');
+        setFilters(criteria);
+      }, '無法讀取此目錄草稿的驗收批次，請重試。');
+    },
+  }));
 
   function selectPlan(selectedPlan: string) {
     void run(async () => {
@@ -248,7 +276,7 @@ export default function ProductIntake() {
   }
 
   return <section className="panel" aria-labelledby="enterprise-product-intake" style={{overflowWrap: 'anywhere'}}>
-    <h2 id="enterprise-product-intake">企業商品實體驗收入庫</h2>
+    <h2 ref={heading} id="enterprise-product-intake" tabIndex={-1}>企業商品實體驗收入庫</h2>
     <p>只登錄實際合格的數量，並記下批次、效期及檢查結果。入庫後保留在內部庫存。</p>
     <button type="button" disabled={!ready || busy} onClick={() => void run(async () => {
       await load();

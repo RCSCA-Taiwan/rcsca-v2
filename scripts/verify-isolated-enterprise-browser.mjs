@@ -2737,6 +2737,17 @@ try {
       expect(draftRows.slice(1).map(row=>row[0]).sort()).toEqual(exportAllRows.slice(1,3).map(row=>row[0]).sort());
       expect(draftRows.slice(1).every(row=>row[10]===intakeDraftId)).toBeTruthy();
       console.log('PASS: admin intake traces all matching batches back to one draft and exports the same records');
+      await supplementReviewPage.reload();
+      const catalogPreview=supplementReviewPage.getByRole('region',{name:'可兌換商品目錄預覽',exact:true});
+      await catalogPreview.getByRole('button',{name:'讀取目前庫存',exact:true}).click();
+      const tracedItem=catalogPreview.getByRole('listitem').filter({hasText:freshProductTitle});
+      await tracedItem.getByRole('button',{name:'查閱來源驗收批次',exact:true}).click();
+      await expect(periodIntake.getByRole('heading',{name:'企業商品實體驗收入庫',exact:true})).toBeFocused();
+      await expect(draftLookup).toHaveValue(intakeDraftId);
+      await expect(periodIntake.getByRole('listitem')).toHaveCount(2);
+      await expect(periodIntake.getByText(intakeDraftId,{exact:true})).toHaveCount(2);
+      console.log('PASS: admin catalog preview opens source intake batches on a fresh page without entering identifiers');
+
 
 
 
