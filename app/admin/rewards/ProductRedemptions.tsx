@@ -3,6 +3,7 @@
 import {useEffect, useImperativeHandle, useRef, useState, type Ref} from 'react';
 import {getFulfillmentClient} from '../../../lib/reward-fulfillment-api';
 
+import ProductOrderSourceBatches from './ProductOrderSourceBatches';
 import ProductDeliveryEvents from './ProductDeliveryEvents';
 import ProductDeliveryDetails from './ProductDeliveryDetails';
 import ProductTrackingCorrection from './ProductTrackingCorrection';
@@ -23,7 +24,10 @@ const statusLabels: Record<string, string> = {reserved: '待出貨', dispatched:
 
 export type ProductRedemptionsHandle = {showOrder: (orderId: string) => void};
 
-export default function ProductRedemptions({ref}: {ref?: Ref<ProductRedemptionsHandle>}) {
+export default function ProductRedemptions({ref, onReceipt}: {
+  ref?: Ref<ProductRedemptionsHandle>;
+  onReceipt: (receiptId: string) => void;
+}) {
   const [rows, setRows] = useState<Redemption[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -187,6 +191,7 @@ export default function ProductRedemptions({ref}: {ref?: Ref<ProductRedemptionsH
               tracking={row.tracking_reference} editable={['dispatched', 'delivery_exception'].includes(row.status)}
               refresh={() => refresh()} />
           )}
+          {row.grouped && <ProductOrderSourceBatches key={`sources-${row.status}`} orderId={row.reservation_id} onReceipt={onReceipt} />}
           {row.grouped && row.status !== 'cancelled' && <ProductDeliveryDetails key={row.status} orderId={row.reservation_id} pending={row.status === 'reserved'} />}
           {row.grouped && ['dispatched', 'delivered', 'delivery_exception', 'return_received', 'return_restocked', 'return_refunded', 'return_inspected', 'return_partial', 'return_installment', 'return_complete'].includes(row.status) && (
             <ProductDeliveryEvents key={row.status} orderId={row.reservation_id} status={row.status} refresh={() => refresh()} />

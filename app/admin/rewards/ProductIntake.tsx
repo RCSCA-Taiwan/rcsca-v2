@@ -41,7 +41,10 @@ const errors: Record<string, string> = {
   product_intake_request_mismatch: '請求與既有驗收紀錄不符，請核對最近批次。',
 };
 
-export type ProductIntakeHandle = {traceCatalog: (catalogId: string) => void};
+export type ProductIntakeHandle = {
+  traceCatalog: (catalogId: string) => void;
+  traceReceipt: (receiptId: string) => void;
+};
 
 export default function ProductIntake({ref, onPreview, onOrder}: {
   ref?: Ref<ProductIntakeHandle>;
@@ -109,6 +112,14 @@ export default function ProductIntake({ref, onPreview, onOrder}: {
 
   const heading = useRef<HTMLHeadingElement>(null);
   useImperativeHandle(ref, () => ({
+    traceReceipt(exactReceipt) {
+      heading.current?.focus();
+      if (running.current) {
+        setNotice('驗收批次正在讀取，完成後請再試一次。');
+        return;
+      }
+      lookupReceipt(exactReceipt);
+    },
     traceCatalog(catalogId) {
       heading.current?.focus();
       if (running.current) {
@@ -147,9 +158,16 @@ export default function ProductIntake({ref, onPreview, onOrder}: {
       setNotice('請輸入完整的驗收批次編號。');
       return;
     }
+    lookupReceipt(exactReceipt);
+  }
+
+  function lookupReceipt(exactReceipt: string) {
     void run(async () => {
       setNotice('');
+      const current = workspace ?? await readWorkspace();
       await loadReceipts(planId, 0, exactReceipt);
+      setWorkspace(current);
+      setLookup(exactReceipt);
       setReceiptId(exactReceipt);
     }, '無法查詢驗收批次，請重試。');
   }

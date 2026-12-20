@@ -523,6 +523,12 @@ try {
   expect(sql(`set role authenticated;
     select set_config('request.jwt.claims','{"sub":"${packingMember.id}","role":"authenticated"}',false);
     do $$ begin
+      begin
+        perform public.admin_product_order_source_batches_v2('${packingPartial}');
+        raise exception 'Expected source batch admin_required';
+      exception when raise_exception then
+        if sqlerrm <> 'admin_required' then raise; end if;
+      end;
       perform public.admin_product_batch_stock_audit_v2('${packingItems[0].receipt}');
       raise exception 'Expected admin_required';
     exception when raise_exception then
@@ -541,6 +547,19 @@ try {
   await expect(packingQueue.locator('article')).toHaveCount(1);
   await expect(packingQueue.locator('article')).toContainText('已取消');
   console.log('PASS: admin batch movements open their completed return or cancelled order without clearing the audit');
+  const sourceOrder=packingQueue.locator('article');
+  await sourceOrder.getByText('查看訂單來源批次',{exact:true}).click();
+  await sourceOrder.getByRole('button',{name:'讀取訂單來源批次',exact:true}).click();
+  const sourceBatches=sourceOrder.getByRole('list',{name:'訂單來源批次',exact:true});
+  await expect(sourceBatches.getByRole('listitem')).toHaveCount(2);
+  await sourceBatches.getByRole('listitem').filter({hasText:packingItems[1].batch})
+    .getByRole('button',{name:'查閱來源驗收批次',exact:true}).click();
+  await expect(intakePanel.getByRole('heading',{name:'企業商品實體驗收入庫',exact:true})).toBeFocused();
+  await expect(intakePanel.getByRole('searchbox',{name:'驗收批次編號',exact:true})).toHaveValue(packingItems[1].receipt);
+  await expect(intakePanel.getByRole('listitem').filter({hasText:packingItems[1].receipt})).toBeVisible();
+  await expect(sourceBatches.getByRole('listitem')).toHaveCount(2);
+  console.log('PASS: admin can trace a cancelled order back to the exact enterprise receipt and keep the order open');
+
 
 
   await expect(partialHistory).toContainText('退件已結案，共享點已按原效期退回');
