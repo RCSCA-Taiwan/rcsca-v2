@@ -1455,3 +1455,8 @@
 
 - 管理員可從商品驗收批次查閱原入庫與目前未分配件數，逐筆核對原分配、取消釋回、退回及合格回補，並匯出批次異動 CSV。明細僅提供管理員所需的批次、分配、訂單與數量欄位。
 - 提交 `461b5de9ff0438638a22d13cb3ff17f215461c1d` 通過 [資料庫 CI #657](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50623997631)、[資料庫 CI #658](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50624001548) 與 [全站 CI #847](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50624001478)。手機隔離驗收核對取消釋回與分次退件回補，並驗證 CSV 與一般會員的存取限制。143 項隔離 Playwright 測試、資料庫重播、應用及備份還原均通過。整體加權工程估算維持 59.05%。
+
+## 2026-12-20 驗收批次庫存對帳與差異匯出
+
+- 管理員可在批次異動明細核對原入庫、累計分配、取消釋回與合格回補。畫面將推算未分配件數與目前未分配件數比較，顯示差異方向及件數。對帳 CSV 匯出相同資料。
+- 提交 `ffc4cbd145b668d1280dbfde0d249e7f6e975f0e` 通過 [資料庫 CI #660](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50629438684) 與 [全站 CI #849](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50629438782)。手機隔離驗收核對實際一致的批次及模擬差異的提示與匯出。142 項隔離 Playwright 測試、資料庫重播、應用及備份還原均通過。整體加權工程估算維持 59.05%。
