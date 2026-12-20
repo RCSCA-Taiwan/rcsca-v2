@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useImperativeHandle, useRef, useState, type FormEvent, type Ref } from 'react';
+import ProductBatchStockAudit from './ProductBatchStockAudit';
 import { downloadCsv } from '../../../lib/download-csv';
 import { getFulfillmentClient } from '../../../lib/reward-fulfillment-api';
 
@@ -353,6 +354,7 @@ export default function ProductIntake({ref, onPreview}: {
         {'｜'}{new Date(receipt.verified_at).toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei' })}
         {receipt.expired && <span>｜已過期</span>}
         <div>驗收批次編號 <code>{receipt.id}</code></div>
+        <ProductBatchStockAudit receiptId={receipt.id} />
         {receipt.reference_note && <details>
           <summary>查看驗收紀錄</summary>
           <p style={{whiteSpace: 'pre-wrap', overflowWrap: 'anywhere'}}>{receipt.reference_note}</p>

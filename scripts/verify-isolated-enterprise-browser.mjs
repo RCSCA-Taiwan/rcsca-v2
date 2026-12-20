@@ -484,6 +484,34 @@ try {
     where receipt_id in ('${packingItems[0].receipt}','${packingItems[1].receipt}') order by available_quantity`)).toBe('1\n4');
 
   await packingPage.getByRole('button',{name:'查詢兌換紀錄',exact:true}).click();
+  await intakePanel.getByRole('button',{name:'讀取商品承諾及批次',exact:true}).click();
+  await planSelect.selectOption(packingItems[0].plan);
+  const auditReceiptRow=intakePanel.getByRole('listitem').filter({hasText:packingItems[0].receipt});
+  await auditReceiptRow.getByText('查看批次庫存異動',{exact:true}).click();
+  await auditReceiptRow.getByRole('button',{name:'讀取庫存異動',exact:true}).click();
+  await expect(auditReceiptRow.getByText('原入庫 4 件 · 目前未分配 1 件',{exact:true})).toBeVisible();
+  const adminStockRows=auditReceiptRow.getByRole('list',{name:'批次庫存異動',exact:true}).getByRole('listitem');
+  await expect(adminStockRows.filter({hasText:packingPartial})).toContainText('原分配 2 件 · 取消釋回 0 件 · 退回 2 件 · 合格回補 1 件');
+  await expect(adminStockRows.filter({hasText:packingCancel})).toContainText('取消釋回 2 件');
+  const batchStockDownload=historyAdminPage.waitForEvent('download');
+  await auditReceiptRow.getByRole('button',{name:'下載庫存異動 CSV',exact:true}).click();
+  const batchStockFile=await batchStockDownload;
+  expect(batchStockFile.suggestedFilename()).toBe(`product-stock-audit-${packingItems[0].receipt}.csv`);
+  const batchStockChunks=[];
+  for await(const chunk of await batchStockFile.createReadStream()) batchStockChunks.push(chunk);
+  const batchStockRows=parseCSVMatrix(Buffer.concat(batchStockChunks).toString('utf8').replace(/^\uFEFF/,''));
+  expect(batchStockRows.find(row=>row[2]===packingPartial).slice(4)).toEqual(['2','0','2','1']);
+  expect(sql(`set role authenticated;
+    select set_config('request.jwt.claims','{"sub":"${packingMember.id}","role":"authenticated"}',false);
+    do $$ begin
+      perform public.admin_product_batch_stock_audit_v2('${packingItems[0].receipt}');
+      raise exception 'Expected admin_required';
+    exception when raise_exception then
+      if sqlerrm <> 'admin_required' then raise; end if;
+    end $$;
+    select 'denied';`).split('\n').at(-1)).toBe('denied');
+  console.log('PASS: admin batch stock audit reconciles cancelled allocations and partial restocking with CSV');
+
   await expect(partialHistory).toContainText('退件已結案，共享點已按原效期退回');
   await expect(partialHistory).toContainText('已退回 90 共享點');
   await expect(refundedItems).toContainText('Packing fixture A · 2 件 · 退回 60 共享點');
