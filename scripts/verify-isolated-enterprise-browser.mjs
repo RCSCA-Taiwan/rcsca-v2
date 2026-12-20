@@ -504,8 +504,12 @@ try {
   const movementFilter=auditReceiptRow.getByRole('combobox',{name:'異動類型',exact:true});
   const orderMovementSearch=auditReceiptRow.getByRole('searchbox',{name:'篩選異動的完整訂單編號',exact:true});
   await movementFilter.selectOption('returned-without-restock');
-  await expect(adminStockRows).toHaveCount(1);
-  await expect(adminStockRows.first()).toContainText(packingPartial);
+  const nonRestockedOrders=batchStockRows.slice(1)
+    .filter(row=>Number(row[6])>Number(row[7]))
+    .map(row=>row[2] || row[1]);
+  expect(nonRestockedOrders).toContain(packingPartial);
+  expect(nonRestockedOrders).not.toContain(packingCancel);
+  await expect(adminStockRows.locator('code')).toHaveText(nonRestockedOrders);
   await orderMovementSearch.fill(packingCancel.toUpperCase());
   await expect(auditReceiptRow.getByText('沒有符合篩選的異動。',{exact:true})).toBeVisible();
   const filteredStockButton=auditReceiptRow.getByRole('button',{name:'下載篩選後庫存異動 CSV',exact:true});
