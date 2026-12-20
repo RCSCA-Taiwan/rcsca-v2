@@ -2764,6 +2764,29 @@ try {
       await expect(catalogPreview.getByText(intakeDraftId,{exact:true})).toHaveCount(0);
       await expect(tracedItem).toBeVisible();
       console.log('PASS: admin intake follows a linked batch to its exact catalog availability and restores the full preview');
+      const previewSearch=catalogPreview.getByRole('searchbox',{name:'搜尋已載入的目錄商品',exact:true});
+      await previewSearch.fill('no matching synthetic product');
+      await expect(catalogPreview.getByText('沒有符合搜尋條件的目錄商品。',{exact:true})).toBeVisible();
+      const previewExport=catalogPreview.getByRole('button',{name:'下載顯示的庫存 CSV',exact:true});
+      await expect(previewExport).toHaveCount(0);
+      await previewSearch.fill('standalone product');
+      await expect(catalogPreview.getByText('顯示 1 項商品 · 可用共 2 件',{exact:true})).toBeVisible();
+      await previewSearch.fill(intakeDraftId.toUpperCase());
+      await expect(catalogPreview.getByRole('listitem')).toHaveCount(1);
+      const previewExportEvent=supplementReviewPage.waitForEvent('download');
+      await previewExport.click();
+      const previewFile=await previewExportEvent;
+      expect(previewFile.suggestedFilename()).toBe('product-catalog-preview.csv');
+      const previewChunks=[];
+      for await(const chunk of await previewFile.createReadStream()) previewChunks.push(chunk);
+      expect(parseCSVMatrix(Buffer.concat(previewChunks).toString('utf8').replace(/^\uFEFF/,''))).toEqual([
+        ['目錄草稿編號','商品名稱','每件兌換點數','目前可用件數'],
+        [intakeDraftId,freshProductTitle,(await tracedItem.innerText()).match(/每件 (\d+) 點/)[1],'2'],
+      ]);
+      await catalogPreview.getByRole('button',{name:'清除目錄搜尋',exact:true}).click();
+      await expect(previewSearch).toHaveValue('');
+      console.log('PASS: admin catalog search and CSV agree with the displayed available stock');
+
 
 
 

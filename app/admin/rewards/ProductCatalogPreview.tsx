@@ -1,6 +1,7 @@
 'use client';
 
 import {useImperativeHandle, useRef, useState, type Ref} from 'react';
+import {downloadCsv} from '../../../lib/download-csv';
 import {getFulfillmentClient} from '../../../lib/reward-fulfillment-api';
 
 type Item = {
@@ -20,6 +21,7 @@ export default function ProductCatalogPreview({onTrace, ref}: {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const requestNumber = useRef(0);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -34,6 +36,7 @@ export default function ProductCatalogPreview({onTrace, ref}: {
   async function loadPreview(catalogId: string | null = null) {
     const request = ++requestNumber.current;
     setSelectedId(catalogId);
+    setSearch('');
     setLoading(true);
     setError('');
     setItems(null);
@@ -50,6 +53,12 @@ export default function ProductCatalogPreview({onTrace, ref}: {
     }
   }
 
+  const searchTerm = search.trim().toLocaleLowerCase('zh-TW');
+  const visibleItems = (items ?? []).filter(item =>
+    item.title.toLocaleLowerCase('zh-TW').includes(searchTerm) || item.reward_id === searchTerm
+  );
+  const totalAvailable = visibleItems.reduce((total, item) => total + item.available_quantity, 0);
+
   return (
     <section className="portalCard" aria-labelledby="product-catalog-preview">
       <h2 id="product-catalog-preview" ref={heading} tabIndex={-1}>可兌換商品目錄預覽</h2>
@@ -60,9 +69,24 @@ export default function ProductCatalogPreview({onTrace, ref}: {
       {selectedId && <p>目錄草稿 <code style={{overflowWrap:'anywhere'}}>{selectedId}</code></p>}
       {error && selectedId && <button type="button" onClick={() => void loadPreview(selectedId)}>重試讀取此草稿</button>}
       {items?.length === 0 && <p>{selectedId ? '此草稿目前沒有合格的可兌換庫存。' : '目前沒有合格的可兌換庫存。'}</p>}
-      {items && items.length > 0 && (
+      {!selectedId && !!items?.length && <div>
+        <label htmlFor="product-preview-search">搜尋已載入的目錄商品</label>
+        <input id="product-preview-search" type="search" value={search} onChange={event => setSearch(event.target.value)} />
+        <button type="button" disabled={!search} onClick={() => setSearch('')}>清除目錄搜尋</button>
+      </div>}
+      {!!items?.length && visibleItems.length === 0 && <p role="status">沒有符合搜尋條件的目錄商品。</p>}
+      {visibleItems.length > 0 && <>
+        <p aria-live="polite">顯示 {visibleItems.length} 項商品 · 可用共 {totalAvailable} 件</p>
+        <button type="button" onClick={() => downloadCsv([
+          ['目錄草稿編號','商品名稱','每件兌換點數','目前可用件數'],
+          ...visibleItems.map(item => [item.reward_id,item.title,item.point_cost,item.available_quantity]),
+        ], selectedId ? `product-catalog-preview-${selectedId}.csv` : 'product-catalog-preview.csv')}>
+          下載顯示的庫存 CSV
+        </button>
+      </>}
+      {visibleItems.length > 0 && (
         <ul>
-          {items.map(item => (
+          {visibleItems.map(item => (
             <li key={item.reward_id}>
               {item.title} · 每件 {item.point_cost} 點 · 可用 {item.available_quantity} 件
               <button type="button" onClick={() => onTrace(item.reward_id)}>查閱來源驗收批次</button>
