@@ -18,6 +18,16 @@ type StockAudit = {
   }[];
 };
 
+function reconcileStock(audit: StockAudit) {
+  const totals = audit.allocations.reduce((sum, row) => ({
+    allocated: sum.allocated + row.quantity,
+    released: sum.released + row.released,
+    restocked: sum.restocked + row.restocked,
+  }), {allocated: 0, released: 0, restocked: 0});
+  const expected = audit.received - totals.allocated + totals.released + totals.restocked;
+  return {...totals, expected, difference: audit.available - expected};
+}
+
 const localTime = new Intl.DateTimeFormat('zh-TW', {
   timeZone: 'Asia/Taipei', dateStyle: 'short', timeStyle: 'medium', hourCycle: 'h23',
 });
@@ -42,12 +52,28 @@ export default function ProductBatchStockAudit({receiptId}: {receiptId: string})
     }
   }
 
+  const reconciliation = audit ? reconcileStock(audit) : null;
+  const difference = reconciliation?.difference ?? 0;
+
   return <details>
     <summary>查看批次庫存異動</summary>
     <button type="button" disabled={loading} onClick={() => void load()}>讀取庫存異動</button>
     {notice && <p role="status">{notice}</p>}
-    {audit && <>
+    {audit && reconciliation && <>
       <p>原入庫 {audit.received} 件 · 目前未分配 {audit.available} 件</p>
+      <section aria-label="批次庫存對帳">
+        <p>累計分配 {reconciliation.allocated} 件 · 取消釋回 {reconciliation.released} 件 · 合格回補 {reconciliation.restocked} 件</p>
+        <p>依異動紀錄推算未分配 {reconciliation.expected} 件</p>
+        <p role="status">{difference === 0 ? '推算與目前未分配件數一致。'
+          : `目前未分配比推算${difference > 0 ? '多' : '少'} ${Math.abs(difference)} 件，請核對異動紀錄。`}</p>
+        <button type="button" disabled={loading} onClick={() => downloadCsv([
+          ['驗收批次編號','原入庫件數','累計分配件數','取消釋回件數','合格回補件數',
+            '推算未分配件數','目前未分配件數','差異方向','差異件數'],
+          [receiptId,audit.received,reconciliation.allocated,reconciliation.released,reconciliation.restocked,
+            reconciliation.expected,audit.available,difference === 0 ? '一致' : difference > 0 ? '目前較多' : '目前較少',
+            Math.abs(difference)],
+        ], `product-stock-reconciliation-${receiptId}.csv`)}>下載批次對帳 CSV</button>
+      </section>
       {audit.allocations.length === 0 ? <p>此批次尚無分配紀錄。</p> : <>
         <button type="button" disabled={loading} onClick={() => downloadCsv([
           ['驗收批次編號','分配編號','訂單編號','分配時間（台北時間）','原分配','取消釋回','退回','合格回補'],

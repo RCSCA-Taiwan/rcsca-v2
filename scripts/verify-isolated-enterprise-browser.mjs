@@ -501,6 +501,25 @@ try {
   for await(const chunk of await batchStockFile.createReadStream()) batchStockChunks.push(chunk);
   const batchStockRows=parseCSVMatrix(Buffer.concat(batchStockChunks).toString('utf8').replace(/^\uFEFF/,''));
   expect(batchStockRows.find(row=>row[2]===packingPartial).slice(4)).toEqual(['2','0','2','1']);
+  const stockReconciliation=auditReceiptRow.getByRole('region',{name:'批次庫存對帳',exact:true});
+  await expect(stockReconciliation.getByText('依異動紀錄推算未分配 1 件',{exact:true})).toBeVisible();
+  await expect(stockReconciliation.getByRole('status')).toHaveText('推算與目前未分配件數一致。');
+  await historyAdminPage.route('**/rest/v1/rpc/admin_product_batch_stock_audit_v2',async route=>{
+    const response=await route.fetch();
+    const data=await response.json();
+    await route.fulfill({response,json:{...data,available:2}});
+  },{times:1});
+  await auditReceiptRow.getByRole('button',{name:'讀取庫存異動',exact:true}).click();
+  await expect(stockReconciliation.getByRole('status')).toHaveText('目前未分配比推算多 1 件，請核對異動紀錄。');
+  const stockReconciliationDownload=historyAdminPage.waitForEvent('download');
+  await stockReconciliation.getByRole('button',{name:'下載批次對帳 CSV',exact:true}).click();
+  const stockReconciliationFile=await stockReconciliationDownload;
+  const stockReconciliationChunks=[];
+  for await(const chunk of await stockReconciliationFile.createReadStream()) stockReconciliationChunks.push(chunk);
+  const stockReconciliationRows=parseCSVMatrix(Buffer.concat(stockReconciliationChunks).toString('utf8').replace(/^\uFEFF/,''));
+  expect(stockReconciliationRows[1].slice(-4)).toEqual(['1','2','目前較多','1']);
+  console.log('PASS: admin batch reconciliation compares recorded stock with movements and exports differences');
+
   expect(sql(`set role authenticated;
     select set_config('request.jwt.claims','{"sub":"${packingMember.id}","role":"authenticated"}',false);
     do $$ begin
