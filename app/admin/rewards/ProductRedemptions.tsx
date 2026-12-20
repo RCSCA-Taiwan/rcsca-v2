@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useImperativeHandle, useRef, useState, type Ref} from 'react';
 import {getFulfillmentClient} from '../../../lib/reward-fulfillment-api';
 
 import ProductDeliveryEvents from './ProductDeliveryEvents';
@@ -21,7 +21,9 @@ type Redemption = {
 
 const statusLabels: Record<string, string> = {reserved: '待出貨', dispatched: '已出貨', delivered: '已確認送達', cancelled: '已取消', delivery_exception: '配送異常', return_received: '已收回退件，待驗收', return_restocked: '退件結案，已回補庫存及共享點', return_refunded: '退件結案，已退回共享點，未回補庫存', return_inspected: '退件結案，已按驗收結果回補', return_partial: '部分退件已結案', return_installment: '分次退件處理中', return_complete: '退件全部結案'};
 
-export default function ProductRedemptions() {
+export type ProductRedemptionsHandle = {showOrder: (orderId: string) => void};
+
+export default function ProductRedemptions({ref}: {ref?: Ref<ProductRedemptionsHandle>}) {
   const [rows, setRows] = useState<Redemption[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -29,7 +31,7 @@ export default function ProductRedemptions() {
 
   const [filter, setFilter] = useState('all');
   const [lookup, setLookup] = useState('');
-  const query = useRef({filter: 'all', lookup: '', page: 0});
+  const query = useRef<{filter: string; lookup: string; page: number; exactOrder?: boolean}>({filter: 'all', lookup: '', page: 0});
   const [page, setPage] = useState(0);
   const [hasNext, setHasNext] = useState(false);
   const [workload, setWorkload] = useState<{
@@ -37,6 +39,7 @@ export default function ProductRedemptions() {
   } | null>(null);
   const [loading, setLoading] = useState(false);
   const request = useRef(0);
+  const heading = useRef<HTMLHeadingElement>(null);
 
   async function refresh(next = query.current) {
     const version = ++request.current;
@@ -53,7 +56,7 @@ export default function ProductRedemptions() {
       ]);
       if (version !== request.current) return;
       if (individual?.error || grouped.error) throw individual?.error ?? grouped.error;
-      const orders = grouped.data ?? [];
+      const orders = (grouped.data ?? []).filter(row => !next.exactOrder || row.reservation_id === next.lookup);
       if (!orders.length && next.page > 0) {
         await refresh({...next, page: next.page - 1});
         return;
@@ -79,6 +82,24 @@ export default function ProductRedemptions() {
     setMessage('');
     void refresh({filter: nextFilter, lookup: '', page: 0});
   }
+
+  useImperativeHandle(ref, () => ({
+    showOrder(orderId) {
+      heading.current?.focus();
+      if (busy) {
+        setMessage('兌換資料正在更新，請稍後再查詢訂單。');
+        return;
+      }
+      setFilter('all');
+      setLookup(orderId);
+      setMessage('');
+      setRows([]);
+      setLoaded(false);
+      setPage(0);
+      setHasNext(false);
+      void refresh({filter: 'all', lookup: orderId, page: 0, exactOrder: true});
+    },
+  }));
 
   async function update(row: Redemption, action: 'dispatch' | 'cancel', tracking: string | null) {
     if (busy) return;
@@ -108,7 +129,7 @@ export default function ProductRedemptions() {
 
   return (
     <section className="portalCard" aria-labelledby="enterprise-product-redemptions" style={{overflowWrap: 'anywhere'}}>
-      <h2 id="enterprise-product-redemptions">企業商品兌換</h2>
+      <h2 id="enterprise-product-redemptions" ref={heading} tabIndex={-1}>企業商品兌換</h2>
       {workload && (
         <dl aria-label="合併兌換待辦總數">
           {([

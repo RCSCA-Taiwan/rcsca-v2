@@ -530,6 +530,18 @@ try {
     end $$;
     select 'denied';`).split('\n').at(-1)).toBe('denied');
   console.log('PASS: admin batch stock audit reconciles cancelled allocations and partial restocking with CSV');
+  await adminStockRows.filter({hasText:packingPartial}).getByRole('button',{name:'查閱兌換訂單',exact:true}).click();
+  await expect(packingQueue.getByRole('heading',{name:'企業商品兌換',exact:true})).toBeFocused();
+  await expect(packingQueue.getByRole('textbox',{name:'合併兌換編號或物流單號',exact:true})).toHaveValue(packingPartial);
+  await expect(packingQueue.getByRole('combobox',{name:'處理狀態',exact:true})).toHaveValue('all');
+  await expect(packingQueue.locator('article')).toHaveCount(1);
+  await expect(packingQueue.locator('article')).toContainText('退件全部結案');
+  await expect(stockReconciliation.getByRole('status')).toContainText('多 1 件');
+  await adminStockRows.filter({hasText:packingCancel}).getByRole('button',{name:'查閱兌換訂單',exact:true}).click();
+  await expect(packingQueue.locator('article')).toHaveCount(1);
+  await expect(packingQueue.locator('article')).toContainText('已取消');
+  console.log('PASS: admin batch movements open their completed return or cancelled order without clearing the audit');
+
 
   await expect(partialHistory).toContainText('退件已結案，共享點已按原效期退回');
   await expect(partialHistory).toContainText('已退回 90 共享點');

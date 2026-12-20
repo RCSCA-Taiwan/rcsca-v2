@@ -32,7 +32,10 @@ const localTime = new Intl.DateTimeFormat('zh-TW', {
   timeZone: 'Asia/Taipei', dateStyle: 'short', timeStyle: 'medium', hourCycle: 'h23',
 });
 
-export default function ProductBatchStockAudit({receiptId}: {receiptId: string}) {
+export default function ProductBatchStockAudit({receiptId, onOrder}: {
+  receiptId: string;
+  onOrder: (orderId: string) => void;
+}) {
   const [audit, setAudit] = useState<StockAudit | null>(null);
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState('');
@@ -85,6 +88,9 @@ export default function ProductBatchStockAudit({receiptId}: {receiptId: string})
         <ul aria-label="批次庫存異動">
           {audit.allocations.map(row => <li key={row.reservation_id}>
             <div>{row.order_id ? '訂單' : '分配'} <code>{row.order_id ?? row.reservation_id}</code></div>
+            {row.order_id && <button type="button" onClick={() => { if (row.order_id) onOrder(row.order_id); }}>
+              查閱兌換訂單
+            </button>}
             <time dateTime={row.created_at}>{localTime.format(new Date(row.created_at))}</time>
             {' · '}原分配 {row.quantity} 件 · 取消釋回 {row.released} 件 · 退回 {row.returned} 件 · 合格回補 {row.restocked} 件
           </li>)}

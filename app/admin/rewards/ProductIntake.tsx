@@ -43,9 +43,10 @@ const errors: Record<string, string> = {
 
 export type ProductIntakeHandle = {traceCatalog: (catalogId: string) => void};
 
-export default function ProductIntake({ref, onPreview}: {
+export default function ProductIntake({ref, onPreview, onOrder}: {
   ref?: Ref<ProductIntakeHandle>;
   onPreview: (catalogId: string) => void;
+  onOrder: (orderId: string) => void;
 }) {
   const [ready, setReady] = useState(false);
   useEffect(() => { setReady(true); }, []);
@@ -354,7 +355,7 @@ export default function ProductIntake({ref, onPreview}: {
         {'｜'}{new Date(receipt.verified_at).toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei' })}
         {receipt.expired && <span>｜已過期</span>}
         <div>驗收批次編號 <code>{receipt.id}</code></div>
-        <ProductBatchStockAudit receiptId={receipt.id} />
+        <ProductBatchStockAudit receiptId={receipt.id} onOrder={onOrder} />
         {receipt.reference_note && <details>
           <summary>查看驗收紀錄</summary>
           <p style={{whiteSpace: 'pre-wrap', overflowWrap: 'anywhere'}}>{receipt.reference_note}</p>
