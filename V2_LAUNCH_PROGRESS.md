@@ -1440,3 +1440,8 @@
 
 - 管理員可在已載入的目錄預覽用商品名稱或完整草稿編號搜尋。畫面顯示符合條件的品項數及可用件數總計，CSV 匯出相同結果，包含草稿編號、商品名稱、每件點數與目前可用件數。
 - 提交 `014e5a3af8eaaa29baa38564ac8437a3feb1118e` 通過 [資料庫 CI #649](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50603403679) 與 [全站 CI #841 第二次執行](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50603403718/attempts/2)。首次全站執行在既有的送審後清單更新失敗情境未取得預期提示，重跑後包含本輪搜尋與匯出在內的 143 項隔離 Playwright 測試全部通過。整體加權工程估算維持 59.05%。
+
+## 2026-12-20 在資料庫搜尋完整管理端商品目錄
+
+- 管理員可依商品名稱或完整草稿編號查詢所有符合可兌換資格的品項。資料庫按字面比對名稱，將同一次查詢的結果用於畫面、庫存小計與 CSV，沿用既有管理員權限。
+- 提交 `489c44400615ad0f50c41cb8048adb2acf0f186a` 通過 [資料庫 CI #651](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50609356746)、[資料庫 CI #652](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50609361092) 與 [全站 CI #843](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50609361104)。手機隔離驗收確認名稱、草稿編號、百分號字面比對及 CSV 結果一致。141 項隔離 Playwright 測試、資料庫重播、應用及備份還原均通過。整體加權工程估算維持 59.05%。
