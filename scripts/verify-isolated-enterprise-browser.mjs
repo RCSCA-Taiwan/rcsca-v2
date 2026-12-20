@@ -559,6 +559,27 @@ try {
   await expect(intakePanel.getByRole('listitem').filter({hasText:packingItems[1].receipt})).toBeVisible();
   await expect(sourceBatches.getByRole('listitem')).toHaveCount(2);
   console.log('PASS: admin can trace a cancelled order back to the exact enterprise receipt and keep the order open');
+  const sourceOrderLookup=packingQueue.getByRole('textbox',{name:'合併兌換編號或物流單號',exact:true});
+  await sourceOrderLookup.fill(packingPartial);
+  await packingQueue.getByRole('button',{name:'查詢商品兌換',exact:true}).click();
+  const returnedSourceOrder=packingQueue.locator('article').filter({hasText:packingPartial});
+  await returnedSourceOrder.getByText('查看訂單來源批次',{exact:true}).click();
+  await returnedSourceOrder.getByRole('button',{name:'讀取訂單來源批次',exact:true}).click();
+  await expect(returnedSourceOrder.getByText('原分配共 3 件 · 退回共 3 件 · 合格回補共 2 件',{exact:true})).toBeVisible();
+  const sourceExportEvent=historyAdminPage.waitForEvent('download');
+  await returnedSourceOrder.getByRole('button',{name:'下載訂單來源批次 CSV',exact:true}).click();
+  const sourceExportFile=await sourceExportEvent;
+  expect(sourceExportFile.suggestedFilename()).toBe(`product-order-source-batches-${packingPartial}.csv`);
+  const sourceExportChunks=[];
+  for await(const chunk of await sourceExportFile.createReadStream()) sourceExportChunks.push(chunk);
+  const sourceExportRows=parseCSVMatrix(Buffer.concat(sourceExportChunks).toString('utf8').replace(/^\uFEFF/,''));
+  expect(sourceExportRows[0]).toEqual(['訂單編號','分配編號','來源類型','來源批次編號','商品名稱','批次標記','批次效期','原分配件數','退回件數','合格回補件數']);
+  expect(sourceExportRows.slice(1).map(row=>[row[0],row[2],row[3],...row.slice(-3)])).toEqual([
+    [packingPartial,'企業共享品',packingItems[0].receipt,'2','2','1'],
+    [packingPartial,'企業共享品',packingItems[1].receipt,'1','1','1'],
+  ]);
+  console.log('PASS: order source batch CSV matches original allocation, returned and restocked totals for two enterprises');
+
 
 
 
