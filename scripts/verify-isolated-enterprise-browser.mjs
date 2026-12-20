@@ -2747,6 +2747,24 @@ try {
       await expect(periodIntake.getByRole('listitem')).toHaveCount(2);
       await expect(periodIntake.getByText(intakeDraftId,{exact:true})).toHaveCount(2);
       console.log('PASS: admin catalog preview opens source intake batches on a fresh page without entering identifiers');
+      const followDraft=periodIntake.getByRole('listitem')
+        .filter({hasText:exportAllRows[1][0]})
+        .getByRole('button',{name:'查閱此草稿的可兌換庫存',exact:true});
+      await supplementReviewPage.route('**/rest/v1/rpc/admin_preview_enterprise_product_catalog_v2*',
+        route=>route.fulfill({status:503,json:{message:'Synthetic catalog preview error'}}),{times:1});
+      await followDraft.click();
+      await expect(catalogPreview.getByRole('heading')).toBeFocused();
+      await expect(catalogPreview.getByRole('alert')).toContainText('無法讀取商品目錄');
+      await catalogPreview.getByRole('button',{name:'重試讀取此草稿',exact:true}).click();
+      await expect(catalogPreview.getByText(intakeDraftId,{exact:true})).toBeVisible();
+      await expect(catalogPreview.getByRole('listitem')).toHaveCount(1);
+      await expect(catalogPreview.getByRole('listitem')).toContainText(freshProductTitle);
+      await expect(catalogPreview.getByRole('listitem')).toContainText('可用 2 件');
+      await catalogPreview.getByRole('button',{name:'讀取目前庫存',exact:true}).click();
+      await expect(catalogPreview.getByText(intakeDraftId,{exact:true})).toHaveCount(0);
+      await expect(tracedItem).toBeVisible();
+      console.log('PASS: admin intake follows a linked batch to its exact catalog availability and restores the full preview');
+
 
 
 

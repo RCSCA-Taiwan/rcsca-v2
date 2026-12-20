@@ -42,7 +42,10 @@ const errors: Record<string, string> = {
 
 export type ProductIntakeHandle = {traceCatalog: (catalogId: string) => void};
 
-export default function ProductIntake({ref}: {ref?: Ref<ProductIntakeHandle>}) {
+export default function ProductIntake({ref, onPreview}: {
+  ref?: Ref<ProductIntakeHandle>;
+  onPreview: (catalogId: string) => void;
+}) {
   const [ready, setReady] = useState(false);
   useEffect(() => { setReady(true); }, []);
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
@@ -354,7 +357,9 @@ export default function ProductIntake({ref}: {ref?: Ref<ProductIntakeHandle>}) {
           <summary>查看驗收紀錄</summary>
           <p style={{whiteSpace: 'pre-wrap', overflowWrap: 'anywhere'}}>{receipt.reference_note}</p>
         </details>}
-        {receipt.catalog_draft_id ? <div>已連結目錄草稿 <code>{receipt.catalog_draft_id}</code></div> : !receipt.expired &&
+        {receipt.catalog_draft_id ? <div>已連結目錄草稿 <code>{receipt.catalog_draft_id}</code>
+          <button type="button" disabled={busy} onClick={() => { if (receipt.catalog_draft_id) onPreview(receipt.catalog_draft_id); }}>查閱此草稿的可兌換庫存</button>
+        </div> : !receipt.expired &&
           <button type="button" disabled={busy} onClick={() => linkBatch(receipt.id)}>連結至目錄草稿</button>}
 
       </li>)}</ul>
