@@ -22,7 +22,9 @@ export default function ProductCatalogPreview({onTrace, ref}: {
   const [error, setError] = useState('');
 
   const [search, setSearch] = useState('');
-  const [appliedSearch, setAppliedSearch] = useState('');
+  const [minAvailable, setMinAvailable] = useState('');
+  const [maxPoints, setMaxPoints] = useState('');
+  const [hasFilters, setHasFilters] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const requestNumber = useRef(0);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -34,17 +36,20 @@ export default function ProductCatalogPreview({onTrace, ref}: {
     },
   }));
 
-  async function loadPreview(catalogId: string | null = null, term = '') {
+  async function loadPreview(catalogId: string | null = null, term = '', minimum = '', maximum = '') {
     const request = ++requestNumber.current;
     setSelectedId(catalogId);
     setSearch(term);
-    setAppliedSearch(term);
+    setMinAvailable(minimum);
+    setMaxPoints(maximum);
+    setHasFilters(Boolean(term || minimum || maximum));
     setLoading(true);
     setError('');
     setItems(null);
     try {
-      const result = await getFulfillmentClient().rpc('admin_search_enterprise_product_catalog_v2', {
+      const result = await getFulfillmentClient().rpc('admin_search_enterprise_product_catalog_v3', {
         p_search: term || null, p_reward: catalogId,
+        p_min_available: minimum ? Number(minimum) : null, p_max_points: maximum ? Number(maximum) : null,
       });
       if (request !== requestNumber.current) return;
       if (result.error) throw result.error;
@@ -58,7 +63,7 @@ export default function ProductCatalogPreview({onTrace, ref}: {
 
   function searchPreview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void loadPreview(null, search.trim());
+    void loadPreview(null, search.trim(), minAvailable, maxPoints);
   }
 
   const visibleItems = items ?? [];
@@ -75,13 +80,19 @@ export default function ProductCatalogPreview({onTrace, ref}: {
       {error && selectedId && <button type="button" onClick={() => void loadPreview(selectedId)}>重試讀取此草稿</button>}
       {items?.length === 0 && <p role="status">{selectedId
         ? '此草稿目前沒有合格的可兌換庫存。'
-        : appliedSearch ? '沒有符合搜尋條件的目錄商品。' : '目前沒有合格的可兌換庫存。'}</p>}
+        : hasFilters ? '沒有符合搜尋條件的目錄商品。' : '目前沒有合格的可兌換庫存。'}</p>}
       {!selectedId && <form onSubmit={searchPreview}>
         <label htmlFor="product-preview-search">搜尋目錄商品</label>
         <input id="product-preview-search" type="search" value={search} disabled={loading}
           onChange={event => setSearch(event.target.value)} />
+        <label htmlFor="product-preview-min-available">最低可用件數</label>
+        <input id="product-preview-min-available" type="number" min="0" max="2147483647" step="1" value={minAvailable}
+          disabled={loading} onChange={event => setMinAvailable(event.target.value)} />
+        <label htmlFor="product-preview-max-points">每件最高兌換點數</label>
+        <input id="product-preview-max-points" type="number" min="0" max="2147483647" step="1" value={maxPoints}
+          disabled={loading} onChange={event => setMaxPoints(event.target.value)} />
         <button type="submit" disabled={loading}>搜尋庫存</button>
-        <button type="button" disabled={loading || (!search && !appliedSearch)}
+        <button type="button" disabled={loading || (!search && !minAvailable && !maxPoints && !hasFilters)}
           onClick={() => void loadPreview()}>清除目錄搜尋</button>
       </form>}
       {visibleItems.length > 0 && <>

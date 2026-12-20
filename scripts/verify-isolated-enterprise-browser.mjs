@@ -2750,7 +2750,7 @@ try {
       const followDraft=periodIntake.getByRole('listitem')
         .filter({hasText:exportAllRows[1][0]})
         .getByRole('button',{name:'查閱此草稿的可兌換庫存',exact:true});
-      await supplementReviewPage.route('**/rest/v1/rpc/admin_search_enterprise_product_catalog_v2',
+      await supplementReviewPage.route('**/rest/v1/rpc/admin_search_enterprise_product_catalog_v3',
         route=>route.fulfill({status:503,json:{message:'Synthetic catalog preview error'}}),{times:1});
       await followDraft.click();
       await expect(catalogPreview.getByRole('heading')).toBeFocused();
@@ -2777,6 +2777,19 @@ try {
       await previewSearch.fill(intakeDraftId.toUpperCase());
       await runPreviewSearch.click();
       await expect(catalogPreview.getByRole('listitem')).toHaveCount(1);
+      const minPreviewStock=catalogPreview.getByLabel('最低可用件數',{exact:true});
+      const maxPreviewPoints=catalogPreview.getByLabel('每件最高兌換點數',{exact:true});
+      const previewPointCost=(await tracedItem.innerText()).match(/每件 (\d+) 點/)[1];
+      await minPreviewStock.fill('3');
+      await runPreviewSearch.click();
+      await expect(catalogPreview.getByText('沒有符合搜尋條件的目錄商品。',{exact:true})).toBeVisible();
+      await minPreviewStock.fill('2');
+      await maxPreviewPoints.fill(String(Number(previewPointCost)-1));
+      await runPreviewSearch.click();
+      await expect(catalogPreview.getByText('沒有符合搜尋條件的目錄商品。',{exact:true})).toBeVisible();
+      await maxPreviewPoints.fill(previewPointCost);
+      await runPreviewSearch.click();
+      await expect(catalogPreview.getByText('顯示 1 項商品 · 可用共 2 件',{exact:true})).toBeVisible();
       const previewExportEvent=supplementReviewPage.waitForEvent('download');
       await previewExport.click();
       const previewFile=await previewExportEvent;
@@ -2785,11 +2798,13 @@ try {
       for await(const chunk of await previewFile.createReadStream()) previewChunks.push(chunk);
       expect(parseCSVMatrix(Buffer.concat(previewChunks).toString('utf8').replace(/^\uFEFF/,''))).toEqual([
         ['目錄草稿編號','商品名稱','每件兌換點數','目前可用件數'],
-        [intakeDraftId,freshProductTitle,(await tracedItem.innerText()).match(/每件 (\d+) 點/)[1],'2'],
+        [intakeDraftId,freshProductTitle,previewPointCost,'2'],
       ]);
       await catalogPreview.getByRole('button',{name:'清除目錄搜尋',exact:true}).click();
       await expect(previewSearch).toHaveValue('');
-      console.log('PASS: server catalog search treats percent literally and exports exact matching available stock');
+      await expect(minPreviewStock).toHaveValue('');
+      await expect(maxPreviewPoints).toHaveValue('');
+      console.log('PASS: catalog stock and point limits are inclusive and share the exact filtered CSV');
 
 
 
