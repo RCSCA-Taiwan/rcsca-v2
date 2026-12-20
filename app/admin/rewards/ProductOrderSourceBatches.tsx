@@ -14,6 +14,7 @@ type Batch = {
   quantity: number;
   returned: number;
   restocked: number;
+  released: number;
 };
 
 const sourceLabel = (source: string) => source === 'enterprise' ? '企業共享品' : '會員共享品';
@@ -30,7 +31,7 @@ export default function ProductOrderSourceBatches({orderId, onReceipt}: {
     setLoading(true);
     setFailed(false);
     try {
-      const {data, error} = await getFulfillmentClient().rpc('admin_product_order_source_batches_v2', {p_order: orderId});
+      const {data, error} = await getFulfillmentClient().rpc('admin_product_order_source_batches_v3', {p_order: orderId});
       if (error) throw error;
       setRows(data ?? []);
     } catch {
@@ -44,15 +45,16 @@ export default function ProductOrderSourceBatches({orderId, onReceipt}: {
     allocated: total.allocated + row.quantity,
     returned: total.returned + row.returned,
     restocked: total.restocked + row.restocked,
-  }), {allocated: 0, returned: 0, restocked: 0});
+    released: total.released + row.released,
+  }), {allocated: 0, returned: 0, restocked: 0, released: 0});
 
   function exportSourceBatches() {
     if (!rows?.length) return;
     downloadCsv([
-      ['訂單編號','分配編號','來源類型','來源批次編號','商品名稱','批次標記','批次效期','原分配件數','退回件數','合格回補件數'],
+      ['訂單編號','分配編號','來源類型','來源批次編號','商品名稱','批次標記','批次效期','原分配件數','退回件數','合格回補件數','取消釋回件數'],
       ...rows.map(row => [
         orderId,row.reservation_id,sourceLabel(row.batch_source),row.batch_id,row.title,
-        row.batch ?? '',row.expires_on ?? '',row.quantity,row.returned,row.restocked,
+        row.batch ?? '',row.expires_on ?? '',row.quantity,row.returned,row.restocked,row.released,
       ]),
     ], `product-order-source-batches-${orderId}.csv`);
   }
@@ -63,13 +65,13 @@ export default function ProductOrderSourceBatches({orderId, onReceipt}: {
     {failed && <p role="status">暫時無法讀取訂單來源批次，請重試。</p>}
     {rows?.length === 0 && <p>此訂單沒有來源批次紀錄。</p>}
     {!!rows?.length && totals && <>
-      <p aria-live="polite">原分配共 {totals.allocated} 件 · 退回共 {totals.returned} 件 · 合格回補共 {totals.restocked} 件</p>
+      <p aria-live="polite">原分配共 {totals.allocated} 件 · 退回共 {totals.returned} 件 · 合格回補共 {totals.restocked} 件 · 取消釋回共 {totals.released} 件</p>
       <button type="button" disabled={loading || failed} onClick={exportSourceBatches}>下載訂單來源批次 CSV</button>
       <ul aria-label="訂單來源批次">
       {rows.map(row => <li key={`${row.reservation_id}-${row.batch_source}-${row.batch_id}`}>
         <strong>{row.title}</strong>
         <p>{sourceLabel(row.batch_source)} · 批次 {row.batch ?? '未標示'}</p>
-        <p>原分配 {row.quantity} 件 · 退回 {row.returned} 件 · 合格回補 {row.restocked} 件</p>
+        <p>原分配 {row.quantity} 件 · 退回 {row.returned} 件 · 合格回補 {row.restocked} 件 · 取消釋回 {row.released} 件</p>
         {row.expires_on && <p>批次效期 <time dateTime={row.expires_on}>{row.expires_on}</time></p>}
         {row.batch_source === 'enterprise' && <button type="button" onClick={() => onReceipt(row.batch_id)}>查閱來源驗收批次</button>}
       </li>)}
