@@ -257,6 +257,19 @@ try {
   await expect(dispatchCard).toContainText('物流單號 00012346');
   await dispatchCard.getByText('物流單號更正紀錄',{exact:true}).click();
   await expect(dispatchCard).toContainText('00012345 → 00012346 · 核對託運單');
+  const trackingExport=historyAdminPage.waitForEvent('download');
+  await dispatchCard.getByRole('button',{name:'下載物流單號更正 CSV',exact:true}).click();
+  const trackingFile=await trackingExport;
+  expect(trackingFile.suggestedFilename()).toBe(`product-tracking-corrections-${packingDispatch}.csv`);
+  const trackingChunks=[];
+  for await(const chunk of await trackingFile.createReadStream()) trackingChunks.push(chunk);
+  const trackingRows=parseCSVMatrix(Buffer.concat(trackingChunks).toString('utf8').replace(/^\uFEFF/,''));
+  expect(trackingRows).toHaveLength(2);
+  expect(trackingRows[1][0]).toBe(packingDispatch);
+  expect(trackingRows[1][1]).toMatch(/^[0-9a-f-]{36}$/i);
+  expect(trackingRows[1].slice(2,5)).toEqual(['00012345','00012346','核對託運單']);
+  expect(trackingRows[1][5]).toBeTruthy();
+
   await expect(dispatchCard.getByRole('heading',{name:'揀貨明細'})).toHaveCount(0);
   await expect(dispatchCard.getByRole('button',{name:'取消兌換',exact:true})).toHaveCount(0);
 

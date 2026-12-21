@@ -1,9 +1,14 @@
 'use client';
 
 import {useRef, useState} from 'react';
+import {downloadCsv} from '../../../lib/download-csv';
 import {getFulfillmentClient} from '../../../lib/reward-fulfillment-api';
 
 type Correction = {operation_id: string; previous_tracking: string; new_tracking: string; reason: string; created_at: string};
+
+const correctionTime = new Intl.DateTimeFormat('zh-TW', {
+  timeZone: 'Asia/Taipei', dateStyle: 'short', timeStyle: 'medium', hourCycle: 'h23',
+});
 
 export default function ProductTrackingCorrection({orderId, tracking, editable, refresh}: {
   orderId: string;
@@ -12,17 +17,27 @@ export default function ProductTrackingCorrection({orderId, tracking, editable, 
   refresh: () => Promise<void>;
 }) {
   const [history, setHistory] = useState<Correction[] | null>(null);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [historyError, setHistoryError] = useState(false);
+  const readingHistory = useRef(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const request = useRef<{id: string; tracking: string; reason: string} | null>(null);
 
   async function load() {
+    if (readingHistory.current) return;
+    readingHistory.current = true;
+    setLoadingHistory(true);
+    setHistoryError(false);
     try {
       const {data, error} = await getFulfillmentClient().rpc('admin_product_tracking_corrections_v2', {p_order: orderId});
       if (error) throw error;
       setHistory(data ?? []);
     } catch {
-      setMessage('無法讀取物流單號更正紀錄。');
+      setHistoryError(true);
+    } finally {
+      readingHistory.current = false;
+      setLoadingHistory(false);
     }
   }
 
@@ -70,10 +85,17 @@ export default function ProductTrackingCorrection({orderId, tracking, editable, 
         </form>
       )}
       {message && <p role="status">{message}</p>}
+      {historyError && <p role="status">無法讀取物流單號更正紀錄。</p>}
+      <button type="button" disabled={loadingHistory || busy} onClick={() => void load()}>重新讀取更正紀錄</button>
+      {!!history?.length && <button type="button" disabled={loadingHistory || historyError || busy} onClick={() => downloadCsv([
+        ['訂單編號','更正操作編號','原物流單號','更正後物流單號','更正原因','更正時間（台北時間）'],
+        ...history.map(item => [orderId, item.operation_id, item.previous_tracking, item.new_tracking,
+          item.reason, correctionTime.format(new Date(item.created_at))]),
+      ], `product-tracking-corrections-${orderId}.csv`)}>下載物流單號更正 CSV</button>}
       {history?.length === 0 && <p>目前沒有更正紀錄。</p>}
       {!!history?.length && <ul>{history.map(item => (
         <li key={item.operation_id}>
-          {new Date(item.created_at).toLocaleString('zh-TW', {timeZone: 'Asia/Taipei'})} · {item.previous_tracking} → {item.new_tracking} · {item.reason}
+          {correctionTime.format(new Date(item.created_at))} · {item.previous_tracking} → {item.new_tracking} · {item.reason}
         </li>
       ))}</ul>}
     </details>
