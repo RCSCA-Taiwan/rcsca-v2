@@ -1500,3 +1500,8 @@
 
 - 從兌換訂單開啟來源批次時，系統自動讀取並顯示該筆訂單的異動。重設篩選後再次開啟同一來源，會重新套用訂單編號。
 - 提交 `403337a1c0651d0d8ec3ab5f0bb41cf1ef6f2f5a` 通過 [資料庫 CI #679](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50726658696) 與 [全站 CI #866](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50726658735)。手機隔離驗收涵蓋自動讀取、重設與同一來源再次查閱。整體加權工程估算維持 59.05%。
+
+## 2026-12-21 驗收批次異動篩選小計
+
+- 管理員可核對符合篩選條件的原分配、取消釋回、退回、合格回補及退回未回補小計。全批次對帳仍涵蓋所有異動。
+- 提交 `8359fda67990b21abd6f629a09b1401f6dfe1be8` 通過 [資料庫 CI #681](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50733416915) 與 [全站 CI #868](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50733417085)。手機隔離驗收確認取消釋回 2 件與 CSV 相符，無結果或重設時不顯示篩選小計。整體加權工程估算維持 59.05%。
