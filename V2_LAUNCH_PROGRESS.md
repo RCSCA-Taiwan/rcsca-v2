@@ -1525,3 +1525,8 @@
 
 - 管理員可用台北時間的紀錄起迄日搭配事件狀態查詢與匯出。日期顛倒會停用匯出，重設後恢復全部紀錄。
 - 提交 `4e6dba556e0c8899c4b24bb7b6c531991e7086a4` 通過 [資料庫 CI #689](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50853816992) 與 [全站 CI #876](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50853817044)。手機隔離驗收涵蓋同日起迄、事件狀態組合、日期順序錯誤與重設。整體加權工程估算維持 59.05%。
+
+## 2026-12-22 依配送事件編號回查與匯出
+
+- 管理員可從配送與退件紀錄查看完整事件編號，並搭配日期及狀態回查單筆事件、匯出 CSV。
+- 功能提交 `cc5ef7c601930ca6cca20f9994ae58c12ded0fb1` 的首次全站驗收因測試輸入仍為完整短編號而失敗。修正後的 `44fd1e1b45a7ba6fea770f5115fd8b19816991c5` 通過 [資料庫 CI #692](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50869258874) 與 [全站 CI #879](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50869259871)。手機隔離驗收核對錯誤編號無結果、完整編號回查、單筆 CSV 與重設。整體加權工程估算維持 59.05%。
