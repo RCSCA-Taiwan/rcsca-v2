@@ -514,6 +514,7 @@ try {
   await expect(auditReceiptRow.getByText('沒有符合篩選的異動。',{exact:true})).toBeVisible();
   const filteredStockButton=auditReceiptRow.getByRole('button',{name:'下載篩選後庫存異動 CSV',exact:true});
   await expect(filteredStockButton).toBeDisabled();
+  await expect(auditReceiptRow.getByText(/^篩選小計/)).toHaveCount(0);
   await movementFilter.selectOption('released');
   await expect(adminStockRows).toHaveCount(1);
   await expect(adminStockRows.first()).toContainText(packingCancel);
@@ -525,8 +526,12 @@ try {
   for await(const chunk of await filteredStockFile.createReadStream()) filteredStockChunks.push(chunk);
   const filteredStockRows=parseCSVMatrix(Buffer.concat(filteredStockChunks).toString('utf8').replace(/^\uFEFF/,''));
   expect(filteredStockRows.slice(1).map(row=>[row[2],row[5]])).toEqual([[packingCancel,'2']]);
+  await expect(auditReceiptRow.getByText(/^篩選小計/)).toHaveText(
+    '篩選小計 · 原分配 2 件 · 取消釋回 2 件 · 退回 0 件 · 合格回補 0 件 · 退回未回補 0 件'
+  );
   await expect(auditReceiptRow.getByRole('region',{name:'批次庫存對帳',exact:true})).toContainText('依異動紀錄推算未分配 1 件');
   await auditReceiptRow.getByRole('button',{name:'重設異動篩選',exact:true}).click();
+  await expect(auditReceiptRow.getByText(/^篩選小計/)).toHaveCount(0);
   await expect(adminStockRows.filter({hasText:packingPartial})).toBeVisible();
   await expect(adminStockRows.filter({hasText:packingCancel})).toBeVisible();
   console.log('PASS: batch movement filters export matching rows and preserve full reconciliation');

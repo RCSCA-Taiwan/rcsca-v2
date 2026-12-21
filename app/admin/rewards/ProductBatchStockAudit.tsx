@@ -84,6 +84,13 @@ export default function ProductBatchStockAudit({receiptId, initialOrderId, onOrd
     return true;
   }) ?? [];
 
+  const filteredTotals = filtered ? allocations.reduce((totals, row) => ({
+    quantity: totals.quantity + row.quantity,
+    released: totals.released + row.released,
+    returned: totals.returned + row.returned,
+    restocked: totals.restocked + row.restocked,
+  }), {quantity: 0, released: 0, returned: 0, restocked: 0}) : null;
+
   return <details open={initialOrderId ? true : undefined}>
     <summary>查看批次庫存異動</summary>
     <button type="button" disabled={loading} onClick={reload}>讀取庫存異動</button>
@@ -112,9 +119,14 @@ export default function ProductBatchStockAudit({receiptId, initialOrderId, onOrd
           <option value="released">取消釋回</option>
           <option value="returned-without-restock">退回未回補</option>
         </select></label>
-        {filtered && <>
+        {filteredTotals && <>
           <button type="button" onClick={() => { setOrderSearch(''); setMovement('all'); }}>重設異動篩選</button>
-          <p role="status">符合篩選 {allocations.length} 筆，共 {audit.allocations.length} 筆異動。</p>
+          <div role="status">
+            <p>符合篩選 {allocations.length} 筆，共 {audit.allocations.length} 筆異動。</p>
+            {allocations.length > 0 && <p>
+              篩選小計 · 原分配 {filteredTotals.quantity} 件 · 取消釋回 {filteredTotals.released} 件 · 退回 {filteredTotals.returned} 件 · 合格回補 {filteredTotals.restocked} 件 · 退回未回補 {filteredTotals.returned - filteredTotals.restocked} 件
+            </p>}
+          </div>
         </>}
         <button type="button" disabled={loading || !!notice || allocations.length === 0} onClick={() => downloadCsv([
           ['驗收批次編號','分配編號','訂單編號','分配時間（台北時間）','原分配','取消釋回','退回','合格回補'],
