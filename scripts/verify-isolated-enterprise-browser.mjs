@@ -518,6 +518,18 @@ try {
   await movementFilter.selectOption('released');
   await expect(adminStockRows).toHaveCount(1);
   await expect(adminStockRows.first()).toContainText(packingCancel);
+  const allocationDate=await adminStockRows.first().locator('time').getAttribute('datetime');
+  const allocationDay=new Intl.DateTimeFormat('sv-SE',{
+    timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',
+  }).format(new Date(allocationDate));
+  const fromDate=auditReceiptRow.getByLabel('分配起日（台北時間）',{exact:true});
+  const throughDate=auditReceiptRow.getByLabel('分配迄日（台北時間）',{exact:true});
+  await fromDate.fill(allocationDay);
+  await throughDate.fill('2000-01-01');
+  await expect(auditReceiptRow.getByText('分配迄日須等於或晚於起日。',{exact:true})).toBeVisible();
+  await expect(filteredStockButton).toBeDisabled();
+  await throughDate.fill(allocationDay);
+  await expect(adminStockRows).toHaveCount(1);
   const filteredStockDownload=historyAdminPage.waitForEvent('download');
   await filteredStockButton.click();
   const filteredStockFile=await filteredStockDownload;
@@ -531,6 +543,8 @@ try {
   );
   await expect(auditReceiptRow.getByRole('region',{name:'批次庫存對帳',exact:true})).toContainText('依異動紀錄推算未分配 1 件');
   await auditReceiptRow.getByRole('button',{name:'重設異動篩選',exact:true}).click();
+  await expect(fromDate).toHaveValue('');
+  await expect(throughDate).toHaveValue('');
   await expect(auditReceiptRow.getByText(/^篩選小計/)).toHaveCount(0);
   await expect(adminStockRows.filter({hasText:packingPartial})).toBeVisible();
   await expect(adminStockRows.filter({hasText:packingCancel})).toBeVisible();

@@ -32,6 +32,10 @@ const localTime = new Intl.DateTimeFormat('zh-TW', {
   timeZone: 'Asia/Taipei', dateStyle: 'short', timeStyle: 'medium', hourCycle: 'h23',
 });
 
+const localDate = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+
 export default function ProductBatchStockAudit({receiptId, initialOrderId, onOrder}: {
   receiptId: string;
   initialOrderId: string;
@@ -43,6 +47,8 @@ export default function ProductBatchStockAudit({receiptId, initialOrderId, onOrd
   const [notice, setNotice] = useState('');
   const [orderSearch, setOrderSearch] = useState(initialOrderId);
   const [movement, setMovement] = useState('all');
+  const [from, setFrom] = useState('');
+  const [through, setThrough] = useState('');
 
   useEffect(() => {
     if (!attempt) return;
@@ -76,9 +82,14 @@ export default function ProductBatchStockAudit({receiptId, initialOrderId, onOrd
   const difference = reconciliation?.difference ?? 0;
 
   const orderId = orderSearch.trim().toLowerCase();
-  const filtered = orderId !== '' || movement !== 'all';
+  const invalidDates = !!from && !!through && from > through;
+  const filtered = !!(orderId || from || through) || movement !== 'all';
   const allocations = audit?.allocations.filter(row => {
-    if (orderId && row.order_id !== orderId) return false;
+    if (invalidDates || (orderId && row.order_id !== orderId)) return false;
+    if (from || through) {
+      const day = localDate.format(new Date(row.created_at));
+      if ((from && day < from) || (through && day > through)) return false;
+    }
     if (movement === 'released') return row.released > 0;
     if (movement === 'returned-without-restock') return row.returned > row.restocked;
     return true;
@@ -119,8 +130,13 @@ export default function ProductBatchStockAudit({receiptId, initialOrderId, onOrd
           <option value="released">取消釋回</option>
           <option value="returned-without-restock">退回未回補</option>
         </select></label>
+        <label>分配起日（台北時間） <input type="date" value={from}
+          onChange={event => setFrom(event.target.value)} /></label>
+        <label>分配迄日（台北時間） <input type="date" value={through}
+          onChange={event => setThrough(event.target.value)} /></label>
+        {invalidDates && <p role="status">分配迄日須等於或晚於起日。</p>}
         {filteredTotals && <>
-          <button type="button" onClick={() => { setOrderSearch(''); setMovement('all'); }}>重設異動篩選</button>
+          <button type="button" onClick={() => { setOrderSearch(''); setMovement('all'); setFrom(''); setThrough(''); }}>重設異動篩選</button>
           <div role="status">
             <p>符合篩選 {allocations.length} 筆，共 {audit.allocations.length} 筆異動。</p>
             {allocations.length > 0 && <p>
@@ -137,7 +153,7 @@ export default function ProductBatchStockAudit({receiptId, initialOrderId, onOrd
         ], `product-stock-audit-${receiptId}${filtered ? '-filtered' : ''}.csv`)}>
           {filtered ? '下載篩選後庫存異動 CSV' : '下載庫存異動 CSV'}
         </button>
-        {allocations.length === 0 ? <p>沒有符合篩選的異動。</p> : <ul aria-label="批次庫存異動">
+        {allocations.length === 0 ? (!invalidDates && <p>沒有符合篩選的異動。</p>) : <ul aria-label="批次庫存異動">
           {allocations.map(row => <li key={row.reservation_id}>
             <div>{row.order_id ? '訂單' : '分配'} <code>{row.order_id ?? row.reservation_id}</code></div>
             {row.order_id && <button type="button" onClick={() => { if (row.order_id) onOrder(row.order_id); }}>
