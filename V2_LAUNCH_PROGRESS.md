@@ -1510,3 +1510,8 @@
 
 - 管理員可按台北時間的分配起日與迄日篩選，並搭配訂單編號及異動類型核對小計或下載 CSV。
 - 提交 `caa3573bc8b75654d11d0295938caa22299e0c41` 通過 [資料庫 CI #683](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50805401253) 與 [全站 CI #870](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50805401158)。手機隔離驗收核對同日篩選、起迄顛倒時停用匯出、單筆 CSV 與重設。整體加權工程估算維持 59.05%。
+
+## 2026-12-21 管理端配送與退件紀錄匯出
+
+- 管理員可從合併兌換訂單匯出配送與退件事件。CSV 逐筆保留訂單與事件編號、狀態、台北時間、受理時間及處理紀錄。
+- 提交 `ce7a87851907d5df1e752d1004b1ef4c595bac19` 通過 [資料庫 CI #685](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50825098317) 與 [全站 CI #872](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50825098313)。手機隔離驗收比對 CSV 與畫面的筆數，核對訂單與事件編號、退件結案及異常受理時間。整體加權工程估算維持 59.05%。
