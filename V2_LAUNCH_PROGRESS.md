@@ -1540,3 +1540,8 @@
 
 - 管理員可從兌換訂單重新讀取或匯出物流單號更正紀錄。CSV 包含訂單與操作編號、更正前後的物流單號、原因及台北時間。
 - 提交 `cb0ffe4d28848c625207a9f4b57277a5406c7e98` 通過 [資料庫 CI #696](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50891707021) 與 [全站 CI #883](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50891706800)。手機隔離驗收核對下載內容、前置零及更正原因。整體加權工程估算維持 59.05%。
+
+## 2026-12-22 物流單號更正紀錄依單號與日期篩選
+
+- 管理員可用更正前或更正後的完整物流單號，搭配台北時間的更正起迄日查詢與匯出。
+- 提交 `aea3d28464f18ba36d2e89454fd0cad2bc2d57f4` 通過 [資料庫 CI #698](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50902027841) 與 [全站 CI #885](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50902027737)。手機隔離驗收涵蓋新舊單號、前置零、同日查詢、日期顛倒時停用匯出、CSV 及重設。整體加權工程估算維持 59.05%。
