@@ -1,6 +1,7 @@
 'use client';
 
 import {useEffect, useId, useRef, useState} from 'react';
+import {downloadCsv} from '../../../lib/download-csv';
 import ProductReturnInstallments from './ProductReturnInstallments';
 import {getFulfillmentClient} from '../../../lib/reward-fulfillment-api';
 
@@ -21,6 +22,8 @@ const labels: Record<string, string> = {
   return_complete: '退件全部結案',
   return_inspected: '回補勾選的商品明細並退回共享點',
 };
+const eventLabel = (state: string) => labels[state] ?? state;
+
 const date = new Intl.DateTimeFormat('zh-TW', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Taipei',
 });
@@ -139,13 +142,22 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
   return (
     <section aria-label="配送異常處理">
       {events && events.length > 0 && (
-        <ul>
-          {events.map(event => (
-            <li key={event.id}>{date.format(new Date(event.created_at))} · {labels[event.state]} · {event.note}
-              {event.acknowledged_at && ` · 協會已受理 ${date.format(new Date(event.acknowledged_at))}`}
-            </li>
-          ))}
-        </ul>
+        <>
+          <button type="button" disabled={busy} onClick={() => downloadCsv([
+            ['訂單編號','事件編號','配送狀態','紀錄時間（台北時間）','受理時間（台北時間）','處理紀錄'],
+            ...events.map(event => [
+              orderId, event.id, eventLabel(event.state), date.format(new Date(event.created_at)),
+              event.acknowledged_at ? date.format(new Date(event.acknowledged_at)) : '', event.note,
+            ]),
+          ], `product-delivery-history-${orderId}.csv`)}>下載配送與退件紀錄 CSV</button>
+          <ul aria-label="管理端配送與退件紀錄">
+            {events.map(event => (
+              <li key={event.id}>{date.format(new Date(event.created_at))} · {eventLabel(event.state)} · {event.note}
+                {event.acknowledged_at && ` · 協會已受理 ${date.format(new Date(event.acknowledged_at))}`}
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       {exception && events?.[0]?.state === 'delivery_exception' && !events[0].acknowledged_at && (
         <button type="button" disabled={busy} onClick={() => void acknowledge(events[0].id)}>確認受理配送異常</button>
