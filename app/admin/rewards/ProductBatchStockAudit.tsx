@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { downloadCsv } from '../../../lib/download-csv';
 import { getFulfillmentClient } from '../../../lib/reward-fulfillment-api';
 
@@ -38,24 +38,38 @@ export default function ProductBatchStockAudit({receiptId, initialOrderId, onOrd
   onOrder: (orderId: string) => void;
 }) {
   const [audit, setAudit] = useState<StockAudit | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(!!initialOrderId);
+  const [attempt, setAttempt] = useState(initialOrderId ? 1 : 0);
   const [notice, setNotice] = useState('');
   const [orderSearch, setOrderSearch] = useState(initialOrderId);
   const [movement, setMovement] = useState('all');
 
-  async function load() {
+  useEffect(() => {
+    if (!attempt) return;
+    let active = true;
+
+    async function load() {
+      try {
+        const {data, error} = await getFulfillmentClient().rpc('admin_product_batch_stock_audit_v2', {p_receipt: receiptId});
+        if (error) throw error;
+        if (!active) return;
+        setAudit(data as StockAudit | null);
+        if (!data) setNotice('找不到此批次的庫存資料。');
+      } catch {
+        if (active) setNotice('暫時無法讀取庫存異動，請重試。');
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    void load();
+    return () => { active = false; };
+  }, [attempt, receiptId]);
+
+  function reload() {
     setLoading(true);
     setNotice('');
-    try {
-      const {data, error} = await getFulfillmentClient().rpc('admin_product_batch_stock_audit_v2', {p_receipt: receiptId});
-      if (error) throw error;
-      setAudit(data as StockAudit | null);
-      if (!data) setNotice('找不到此批次的庫存資料。');
-    } catch {
-      setNotice('暫時無法讀取庫存異動，請重試。');
-    } finally {
-      setLoading(false);
-    }
+    setAttempt(value => value + 1);
   }
 
   const reconciliation = audit ? reconcileStock(audit) : null;
@@ -72,7 +86,8 @@ export default function ProductBatchStockAudit({receiptId, initialOrderId, onOrd
 
   return <details open={initialOrderId ? true : undefined}>
     <summary>查看批次庫存異動</summary>
-    <button type="button" disabled={loading} onClick={() => void load()}>讀取庫存異動</button>
+    <button type="button" disabled={loading} onClick={reload}>讀取庫存異動</button>
+    {loading && <p role="status">正在讀取庫存異動。</p>}
     {notice && <p role="status">{notice}</p>}
     {audit && reconciliation && <>
       <p>原入庫 {audit.received} 件 · 目前未分配 {audit.available} 件</p>

@@ -60,6 +60,7 @@ export default function ProductIntake({ref, onPreview, onOrder}: {
   const [lookup, setLookup] = useState('');
   const [receiptId, setReceiptId] = useState('');
   const [sourceOrderId, setSourceOrderId] = useState('');
+  const [sourceVisit, setSourceVisit] = useState(0);
   const [filters, setFilters] = useState(emptyFilters);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -173,6 +174,7 @@ export default function ProductIntake({ref, onPreview, onOrder}: {
       setLookup(exactReceipt);
       setReceiptId(exactReceipt);
       setSourceOrderId(orderId);
+      if (orderId) setSourceVisit(visit => visit + 1);
     }, '無法查詢驗收批次，請重試。');
   }
 
@@ -378,7 +380,7 @@ export default function ProductIntake({ref, onPreview, onOrder}: {
         {'｜'}{new Date(receipt.verified_at).toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei' })}
         {receipt.expired && <span>｜已過期</span>}
         <div>驗收批次編號 <code>{receipt.id}</code></div>
-        <ProductBatchStockAudit key={sourceOrderId} receiptId={receipt.id} initialOrderId={sourceOrderId} onOrder={onOrder} />
+        <ProductBatchStockAudit key={sourceOrderId ? sourceVisit : 0} receiptId={receipt.id} initialOrderId={sourceOrderId} onOrder={onOrder} />
         {receipt.reference_note && <details>
           <summary>查看驗收紀錄</summary>
           <p style={{whiteSpace: 'pre-wrap', overflowWrap: 'anywhere'}}>{receipt.reference_note}</p>
