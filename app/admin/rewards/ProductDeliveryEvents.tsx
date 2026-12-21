@@ -38,6 +38,7 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
   refresh: () => Promise<void>;
 }) {
   const [eventState, setEventState] = useState('');
+  const [eventLookup, setEventLookup] = useState('');
   const [eventFrom, setEventFrom] = useState('');
   const [eventThrough, setEventThrough] = useState('');
   const [events, setEvents] = useState<DeliveryEvent[]>();
@@ -76,9 +77,10 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
   }, [orderId, status, inspecting, exception, closed, revision]);
 
   const invalidDates = !!eventFrom && !!eventThrough && eventFrom > eventThrough;
-  const filtered = !!(eventState || eventFrom || eventThrough);
+  const eventId = eventLookup.trim().toLowerCase();
+  const filtered = !!(eventId || eventState || eventFrom || eventThrough);
   const visibleEvents = events?.filter(event => {
-    if (invalidDates || (eventState && event.state !== eventState)) return false;
+    if (invalidDates || (eventId && event.id !== eventId) || (eventState && event.state !== eventState)) return false;
     if (!eventFrom && !eventThrough) return true;
     const day = localDay.format(new Date(event.created_at));
     return (!eventFrom || day >= eventFrom) && (!eventThrough || day <= eventThrough);
@@ -160,6 +162,8 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
     <section aria-label="配送異常處理">
       {events && events.length > 0 && (
         <>
+          <label>完整配送事件編號 <input type="search" value={eventLookup}
+            onChange={event => setEventLookup(event.target.value)} /></label>
           <label>配送與退件紀錄狀態 <select value={eventState} onChange={event => setEventState(event.target.value)}>
             <option value="">全部紀錄</option>
             {eventStates.map(state => <option key={state} value={state}>{eventLabel(state)}</option>)}
@@ -169,6 +173,7 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
           <label>紀錄迄日（台北時間） <input type="date" value={eventThrough}
             onChange={event => setEventThrough(event.target.value)} /></label>
           {filtered && <button type="button" onClick={() => {
+            setEventLookup('');
             setEventState('');
             setEventFrom('');
             setEventThrough('');
@@ -181,13 +186,14 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
               orderId, event.id, eventLabel(event.state), date.format(new Date(event.created_at)),
               event.acknowledged_at ? date.format(new Date(event.acknowledged_at)) : '', event.note,
             ]),
-          ], `product-delivery-history-${orderId}${eventState ? `-${eventState}` : ''}${eventFrom || eventThrough ? `-${eventFrom || 'start'}_${eventThrough || 'end'}` : ''}.csv`)}>
+          ], `product-delivery-history-${orderId}${eventId && visibleEvents.length ? `-${visibleEvents[0].id}` : ''}${eventState ? `-${eventState}` : ''}${eventFrom || eventThrough ? `-${eventFrom || 'start'}_${eventThrough || 'end'}` : ''}.csv`)}>
             {filtered ? '下載篩選後配送與退件紀錄 CSV' : '下載配送與退件紀錄 CSV'}
           </button>
           <ul aria-label="管理端配送與退件紀錄">
             {visibleEvents.map(event => (
               <li key={event.id}><time dateTime={event.created_at}>{date.format(new Date(event.created_at))}</time> · {eventLabel(event.state)} · {event.note}
                 {event.acknowledged_at && ` · 協會已受理 ${date.format(new Date(event.acknowledged_at))}`}
+                <div>事件編號 <code>{event.id}</code></div>
               </li>
             ))}
           </ul>

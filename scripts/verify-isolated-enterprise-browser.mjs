@@ -675,8 +675,24 @@ try {
   await eventThrough.fill(eventDay);
   await expect(filteredDeliveryButton).toBeEnabled();
   await expect(adminTimeline.getByRole('listitem').first()).toContainText('登錄配送異常');
+  const eventIdFilter=returnedSourceOrder.getByRole('searchbox',{name:'完整配送事件編號',exact:true});
+  const [exceptionEvent]=exceptionRows;
+  await eventIdFilter.fill(exceptionEvent[1].slice(0,8));
+  await expect(adminTimeline.getByRole('listitem')).toHaveCount(0);
+  await expect(filteredDeliveryButton).toBeDisabled();
+  await eventIdFilter.fill(` ${exceptionEvent[1].toUpperCase()} `);
+  await expect(adminTimeline.getByRole('listitem')).toHaveCount(1);
+  await expect(adminTimeline.locator('code')).toHaveText(exceptionEvent[1]);
+  const exactDeliveryDownload=historyAdminPage.waitForEvent('download');
+  await filteredDeliveryButton.click();
+  const exactDeliveryFile=await exactDeliveryDownload;
+  const exactDeliveryChunks=[];
+  for await(const chunk of await exactDeliveryFile.createReadStream()) exactDeliveryChunks.push(chunk);
+  expect(parseCSVMatrix(Buffer.concat(exactDeliveryChunks).toString('utf8').replace(/^\uFEFF/,'')).slice(1)).toEqual([exceptionEvent]);
+
   await returnedSourceOrder.getByRole('button',{name:'重設配送紀錄篩選',exact:true}).click();
   await expect(eventFilter).toHaveValue('');
+  await expect(eventIdFilter).toHaveValue('');
   await expect(eventFrom).toHaveValue('');
   await expect(eventThrough).toHaveValue('');
   await expect(adminTimeline.getByRole('listitem')).toHaveCount(deliveryRows.length);
