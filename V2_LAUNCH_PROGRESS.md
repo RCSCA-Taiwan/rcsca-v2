@@ -1535,3 +1535,8 @@
 
 - 管理員可在訂單的配送與退件紀錄中，分別查詢已受理或無受理紀錄的配送異常，並匯出符合條件的 CSV。
 - 提交 `1d37bc3af2928dfefe023f6df7e8ef9aa924552b` 通過 [資料庫 CI #694](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50881613588) 與 [全站 CI #881](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50881613586)。手機隔離驗收涵蓋兩種篩選、已受理事件逐列匯出及重設。整體加權工程估算維持 59.05%。
+
+## 2026-12-22 物流單號更正紀錄匯出
+
+- 管理員可從兌換訂單重新讀取或匯出物流單號更正紀錄。CSV 包含訂單與操作編號、更正前後的物流單號、原因及台北時間。
+- 提交 `cb0ffe4d28848c625207a9f4b57277a5406c7e98` 通過 [資料庫 CI #696](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50891707021) 與 [全站 CI #883](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50891706800)。手機隔離驗收核對下載內容、前置零及更正原因。整體加權工程估算維持 59.05%。
