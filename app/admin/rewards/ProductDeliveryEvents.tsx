@@ -28,12 +28,18 @@ const date = new Intl.DateTimeFormat('zh-TW', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Taipei',
 });
 
+const localDay = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+
 export default function ProductDeliveryEvents({orderId, status, refresh}: {
   orderId: string;
   status: string;
   refresh: () => Promise<void>;
 }) {
   const [eventState, setEventState] = useState('');
+  const [eventFrom, setEventFrom] = useState('');
+  const [eventThrough, setEventThrough] = useState('');
   const [events, setEvents] = useState<DeliveryEvent[]>();
   const [batches, setBatches] = useState<ReturnBatch[]>();
   const [action, setAction] = useState('return_refunded');
@@ -69,7 +75,14 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
     return () => { active = false; };
   }, [orderId, status, inspecting, exception, closed, revision]);
 
-  const visibleEvents = events?.filter(event => !eventState || event.state === eventState) ?? [];
+  const invalidDates = !!eventFrom && !!eventThrough && eventFrom > eventThrough;
+  const filtered = !!(eventState || eventFrom || eventThrough);
+  const visibleEvents = events?.filter(event => {
+    if (invalidDates || (eventState && event.state !== eventState)) return false;
+    if (!eventFrom && !eventThrough) return true;
+    const day = localDay.format(new Date(event.created_at));
+    return (!eventFrom || day >= eventFrom) && (!eventThrough || day <= eventThrough);
+  }) ?? [];
   const eventStates = [...new Set(events?.map(event => event.state))];
 
   const lines = new Map<string, ReturnBatch[]>();
@@ -151,19 +164,29 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
             <option value="">全部紀錄</option>
             {eventStates.map(state => <option key={state} value={state}>{eventLabel(state)}</option>)}
           </select></label>
-          {eventState && <p role="status">符合篩選 {visibleEvents.length} 筆，共 {events.length} 筆紀錄。</p>}
+          <label>紀錄起日（台北時間） <input type="date" value={eventFrom}
+            onChange={event => setEventFrom(event.target.value)} /></label>
+          <label>紀錄迄日（台北時間） <input type="date" value={eventThrough}
+            onChange={event => setEventThrough(event.target.value)} /></label>
+          {filtered && <button type="button" onClick={() => {
+            setEventState('');
+            setEventFrom('');
+            setEventThrough('');
+          }}>重設配送紀錄篩選</button>}
+          {invalidDates ? <p role="status">紀錄迄日須等於或晚於起日。</p>
+            : filtered && <p role="status">符合篩選 {visibleEvents.length} 筆，共 {events.length} 筆紀錄。</p>}
           <button type="button" disabled={busy || !visibleEvents.length} onClick={() => downloadCsv([
             ['訂單編號','事件編號','配送狀態','紀錄時間（台北時間）','受理時間（台北時間）','處理紀錄'],
             ...visibleEvents.map(event => [
               orderId, event.id, eventLabel(event.state), date.format(new Date(event.created_at)),
               event.acknowledged_at ? date.format(new Date(event.acknowledged_at)) : '', event.note,
             ]),
-          ], `product-delivery-history-${orderId}${eventState ? `-${eventState}` : ''}.csv`)}>
-            {eventState ? '下載篩選後配送與退件紀錄 CSV' : '下載配送與退件紀錄 CSV'}
+          ], `product-delivery-history-${orderId}${eventState ? `-${eventState}` : ''}${eventFrom || eventThrough ? `-${eventFrom || 'start'}_${eventThrough || 'end'}` : ''}.csv`)}>
+            {filtered ? '下載篩選後配送與退件紀錄 CSV' : '下載配送與退件紀錄 CSV'}
           </button>
           <ul aria-label="管理端配送與退件紀錄">
             {visibleEvents.map(event => (
-              <li key={event.id}>{date.format(new Date(event.created_at))} · {eventLabel(event.state)} · {event.note}
+              <li key={event.id}><time dateTime={event.created_at}>{date.format(new Date(event.created_at))}</time> · {eventLabel(event.state)} · {event.note}
                 {event.acknowledged_at && ` · 協會已受理 ${date.format(new Date(event.acknowledged_at))}`}
               </li>
             ))}

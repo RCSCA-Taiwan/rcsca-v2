@@ -661,7 +661,24 @@ try {
   for await(const chunk of await filteredDeliveryFile.createReadStream()) filteredDeliveryChunks.push(chunk);
   const filteredDeliveryRows=parseCSVMatrix(Buffer.concat(filteredDeliveryChunks).toString('utf8').replace(/^\uFEFF/,'')).slice(1);
   expect(filteredDeliveryRows).toEqual(exceptionRows);
-  await eventFilter.selectOption('');
+  const eventTimestamp=await adminTimeline.locator('time').first().getAttribute('datetime');
+  const eventDay=new Intl.DateTimeFormat('sv-SE',{
+    timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',
+  }).format(new Date(eventTimestamp));
+  const eventFrom=returnedSourceOrder.getByLabel('紀錄起日（台北時間）',{exact:true});
+  const eventThrough=returnedSourceOrder.getByLabel('紀錄迄日（台北時間）',{exact:true});
+  await eventFrom.fill(eventDay);
+  await eventThrough.fill('2000-01-01');
+  await expect(returnedSourceOrder.getByText('紀錄迄日須等於或晚於起日。',{exact:true})).toBeVisible();
+  const filteredDeliveryButton=returnedSourceOrder.getByRole('button',{name:'下載篩選後配送與退件紀錄 CSV',exact:true});
+  await expect(filteredDeliveryButton).toBeDisabled();
+  await eventThrough.fill(eventDay);
+  await expect(filteredDeliveryButton).toBeEnabled();
+  await expect(adminTimeline.getByRole('listitem').first()).toContainText('登錄配送異常');
+  await returnedSourceOrder.getByRole('button',{name:'重設配送紀錄篩選',exact:true}).click();
+  await expect(eventFilter).toHaveValue('');
+  await expect(eventFrom).toHaveValue('');
+  await expect(eventThrough).toHaveValue('');
   await expect(adminTimeline.getByRole('listitem')).toHaveCount(deliveryRows.length);
 
   await returnedSourceOrder.getByText('查看訂單來源批次',{exact:true}).click();
