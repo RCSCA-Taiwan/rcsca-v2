@@ -269,6 +269,38 @@ try {
   expect(trackingRows[1][1]).toMatch(/^[0-9a-f-]{36}$/i);
   expect(trackingRows[1].slice(2,5)).toEqual(['00012345','00012346','核對託運單']);
   expect(trackingRows[1][5]).toBeTruthy();
+  const correctionSearch=dispatchCard.getByRole('searchbox',{name:'搜尋更正前後的完整物流單號',exact:true});
+  const filteredTrackingButton=dispatchCard.getByRole('button',{name:'下載篩選後物流單號更正 CSV',exact:true});
+  const correctionList=dispatchCard.getByRole('list',{name:'物流單號更正紀錄列表',exact:true});
+  await correctionSearch.fill('12345');
+  await expect(filteredTrackingButton).toBeDisabled();
+  await correctionSearch.fill('00012345');
+  await expect(correctionList.getByRole('listitem')).toHaveCount(1);
+  await correctionSearch.fill('00012346');
+  await expect(correctionList.getByRole('listitem')).toHaveCount(1);
+  const correctedAt=await correctionList.locator('time').getAttribute('datetime');
+  const correctedDay=new Intl.DateTimeFormat('sv-SE',{
+    timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',
+  }).format(new Date(correctedAt));
+  const correctionFrom=dispatchCard.getByLabel('更正起日（台北時間）',{exact:true});
+  const correctionThrough=dispatchCard.getByLabel('更正迄日（台北時間）',{exact:true});
+  await correctionFrom.fill(correctedDay);
+  await correctionThrough.fill('2000-01-01');
+  await expect(filteredTrackingButton).toBeDisabled();
+  await correctionThrough.fill(correctedDay);
+  await expect(filteredTrackingButton).toBeEnabled();
+  const filteredTrackingDownload=historyAdminPage.waitForEvent('download');
+  await filteredTrackingButton.click();
+  const filteredTrackingFile=await filteredTrackingDownload;
+  expect(filteredTrackingFile.suggestedFilename()).toMatch(/-filtered\.csv$/);
+  const filteredTrackingChunks=[];
+  for await(const chunk of await filteredTrackingFile.createReadStream()) filteredTrackingChunks.push(chunk);
+  expect(parseCSVMatrix(Buffer.concat(filteredTrackingChunks).toString('utf8').replace(/^\uFEFF/,''))).toEqual(trackingRows);
+  await dispatchCard.getByRole('button',{name:'重設更正紀錄篩選',exact:true}).click();
+  await expect(correctionSearch).toHaveValue('');
+  await expect(correctionFrom).toHaveValue('');
+  await expect(correctionThrough).toHaveValue('');
+
 
   await expect(dispatchCard.getByRole('heading',{name:'揀貨明細'})).toHaveCount(0);
   await expect(dispatchCard.getByRole('button',{name:'取消兌換',exact:true})).toHaveCount(0);
