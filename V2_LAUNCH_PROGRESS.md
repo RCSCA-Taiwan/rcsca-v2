@@ -1495,3 +1495,8 @@
 
 - 從合併兌換訂單開啟來源驗收批次時，系統展開庫存異動並帶入訂單編號。讀取後可核對該筆訂單的異動，重設篩選可回查完整批次。
 - 提交 `12a797fea459e6fe206555fb29f973a9aea64fdd` 通過 [資料庫 CI #677](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50678990230) 與 [全站 CI #864](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50678990244)。手機隔離驗收確認取消訂單可精確核對來源批次釋回 1 件，重設後可看到同批次的分次退件，訂單來源明細仍可查閱。整體加權工程估算維持 59.05%。
+
+## 2026-12-21 自動讀取訂單對應的批次異動
+
+- 從兌換訂單開啟來源批次時，系統自動讀取並顯示該筆訂單的異動。重設篩選後再次開啟同一來源，會重新套用訂單編號。
+- 提交 `403337a1c0651d0d8ec3ab5f0bb41cf1ef6f2f5a` 通過 [資料庫 CI #679](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50726658696) 與 [全站 CI #866](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50726658735)。手機隔離驗收涵蓋自動讀取、重設與同一來源再次查閱。整體加權工程估算維持 59.05%。
