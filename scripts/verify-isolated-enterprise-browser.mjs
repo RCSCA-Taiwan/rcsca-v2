@@ -677,7 +677,7 @@ try {
   await expect(adminTimeline.getByRole('listitem').first()).toContainText('登錄配送異常');
   const eventIdFilter=returnedSourceOrder.getByRole('searchbox',{name:'完整配送事件編號',exact:true});
   const [exceptionEvent]=exceptionRows;
-  await eventIdFilter.fill(exceptionEvent[1].slice(0,8));
+  await eventIdFilter.fill(exceptionEvent[1].length > 1 ? exceptionEvent[1].slice(0,-1) : '0'+exceptionEvent[1]);
   await expect(adminTimeline.getByRole('listitem')).toHaveCount(0);
   await expect(filteredDeliveryButton).toBeDisabled();
   await eventIdFilter.fill(` ${exceptionEvent[1].toUpperCase()} `);
