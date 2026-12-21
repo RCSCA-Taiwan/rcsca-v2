@@ -1520,3 +1520,8 @@
 
 - 管理員可按配送或退件事件狀態篩選，查看符合條件的筆數及匯出 CSV，亦可切回全部紀錄。
 - 提交 `d041596914cc941dce9864b743b625f4385cc67d` 通過 [資料庫 CI #687](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50836433630) 與 [全站 CI #874](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50836433407)。手機隔離驗收核對配送異常的篩選筆數、逐列 CSV 及切回全部紀錄。整體加權工程估算維持 59.05%。
+
+## 2026-12-22 管理端配送與退件紀錄按日期篩選
+
+- 管理員可用台北時間的紀錄起迄日搭配事件狀態查詢與匯出。日期顛倒會停用匯出，重設後恢復全部紀錄。
+- 提交 `4e6dba556e0c8899c4b24bb7b6c531991e7086a4` 通過 [資料庫 CI #689](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50853816992) 與 [全站 CI #876](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50853817044)。手機隔離驗收涵蓋同日起迄、事件狀態組合、日期順序錯誤與重設。整體加權工程估算維持 59.05%。
