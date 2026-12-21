@@ -1530,3 +1530,8 @@
 
 - 管理員可從配送與退件紀錄查看完整事件編號，並搭配日期及狀態回查單筆事件、匯出 CSV。
 - 功能提交 `cc5ef7c601930ca6cca20f9994ae58c12ded0fb1` 的首次全站驗收因測試輸入仍為完整短編號而失敗。修正後的 `44fd1e1b45a7ba6fea770f5115fd8b19816991c5` 通過 [資料庫 CI #692](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50869258874) 與 [全站 CI #879](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50869259871)。手機隔離驗收核對錯誤編號無結果、完整編號回查、單筆 CSV 與重設。整體加權工程估算維持 59.05%。
+
+## 2026-12-22 配送異常受理狀態篩選及匯出
+
+- 管理員可在訂單的配送與退件紀錄中，分別查詢已受理或無受理紀錄的配送異常，並匯出符合條件的 CSV。
+- 提交 `1d37bc3af2928dfefe023f6df7e8ef9aa924552b` 通過 [資料庫 CI #694](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50881613588) 與 [全站 CI #881](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50881613586)。手機隔離驗收涵蓋兩種篩選、已受理事件逐列匯出及重設。整體加權工程估算維持 59.05%。
