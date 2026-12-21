@@ -1505,3 +1505,8 @@
 
 - 管理員可核對符合篩選條件的原分配、取消釋回、退回、合格回補及退回未回補小計。全批次對帳仍涵蓋所有異動。
 - 提交 `8359fda67990b21abd6f629a09b1401f6dfe1be8` 通過 [資料庫 CI #681](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50733416915) 與 [全站 CI #868](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50733417085)。手機隔離驗收確認取消釋回 2 件與 CSV 相符，無結果或重設時不顯示篩選小計。整體加權工程估算維持 59.05%。
+
+## 2026-12-21 驗收批次異動按分配日期篩選
+
+- 管理員可按台北時間的分配起日與迄日篩選，並搭配訂單編號及異動類型核對小計或下載 CSV。
+- 提交 `caa3573bc8b75654d11d0295938caa22299e0c41` 通過 [資料庫 CI #683](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50805401253) 與 [全站 CI #870](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50805401158)。手機隔離驗收核對同日篩選、起迄顛倒時停用匯出、單筆 CSV 與重設。整體加權工程估算維持 59.05%。
