@@ -649,6 +649,21 @@ try {
   expect(deliveryRows.every(row=>row[0]===packingPartial && row[1] && row[3])).toBe(true);
   expect(deliveryRows[0][2]).toBe('退件全部結案');
   expect(deliveryRows.find(row=>row[2]==='登錄配送異常')?.[4]).toBeTruthy();
+  const eventFilter=returnedSourceOrder.getByRole('combobox',{name:'配送與退件紀錄狀態',exact:true});
+  await eventFilter.selectOption('delivery_exception');
+  const exceptionRows=deliveryRows.filter(row=>row[2]==='登錄配送異常');
+  await expect(adminTimeline.getByRole('listitem')).toHaveCount(exceptionRows.length);
+  const filteredDeliveryDownload=historyAdminPage.waitForEvent('download');
+  await returnedSourceOrder.getByRole('button',{name:'下載篩選後配送與退件紀錄 CSV',exact:true}).click();
+  const filteredDeliveryFile=await filteredDeliveryDownload;
+  expect(filteredDeliveryFile.suggestedFilename()).toBe(`product-delivery-history-${packingPartial}-delivery_exception.csv`);
+  const filteredDeliveryChunks=[];
+  for await(const chunk of await filteredDeliveryFile.createReadStream()) filteredDeliveryChunks.push(chunk);
+  const filteredDeliveryRows=parseCSVMatrix(Buffer.concat(filteredDeliveryChunks).toString('utf8').replace(/^\uFEFF/,'')).slice(1);
+  expect(filteredDeliveryRows).toEqual(exceptionRows);
+  await eventFilter.selectOption('');
+  await expect(adminTimeline.getByRole('listitem')).toHaveCount(deliveryRows.length);
+
   await returnedSourceOrder.getByText('查看訂單來源批次',{exact:true}).click();
   await returnedSourceOrder.getByRole('button',{name:'讀取訂單來源批次',exact:true}).click();
   await expect(returnedSourceOrder.getByText('原分配共 3 件 · 退回共 3 件 · 合格回補共 2 件 · 取消釋回共 0 件',{exact:true})).toBeVisible();

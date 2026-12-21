@@ -33,6 +33,7 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
   status: string;
   refresh: () => Promise<void>;
 }) {
+  const [eventState, setEventState] = useState('');
   const [events, setEvents] = useState<DeliveryEvent[]>();
   const [batches, setBatches] = useState<ReturnBatch[]>();
   const [action, setAction] = useState('return_refunded');
@@ -67,6 +68,9 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
     void load();
     return () => { active = false; };
   }, [orderId, status, inspecting, exception, closed, revision]);
+
+  const visibleEvents = events?.filter(event => !eventState || event.state === eventState) ?? [];
+  const eventStates = [...new Set(events?.map(event => event.state))];
 
   const lines = new Map<string, ReturnBatch[]>();
   for (const batch of batches ?? []) {
@@ -143,15 +147,22 @@ export default function ProductDeliveryEvents({orderId, status, refresh}: {
     <section aria-label="配送異常處理">
       {events && events.length > 0 && (
         <>
-          <button type="button" disabled={busy} onClick={() => downloadCsv([
+          <label>配送與退件紀錄狀態 <select value={eventState} onChange={event => setEventState(event.target.value)}>
+            <option value="">全部紀錄</option>
+            {eventStates.map(state => <option key={state} value={state}>{eventLabel(state)}</option>)}
+          </select></label>
+          {eventState && <p role="status">符合篩選 {visibleEvents.length} 筆，共 {events.length} 筆紀錄。</p>}
+          <button type="button" disabled={busy || !visibleEvents.length} onClick={() => downloadCsv([
             ['訂單編號','事件編號','配送狀態','紀錄時間（台北時間）','受理時間（台北時間）','處理紀錄'],
-            ...events.map(event => [
+            ...visibleEvents.map(event => [
               orderId, event.id, eventLabel(event.state), date.format(new Date(event.created_at)),
               event.acknowledged_at ? date.format(new Date(event.acknowledged_at)) : '', event.note,
             ]),
-          ], `product-delivery-history-${orderId}.csv`)}>下載配送與退件紀錄 CSV</button>
+          ], `product-delivery-history-${orderId}${eventState ? `-${eventState}` : ''}.csv`)}>
+            {eventState ? '下載篩選後配送與退件紀錄 CSV' : '下載配送與退件紀錄 CSV'}
+          </button>
           <ul aria-label="管理端配送與退件紀錄">
-            {events.map(event => (
+            {visibleEvents.map(event => (
               <li key={event.id}>{date.format(new Date(event.created_at))} · {eventLabel(event.state)} · {event.note}
                 {event.acknowledged_at && ` · 協會已受理 ${date.format(new Date(event.acknowledged_at))}`}
               </li>
