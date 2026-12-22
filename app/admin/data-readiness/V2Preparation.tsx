@@ -1,0 +1,52 @@
+'use client';
+
+import Link from 'next/link';
+import {downloadCsv} from '../../../lib/download-csv';
+
+const worksheets = [
+  {
+    title: '企業共享承諾',
+    links: [['企業註冊', '/1percent-partner/apply'], ['商品與服務承諾', '/1percent-partner/offers'], ['企業審核', '/admin/partners']],
+    fields: ['企業名稱', '統一編號', '商品或服務', '名稱', '介紹', '規格', '承諾年度', '季度或整年度', '承諾數量或名額', '參考市價（新台幣）', '市價佐證', '其他商品佐證（選填）', '照片檔名'],
+    filename: 'enterprise-commitments',
+    instruction: '新夥伴先辦理企業註冊。已核准企業可依年度或季度送出商品與服務承諾。',
+  },
+  {
+    title: '商品驗收入庫',
+    links: [['共享所驗收與履約管理', '/admin/rewards']],
+    fields: ['企業名稱', '承諾編號', '商品名稱', '實際送達量', '合格驗收量', '批次標記', '效期', '驗收紀錄', '目錄草稿編號'],
+    filename: 'product-intake',
+    instruction: '協會實際收到商品後，逐批核對數量、規格、效期及缺損，再登錄合格入庫量。',
+  },
+  {
+    title: '服務名額與核銷準備',
+    links: [['企業服務承諾', '/1percent-partner/offers'], ['共享所服務管理', '/admin/rewards']],
+    fields: ['企業名稱', '承諾編號', '服務名稱', '預約或憑證類型', '地點與時長', '包含項目', '適用與排除日期', '可履行名額', '預約與取消條件', '自願加購項目與費用'],
+    filename: 'service-capacity',
+    instruction: '依服務類型確認可履行名額及限制。實際憑證序號應保留於受保護的作業流程。',
+  },
+  {
+    title: '會員團購提案',
+    links: [['新制團購提案', '/group-buy/submit-v2'], ['新制提案審核', '/admin/group-buy/review-v2']],
+    fields: ['發起身分', '商品或組合名稱', '類型', '商品說明', '照片檔名', '市售價', '團購價', '市售價佐證', '供應份數', '每位買家限購份數', '配送方式', '每箱運費', '每箱最多份數', '免運份數（選填）', '交付說明', '退貨說明'],
+    filename: 'group-buy-proposals',
+    instruction: '每檔選 50 或 100 份。個人會員另備兩件實體共享品的名稱、說明、參考價值、交付方式與照片。',
+  },
+] as const;
+
+export default function V2Preparation() {
+  return <section className="glassCard" aria-labelledby="v2-preparation">
+    <h2 id="v2-preparation">新制資料準備</h2>
+    <p>先用空白欄位表整理資料與照片檔名，再由有權限的人員到對應入口填報。此處只下載工作表，資料須經各流程的審核與驗收。</p>
+    <div className="sectionGrid twoCol">
+      {worksheets.map(sheet => <article key={sheet.filename}>
+        <h3>{sheet.title}</h3>
+        <p>{sheet.instruction}</p>
+        <ul>{sheet.links.map(([label, href]) => <li key={href}><Link href={href}>{label}</Link></li>)}</ul>
+        <button type="button" onClick={() => downloadCsv([[...sheet.fields]], `rcsca-${sheet.filename}.csv`)}>
+          下載{sheet.title}欄位表 CSV
+        </button>
+      </article>)}
+    </div>
+  </section>;
+}
