@@ -133,6 +133,18 @@ try {
     const fields=parseCSVMatrix(Buffer.concat(worksheetChunks).toString('utf8').replace(/^\uFEFF/,''));
     expect(fields).toHaveLength(1);
     expect(fields[0]).toContain(field);
+    if (filename==='group-buy-proposals') {
+      for (const method of ['宅配','超商取貨']) {
+        expect(fields[0]).toEqual(expect.arrayContaining([
+          `是否提供${method}`, `${method}每箱運費`, `${method}每箱最多份數`, `${method}免運份數（選填）`,
+        ]));
+      }
+      for (const item of [1,2]) {
+        expect(fields[0]).toEqual(expect.arrayContaining(
+          ['名稱','說明','參考價值','交付方式','照片檔名'].map(label=>`第 ${item} 件共享品${label}`)
+        ));
+      }
+    }
   }
   await expect(preparation.getByRole('link',{name:'新制團購提案',exact:true})).toHaveAttribute('href','/group-buy/submit-v2');
   console.log('PASS: admin preparation links and four blank worksheets support offline data collection');
