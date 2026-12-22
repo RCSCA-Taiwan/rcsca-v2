@@ -121,7 +121,7 @@ try {
   for (const [title, filename, field] of [
     ['企業共享承諾','enterprise-commitments','承諾年度'],
     ['商品驗收入庫','product-intake','合格驗收量'],
-    ['服務名額與核銷準備','service-capacity','可履行名額'],
+    ['服務名額與核銷準備','service-capacity','已確認名額'],
     ['會員團購提案','group-buy-proposals','市售價佐證'],
   ]) {
     const pendingWorksheet=historyAdminPage.waitForEvent('download');
@@ -133,6 +133,13 @@ try {
     const fields=parseCSVMatrix(Buffer.concat(worksheetChunks).toString('utf8').replace(/^\uFEFF/,''));
     expect(fields).toHaveLength(1);
     expect(fields[0]).toContain(field);
+    if (filename==='service-capacity') {
+      expect(fields[0]).toEqual(expect.arrayContaining([
+        '確認依據','場次開始時間（台灣時間）','單場名額','憑證到期日',
+        '攝影交付照片數','攝影精修照片數','住宿房型','住宿早餐','住宿稅費','訂房確認方式',
+      ]));
+      expect(fields[0].some(label=>label.includes('序號') || label==='業者憑證')).toBe(false);
+    }
     if (filename==='group-buy-proposals') {
       for (const method of ['宅配','超商取貨']) {
         expect(fields[0]).toEqual(expect.arrayContaining([
