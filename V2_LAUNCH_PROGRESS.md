@@ -1576,3 +1576,8 @@
 
 - 團購空白 CSV 補齊發起企業或店家名稱、宅配與超商取貨各自的運費及裝箱條件，以及個人會員兩件共享品各自的名稱、說明、參考價值、交付方式及照片檔名。
 - 提交 `ab0487adfed4ec6698608920daa03ad7bfd471dc` 通過 [資料庫 CI #710](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51037127011) 與 [全站 CI #897](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51037127016)。隔離驗收實際下載並核對兩種配送及兩件共享品的欄位。整體加權工程估算維持 59.05%。
+
+## 服務資料準備表補齊供應方式與履約條件
+
+- 服務空白 CSV 補齊固定場次時間、每場名額、驗收確認依據、預供憑證效期、攝影交付與精修張數及住宿條件。實際憑證序號由受保護的驗收入口登錄。
+- 提交 `4ddda18f7804d15d9e93ee8c01ba0e84f7a87920` 通過 [資料庫 CI #712](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51047690882) 與 [全站 CI #899](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51047690815)。隔離驗收下載欄位表並核對新增欄位與憑證敏感欄位。整體加權工程估算維持 59.05%。
