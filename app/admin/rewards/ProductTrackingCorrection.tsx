@@ -14,16 +14,17 @@ const correctionDay = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit',
 });
 
-export default function ProductTrackingCorrection({orderId, tracking, editable, refresh}: {
+export default function ProductTrackingCorrection({orderId, tracking, initialTrackingSearch, editable, refresh}: {
   orderId: string;
   tracking: string;
+  initialTrackingSearch: string;
   editable: boolean;
   refresh: () => Promise<void>;
 }) {
   const [history, setHistory] = useState<Correction[] | null>(null);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [historyError, setHistoryError] = useState(false);
-  const [trackingSearch, setTrackingSearch] = useState('');
+  const [trackingSearch, setTrackingSearch] = useState(initialTrackingSearch);
   const [from, setFrom] = useState('');
   const [through, setThrough] = useState('');
   const readingHistory = useRef(false);
@@ -89,7 +90,7 @@ export default function ProductTrackingCorrection({orderId, tracking, editable, 
   }) ?? [];
 
   return (
-    <details onToggle={event => { if (event.currentTarget.open && history === null) void load(); }}>
+    <details open={initialTrackingSearch ? true : undefined} onToggle={event => { if (event.currentTarget.open && history === null) void load(); }}>
       <summary>物流單號更正紀錄</summary>
       {editable && (
         <form onSubmit={event => {

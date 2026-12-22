@@ -180,35 +180,42 @@ export default function ProductRedemptions({ref, onReceipt}: {
             onClick={() => void refresh({...query.current, page: page + 1})}>下一頁</button>
         </nav>
       )}
-      {rows.map(row => (
-        <article key={`${row.grouped ? 'order' : 'line'}-${row.reservation_id}`}>
-          <h3>{row.grouped ? '合併兌換 · ' : ''}{row.title}</h3>
-          <p>{row.quantity} 件 · {row.points} 點 · {statusLabels[row.status] ?? row.status}</p>
-          <p>兌換編號 {row.reservation_id}</p>
-          {row.tracking_reference && <p>物流單號 {row.tracking_reference}</p>}
-          {row.grouped && row.tracking_reference && (
-            <ProductTrackingCorrection key={row.tracking_reference} orderId={row.reservation_id}
-              tracking={row.tracking_reference} editable={['dispatched', 'delivery_exception'].includes(row.status)}
-              refresh={() => refresh()} />
-          )}
-          {row.grouped && <ProductOrderSourceBatches key={`sources-${row.status}`} orderId={row.reservation_id} onReceipt={onReceipt} />}
-          {row.grouped && row.status !== 'cancelled' && <ProductDeliveryDetails key={row.status} orderId={row.reservation_id} pending={row.status === 'reserved'} />}
-          {row.grouped && ['dispatched', 'delivered', 'delivery_exception', 'return_received', 'return_restocked', 'return_refunded', 'return_inspected', 'return_partial', 'return_installment', 'return_complete'].includes(row.status) && (
-            <ProductDeliveryEvents key={row.status} orderId={row.reservation_id} status={row.status} refresh={() => refresh()} />
-          )}
-          {row.status === 'reserved' && (
-            <form onSubmit={event => {
-              event.preventDefault();
-              const tracking = String(new FormData(event.currentTarget).get('tracking') ?? '').trim();
-              if (tracking) void update(row, 'dispatch', tracking);
-            }}>
-              <label>物流單號 <input name="tracking" required maxLength={180} /></label>
-              <button type="submit" disabled={busy}>登錄出貨</button>
-              <button type="button" disabled={busy} onClick={() => void update(row, 'cancel', null)}>取消兌換</button>
-            </form>
-          )}
-        </article>
-      ))}
+      {rows.map(row => {
+        const appliedLookup = query.current.lookup;
+        const previousTracking = row.grouped && row.tracking_reference && appliedLookup
+          && appliedLookup.toLowerCase() !== row.reservation_id && appliedLookup !== row.tracking_reference
+          ? appliedLookup : '';
+        return (
+          <article key={`${row.grouped ? 'order' : 'line'}-${row.reservation_id}`}>
+            <h3>{row.grouped ? '合併兌換 · ' : ''}{row.title}</h3>
+            <p>{row.quantity} 件 · {row.points} 點 · {statusLabels[row.status] ?? row.status}</p>
+            <p>兌換編號 {row.reservation_id}</p>
+            {row.tracking_reference && <p>物流單號 {row.tracking_reference}</p>}
+            {row.grouped && row.tracking_reference && (
+              <ProductTrackingCorrection key={JSON.stringify([row.tracking_reference, previousTracking])} orderId={row.reservation_id}
+                initialTrackingSearch={previousTracking}
+                tracking={row.tracking_reference} editable={['dispatched', 'delivery_exception'].includes(row.status)}
+                refresh={() => refresh()} />
+            )}
+            {row.grouped && <ProductOrderSourceBatches key={`sources-${row.status}`} orderId={row.reservation_id} onReceipt={onReceipt} />}
+            {row.grouped && row.status !== 'cancelled' && <ProductDeliveryDetails key={row.status} orderId={row.reservation_id} pending={row.status === 'reserved'} />}
+            {row.grouped && ['dispatched', 'delivered', 'delivery_exception', 'return_received', 'return_restocked', 'return_refunded', 'return_inspected', 'return_partial', 'return_installment', 'return_complete'].includes(row.status) && (
+              <ProductDeliveryEvents key={row.status} orderId={row.reservation_id} status={row.status} refresh={() => refresh()} />
+            )}
+            {row.status === 'reserved' && (
+              <form onSubmit={event => {
+                event.preventDefault();
+                const tracking = String(new FormData(event.currentTarget).get('tracking') ?? '').trim();
+                if (tracking) void update(row, 'dispatch', tracking);
+              }}>
+                <label>物流單號 <input name="tracking" required maxLength={180} /></label>
+                <button type="submit" disabled={busy}>登錄出貨</button>
+                <button type="button" disabled={busy} onClick={() => void update(row, 'cancel', null)}>取消兌換</button>
+              </form>
+            )}
+          </article>
+        );
+      })}
     </section>
   );
 }

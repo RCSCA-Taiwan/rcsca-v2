@@ -313,6 +313,20 @@ try {
   expect(sql(`select available_quantity from public.enterprise_reward_stock_v2
     where receipt_id in ('${packingItems[0].receipt}','${packingItems[1].receipt}') order by available_quantity`)).toBe('2\n3');
 
+  const oldTrackingLookup=packingQueue.getByRole('textbox',{name:'合併兌換編號或物流單號',exact:true});
+  await oldTrackingLookup.fill('00012345');
+  await packingQueue.getByRole('button',{name:'查詢商品兌換',exact:true}).click();
+  await expect(packingQueue.locator('article')).toHaveCount(1);
+  await expect(dispatchCard).toContainText('物流單號 00012346');
+  await expect(correctionSearch).toHaveValue('00012345');
+  await expect(correctionList.getByRole('listitem')).toHaveText(/00012345 → 00012346 · 核對託運單/);
+  await oldTrackingLookup.fill('00012346');
+  await packingQueue.getByRole('button',{name:'查詢商品兌換',exact:true}).click();
+  await expect(packingQueue.getByRole('button',{name:'查詢商品兌換',exact:true})).toBeEnabled();
+  await expect(correctionSearch).not.toBeVisible();
+  await oldTrackingLookup.fill('');
+  await packingQueue.getByRole('button',{name:'查詢商品兌換',exact:true}).click();
+
   await packingPage.getByRole('button',{name:'查詢兌換紀錄',exact:true}).click();
   const packingHistory=packingPage.locator('section').filter({has:packingPage.getByRole('heading',{name:'我的商品兌換',exact:true})});
   await expect(packingHistory.getByRole('listitem').filter({hasText:packingDispatch})).toContainText('物流單號 00012346');
