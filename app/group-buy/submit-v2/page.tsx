@@ -1,5 +1,6 @@
 'use client';
 
+import V2WorksheetDownload from '../../components/V2WorksheetDownload';
 import {useEffect, useRef, useState} from 'react';
 import {prepareCommunityImage} from '../../../lib/community-images';
 import GroupBuyApplicationPhotos from '../GroupBuyApplicationPhotos';
@@ -128,7 +129,7 @@ export default function GroupBuyApplicationPage() {
       <SiteHeader />
       <section className="portalSection">
         <div className="portalWrap">
-          <h1>共享團購申請驗收</h1>
+          <h1>共享團購申請驗收</h1><p><V2WorksheetDownload worksheet="group-buy-proposals" /></p>
           <a className="textRoute" href="/group-buy">返回共享團購</a>
           {options?.enabled && <p><a className="textRoute" href="/group-buy/dispatch-preview">發起者出貨驗收 →</a></p>}
           {!options && !message && <p>查詢申請資格中。</p>}
