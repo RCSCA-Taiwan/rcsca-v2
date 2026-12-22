@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import {useState} from 'react';
 import GroupBuyApplicationPhotos from '../../../group-buy/GroupBuyApplicationPhotos';
 import GroupBuyGiftDetails from './GroupBuyGiftDetails';
@@ -111,7 +112,7 @@ export default function GroupBuyReviewPage() {
       <SiteHeader />
       <section className="portalSection">
         <div className="portalWrap">
-          <h1>新制團購審核與排程</h1>
+          <h1>新制團購審核與排程</h1><p><Link className="textRoute" href="/admin/data-readiness#group-buy-proposals">準備團購提案資料</Link></p>
           <a className="textRoute" href="/admin/group-buy">返回既有團購後台</a>
           <a className="textRoute" href="/admin/group-buy/payment-review">正式匯款回報 →</a>
           <a className="textRoute" href="/admin/group-buy/refund-review">團購退款審查 →</a>

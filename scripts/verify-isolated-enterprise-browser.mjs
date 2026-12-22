@@ -106,7 +106,17 @@ try {
       insert into public.enterprise_share_plans(id,enterprise_id,period_year,resource_type,title,approved_points,committed_quantity,status)
         values('${item.plan}','${item.enterprise}',${packingYear},'product','${item.title}',30,4,'accepted');
 `).join('\n'));
-  await historyAdminPage.goto('http://127.0.0.1:3301/admin/data-readiness');
+  for (const [path, label, anchor] of [
+    ['/admin/partners','準備企業共享承諾資料','enterprise-commitments'],
+    ['/admin/rewards','準備商品入庫資料','product-intake'],
+    ['/admin/rewards','準備服務名額資料','service-capacity'],
+    ['/admin/group-buy/review-v2','準備團購提案資料','group-buy-proposals'],
+  ]) {
+    await historyAdminPage.goto(`http://127.0.0.1:3301${path}`);
+    await historyAdminPage.getByRole('link',{name:label,exact:true}).click();
+    await expect(historyAdminPage).toHaveURL(`http://127.0.0.1:3301/admin/data-readiness#${anchor}`);
+    await expect(historyAdminPage.locator(`#${anchor}`).getByRole('button')).toBeVisible();
+  }
   const preparation=historyAdminPage.getByRole('region',{name:'新制資料準備',exact:true});
   for (const [title, filename, field] of [
     ['企業共享承諾','enterprise-commitments','承諾年度'],
