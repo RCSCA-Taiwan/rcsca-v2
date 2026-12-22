@@ -1571,3 +1571,8 @@
 
 - 企業審核、共享所管理與新制團購審核的四個資料準備捷徑，可直接開啟對應的空白欄位表下載區。
 - 提交 `1606a359aeef96e9e9474d7eb85048b3fa683f35` 通過 [資料庫 CI #708](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51027795394) 與 [全站 CI #895](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51027795296)。隔離驗收逐一點擊四個捷徑並下載欄位表。整體加權工程估算維持 59.05%。
+
+## 團購資料準備表補齊配送與共享品欄位
+
+- 團購空白 CSV 補齊發起企業或店家名稱、宅配與超商取貨各自的運費及裝箱條件，以及個人會員兩件共享品各自的名稱、說明、參考價值、交付方式及照片檔名。
+- 提交 `ab0487adfed4ec6698608920daa03ad7bfd471dc` 通過 [資料庫 CI #710](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51037127011) 與 [全站 CI #897](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51037127016)。隔離驗收實際下載並核對兩種配送及兩件共享品的欄位。整體加權工程估算維持 59.05%。
