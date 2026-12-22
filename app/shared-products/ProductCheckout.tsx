@@ -24,8 +24,9 @@ const errors: Record<string, string> = {
   invalid_product_order: '請選擇 1 至 50 種商品。',
 };
 
-export default function ProductCheckout({items, onViewOrder, onSelectionLock}: {
+export default function ProductCheckout({items, catalogReady, onViewOrder, onSelectionLock}: {
   items: Item[];
+  catalogReady: boolean;
   onViewOrder: (order: string) => void;
   onSelectionLock: (locked: boolean) => void;
 }) {
@@ -37,7 +38,7 @@ export default function ProductCheckout({items, onViewOrder, onSelectionLock}: {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting.current || order || (!request && (items.length === 0 || items.length > 50))) return;
+    if (submitting.current || order || (!request && (!catalogReady || items.length === 0 || items.length > 50))) return;
     const fields = new FormData(event.currentTarget);
     const payload = request ?? {
       p_request: crypto.randomUUID(),
@@ -89,7 +90,7 @@ export default function ProductCheckout({items, onViewOrder, onSelectionLock}: {
         <label>電話 <input name="phone" type="tel" required maxLength={24} /></label>
         <label>地址 <input name="address" required maxLength={300} /></label>
       </fieldset>
-      <button type="submit" disabled={busy || (!request && (items.length === 0 || items.length > 50))}>
+      <button type="submit" disabled={busy || (!request && (!catalogReady || items.length === 0 || items.length > 50))}>
         {busy ? '送出中' : request ? '重試原兌換' : '確認兌換'}
       </button>
       {message && <p role="status">{message}</p>}

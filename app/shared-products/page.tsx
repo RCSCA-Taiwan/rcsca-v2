@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import SiteHeader from '../SiteHeader';
 import {getFulfillmentClient} from '../../lib/reward-fulfillment-api';
 
@@ -18,28 +18,40 @@ export default function SharedProductsPage() {
   const [requestedOrder, setRequestedOrder] = useState<{id: string} | null>(null);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
-  const [message, setMessage] = useState('讀取商品中…');
+  const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(true);
+  const request = useRef(0);
+
+  async function loadCatalog() {
+    const version = ++request.current;
+    setLoading(true);
+    setMessage('');
+    try {
+      const {data, error} = await getFulfillmentClient().rpc('member_enterprise_product_catalog_v2');
+      if (version !== request.current) return;
+      if (error) {
+        const denied = error.message === 'active_member_required' || error.code === '42501';
+        if (denied) {
+          setCatalog(null);
+          setQuantities({});
+        }
+        setMessage(denied ? '請登入並確認本年度會籍有效。' : '商品目錄暫時無法讀取，請重新讀取。');
+        return;
+      }
+      setCatalog(data);
+      setQuantities(current => Object.fromEntries((data?.items ?? []).map(item => [
+        item.reward_id, Math.min(current[item.reward_id] ?? 0, item.available_quantity),
+      ])));
+    } catch {
+      if (version === request.current) setMessage('連線中斷，請重新讀取商品目錄。');
+    } finally {
+      if (version === request.current) setLoading(false);
+    }
+  }
 
   useEffect(() => {
-    let active = true;
-    async function load() {
-      try {
-        const {data, error} = await getFulfillmentClient().rpc('member_enterprise_product_catalog_v2');
-        if (!active) return;
-        if (error) {
-          setMessage(error.message === 'active_member_required' || error.code === '42501'
-            ? '請登入並確認本年度會籍有效。'
-            : '商品目錄暫時無法讀取，請重新整理再試。');
-          return;
-        }
-        setCatalog(data);
-        setMessage('');
-      } catch {
-        if (active) setMessage('連線中斷，請重新整理再試。');
-      }
-    }
-    void load();
-    return () => { active = false; };
+    void loadCatalog();
+    return () => { request.current += 1; };
   }, []);
 
   const selected = (catalog?.items ?? []).map(item => ({
@@ -56,6 +68,8 @@ export default function SharedProductsPage() {
           <h1>共享商品</h1>
           <p>商品經協會實體驗收入庫後才會列入會員目錄。兌換資格及配送條件依目前開放狀態顯示。</p>
           <a className="textRoute" href="/shared-services">共享服務與我的服務券</a>
+          <p><button type="button" disabled={loading || selectionLocked} onClick={() => void loadCatalog()}>重新讀取商品目錄</button></p>
+          {loading && <p role="status">讀取商品中…</p>}
           {message && <p role="status">{message}</p>}
           {catalog?.items.length === 0 && <p>目前沒有可兌換的商品。</p>}
           {catalog && catalog.items.length > 0 && (
@@ -88,7 +102,7 @@ export default function SharedProductsPage() {
               <p aria-live="polite">預估扣除 {total.toLocaleString('zh-TW')} 點</p>
               <p>{catalog.delivery_fee_ntd === null ? '配送費待確認' : `配送費 NT$ ${catalog.delivery_fee_ntd}`}</p>
               {catalog.checkout_enabled && catalog.delivery_fee_ntd === 0
-                ? <ProductCheckout items={items} onViewOrder={id => setRequestedOrder({id})} onSelectionLock={setSelectionLocked} />
+                ? <ProductCheckout catalogReady={!loading && !message} items={items} onViewOrder={id => setRequestedOrder({id})} onSelectionLock={setSelectionLocked} />
                 : <p>目前開放試算，兌換尚未開放。</p>}
             </>
           )}

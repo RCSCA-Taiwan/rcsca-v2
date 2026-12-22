@@ -42,11 +42,15 @@ export default function SharedServicesPage() {
     try {
       const {data, error} = await getFulfillmentClient().rpc('member_enterprise_service_offers_v2');
       if (request !== catalogRequest.current) return;
-      setServices(error ? null : data ?? []);
-      setCatalogMessage(error ? '請登入並確認本年度會籍有效，或稍後重試。' : '');
+      if (error) {
+        const denied = error.message === 'active_member_required' || error.code === '42501';
+        if (denied) setServices(null);
+        setCatalogMessage(denied ? '請登入並確認本年度會籍有效，或稍後重試。' : '暫時無法讀取服務目錄。');
+        return;
+      }
+      setServices(data ?? []);
     } catch {
       if (request !== catalogRequest.current) return;
-      setServices(null);
       setCatalogMessage('暫時無法讀取服務目錄。');
     } finally {
       if (request === catalogRequest.current) setCatalogLoading(false);
@@ -67,7 +71,7 @@ export default function SharedServicesPage() {
   useEffect(() => { void loadCatalog(); void loadVouchers(); }, []);
 
   async function checkout(service?: Service) {
-    if (busy || (!pending && !service)) return;
+    if (busy || (!pending && (!service || catalogLoading || catalogMessage))) return;
     if (!pending && service && !window.confirm(`確定扣除 ${service.points} 點兌換「${service.title}」？`)) return;
     const request = pending ?? (service && {
       p_request: crypto.randomUUID(), p_reward: service.reward_id, p_points: service.points, p_terms_version: service.terms_version,
@@ -118,7 +122,7 @@ export default function SharedServicesPage() {
                 {service.valid_from && <p>可使用起日 {service.valid_from}</p>}
                 {service.valid_until && <p>有效至 {service.valid_until}</p>}
                 {service.checkout_enabled
-                  ? <button type="button" disabled={catalogLoading || busy || Boolean(pending)} onClick={() => void checkout(service)}>兌換服務券</button>
+                  ? <button type="button" disabled={catalogLoading || !!catalogMessage || busy || Boolean(pending)} onClick={() => void checkout(service)}>兌換服務券</button>
                   : <p>兌換尚未開放</p>}
               </li>
             ))}

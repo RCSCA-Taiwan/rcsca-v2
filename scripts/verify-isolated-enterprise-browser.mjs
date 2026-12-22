@@ -285,8 +285,17 @@ try {
   await expect(packingPage.getByRole('button',{name:'確認兌換',exact:true})).toHaveCount(0);
   expect(sql(`select count(*) from private.enterprise_product_orders_v2 where user_id='${packingMember.id}'`)).toBe('0');
   sql(`insert into private.enterprise_product_checkout_preview_v2(user_id) values('${packingMember.id}')`);
-  await packingPage.reload();
-  console.log('PASS: active member can estimate product points while checkout is closed, with no order created');
+  const productCatalogEndpoint='**/rest/v1/rpc/member_enterprise_product_catalog_v2';
+  const reloadProductCatalog=packingPage.getByRole('button',{name:'重新讀取商品目錄',exact:true});
+  await packingPage.route(productCatalogEndpoint,
+    route=>route.fulfill({status:503,json:{message:'Synthetic catalog failure'}}),{times:1});
+  await reloadProductCatalog.click();
+  await expect(packingPage.getByText('商品目錄暫時無法讀取，請重新讀取。',{exact:true})).toBeVisible();
+  await expect(packingPage.getByLabel('Packing fixture A數量',{exact:true})).toHaveValue('2');
+  await expect(packingPage.getByRole('button',{name:'確認兌換',exact:true})).toHaveCount(0);
+  await reloadProductCatalog.click();
+  await expect(packingPage.getByRole('button',{name:'確認兌換',exact:true})).toBeEnabled();
+  console.log('PASS: product catalog retry preserves the estimate and refreshes checkout eligibility');
 
 
   async function submitPackingOrder() {
@@ -1212,7 +1221,16 @@ try {
     where user_id='${packingMember.id}'`)).toBe(issuanceCountBeforePreissued);
   sql(`insert into private.enterprise_service_member_preview_v2(user_id) values('${packingMember.id}')`);
   await packingPage.getByRole('button',{name:'重新讀取服務目錄',exact:true}).click();
-  await expect(preissuedOffer.getByRole('button',{name:'兌換服務券',exact:true})).toBeEnabled();
+  const serviceCheckout=preissuedOffer.getByRole('button',{name:'兌換服務券',exact:true});
+  await expect(serviceCheckout).toBeEnabled();
+  await packingPage.route('**/rest/v1/rpc/member_enterprise_service_offers_v2',
+    route=>route.fulfill({status:503,json:{message:'Synthetic service catalog failure'}}),{times:1});
+  await packingPage.getByRole('button',{name:'重新讀取服務目錄',exact:true}).click();
+  await expect(packingPage.getByText('暫時無法讀取服務目錄。',{exact:true})).toBeVisible();
+  await expect(preissuedOffer).toContainText('One synthetic preissued appointment.');
+  await expect(serviceCheckout).toBeDisabled();
+  await packingPage.getByRole('button',{name:'重新讀取服務目錄',exact:true}).click();
+  await expect(serviceCheckout).toBeEnabled();
   console.log('PASS: service catalog remains readable with checkout closed and refresh respects updated preview eligibility');
   packingPage.once('dialog',dialog=>dialog.accept());
   await preissuedOffer.getByRole('button',{name:'兌換服務券',exact:true}).click();
