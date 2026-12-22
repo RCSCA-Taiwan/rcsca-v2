@@ -1586,3 +1586,8 @@
 
 - 商品空白 CSV 分列承諾總量、實際到貨量、合格驗收量與未入庫量，另包含批次、日期、效期、規格與缺損檢查、處置及系統批次編號。
 - 提交 `b5256d092cbc8ee4a392e7298313c16310586d4a` 通過 [資料庫 CI #714](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51074388296) 與 [全站 CI #901](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51074388335)。隔離驗收下載欄位表並核對各數量及批次欄位。整體加權工程估算維持 59.05%。
+
+## 2026-12-23 企業註冊與續期資料準備
+
+- 新增企業合作夥伴註冊空白 CSV，涵蓋單位、窗口及每期共享資訊。共享承諾表補上原承諾編號及送審後回填編號。
+- 提交 `c48e336f869ae77bcec46bdf44c6647f7d22904c` 通過 [資料庫 CI #716](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51104624973) 與 [全站 CI #903](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51104625044)。隔離驗收下載五份欄位表，核對企業註冊與續期新增欄位。整體加權工程估算維持 59.05%。
