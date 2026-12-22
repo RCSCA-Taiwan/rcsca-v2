@@ -1581,3 +1581,8 @@
 
 - 服務空白 CSV 補齊固定場次時間、每場名額、驗收確認依據、預供憑證效期、攝影交付與精修張數及住宿條件。實際憑證序號由受保護的驗收入口登錄。
 - 提交 `4ddda18f7804d15d9e93ee8c01ba0e84f7a87920` 通過 [資料庫 CI #712](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51047690882) 與 [全站 CI #899](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51047690815)。隔離驗收下載欄位表並核對新增欄位與憑證敏感欄位。整體加權工程估算維持 59.05%。
+
+## 商品資料準備表補齊逐批驗收欄位
+
+- 商品空白 CSV 分列承諾總量、實際到貨量、合格驗收量與未入庫量，另包含批次、日期、效期、規格與缺損檢查、處置及系統批次編號。
+- 提交 `b5256d092cbc8ee4a392e7298313c16310586d4a` 通過 [資料庫 CI #714](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51074388296) 與 [全站 CI #901](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51074388335)。隔離驗收下載欄位表並核對各數量及批次欄位。整體加權工程估算維持 59.05%。
