@@ -1606,3 +1606,8 @@
 
 - 公開團購頁將新制申請與下單驗收集中在獨立導覽，標明驗收單不收款、不出貨。新制申請頁說明正式收件待協會公告。
 - 提交 `f800da1f257dfab72cc2dfc72ac297aa231409d8` 通過 [資料庫 CI #725](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51143357337) 與 [全站 CI #912](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51143357353)。未登入手機隔離驗收由公開頁走到兩個入口，核對說明及未顯示送審、保留訂單操作。整體加權工程估算維持 59.05%。
+
+## 2026-12-23 共享商品與服務目錄的未登入及關閉狀態驗收
+
+- 商品與服務頁補充會員資格及驗收條件。手機隔離驗收核對未登入時的目錄提示及服務券讀取限制，並確認有效會員未獲商品兌換驗收資格時可試算點數，且無確認兌換操作或新增訂單。
+- 提交 `e7375baa19ecd99d859e78b98d4829194b585f9e` 通過 [資料庫 CI #727](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51153660716) 與 [全站 CI #914](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51153660879)。整體加權工程估算維持 59.05%。
