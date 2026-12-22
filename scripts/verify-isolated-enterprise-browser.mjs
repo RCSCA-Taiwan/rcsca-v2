@@ -119,6 +119,7 @@ try {
   }
   const preparation=historyAdminPage.getByRole('region',{name:'新制資料準備',exact:true});
   for (const [title, filename, field] of [
+    ['企業合作夥伴註冊','enterprise-registration','窗口姓名'],
     ['企業共享承諾','enterprise-commitments','承諾年度'],
     ['商品驗收入庫','product-intake','合格驗收量'],
     ['服務名額與核銷準備','service-capacity','已確認名額'],
@@ -133,6 +134,14 @@ try {
     const fields=parseCSVMatrix(Buffer.concat(worksheetChunks).toString('utf8').replace(/^\uFEFF/,''));
     expect(fields).toHaveLength(1);
     expect(fields[0]).toContain(field);
+    if (filename==='enterprise-registration') {
+      expect(fields[0]).toEqual(expect.arrayContaining([
+        '統一編號','產業類別','聯絡 Email','提供類型','每期提供數量','預計提供月份或季度',
+      ]));
+    }
+    if (filename==='enterprise-commitments') {
+      expect(fields[0]).toContain('原承諾編號（續期時）');
+    }
     if (filename==='product-intake') {
       expect(fields[0]).toEqual(expect.arrayContaining([
         '承諾總量','實際送達量','合格驗收量','未入庫量','未入庫原因與處置',
