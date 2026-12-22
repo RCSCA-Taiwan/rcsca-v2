@@ -133,6 +133,12 @@ try {
     const fields=parseCSVMatrix(Buffer.concat(worksheetChunks).toString('utf8').replace(/^\uFEFF/,''));
     expect(fields).toHaveLength(1);
     expect(fields[0]).toContain(field);
+    if (filename==='product-intake') {
+      expect(fields[0]).toEqual(expect.arrayContaining([
+        '承諾總量','實際送達量','合格驗收量','未入庫量','未入庫原因與處置',
+        '規格與包裝檢查','缺損紀錄','批次標記','效期','驗收批次編號','目錄草稿編號',
+      ]));
+    }
     if (filename==='service-capacity') {
       expect(fields[0]).toEqual(expect.arrayContaining([
         '確認依據','場次開始時間（台灣時間）','單場名額','憑證到期日',
