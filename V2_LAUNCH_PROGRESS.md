@@ -1591,3 +1591,8 @@
 
 - 新增企業合作夥伴註冊空白 CSV，涵蓋單位、窗口及每期共享資訊。共享承諾表補上原承諾編號及送審後回填編號。
 - 提交 `c48e336f869ae77bcec46bdf44c6647f7d22904c` 通過 [資料庫 CI #716](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51104624973) 與 [全站 CI #903](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51104625044)。隔離驗收下載五份欄位表，核對企業註冊與續期新增欄位。整體加權工程估算維持 59.05%。
+
+## 2026-12-23 填報入口提供空白資料準備表
+
+- 企業註冊、每期供應及新制團購申請入口可直接下載對應的空白 CSV，前後台共用同一份欄位定義。
+- 前幾次全站驗收在企業註冊手機版下載步驟失敗。改用原生下載連結並移至表單區後，提交 `9452f3a9e69178778f0892557e57b5034464a5e3` 通過 [資料庫 CI #721](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51120223619) 與 [全站 CI #908](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51120223700)。隔離驗收實際從三個填報入口及後台下載。整體加權工程估算維持 59.05%。
