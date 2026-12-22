@@ -1611,3 +1611,8 @@
 
 - 商品與服務頁補充會員資格及驗收條件。手機隔離驗收核對未登入時的目錄提示及服務券讀取限制，並確認有效會員未獲商品兌換驗收資格時可試算點數，且無確認兌換操作或新增訂單。
 - 提交 `e7375baa19ecd99d859e78b98d4829194b585f9e` 通過 [資料庫 CI #727](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51153660716) 與 [全站 CI #914](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51153660879)。整體加權工程估算維持 59.05%。
+
+## 2026-12-23 服務目錄重讀與兌換關閉驗收
+
+- 會員可重新讀取服務目錄。隔離手機驗收確認有效會員未獲兌換驗收資格時，仍可閱讀服務條件，沒有發券或扣點。恢復該測試會員的驗收資格後，重讀目錄可進入既有發券流程。
+- 提交 `f92b2572c662fee53cc26a35766ea096a4f2b1cf` 通過 [資料庫 CI #729](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51164495421) 與 [全站 CI #916](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51164495430)。整體加權工程估算維持 59.05%。
