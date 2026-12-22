@@ -1601,3 +1601,8 @@
 
 - 公開頁分別說明企業／店家及個人會員費用、個人會員兩件實體共享品義務及最終撥款扣費。保留既有團購意向登記並標明新制正式交易待公告。
 - 提交 `d35c6a6f2a6a63bf8f3a5ce852efcbe5cc35998e` 通過 [資料庫 CI #723](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51132597579) 與 [全站 CI #910](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51132597668)。未登入手機隔離驗收核對兩種身分條件、繳費時點與下單驗收入口。整體加權工程估算維持 59.05%。
+
+## 2026-12-23 公開團購與新制驗收入口導覽
+
+- 公開團購頁將新制申請與下單驗收集中在獨立導覽，標明驗收單不收款、不出貨。新制申請頁說明正式收件待協會公告。
+- 提交 `f800da1f257dfab72cc2dfc72ac297aa231409d8` 通過 [資料庫 CI #725](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51143357337) 與 [全站 CI #912](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51143357353)。未登入手機隔離驗收由公開頁走到兩個入口，核對說明及未顯示送審、保留訂單操作。整體加權工程估算維持 59.05%。
