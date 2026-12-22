@@ -130,6 +130,7 @@ export default function GroupBuyApplicationPage() {
       <section className="portalSection">
         <div className="portalWrap">
           <h1>共享團購申請驗收</h1><p><V2WorksheetDownload worksheet="group-buy-proposals" /></p>
+          <p>此入口供授權人員驗收申請流程。正式收件待協會公告。</p>
           <a className="textRoute" href="/group-buy">返回共享團購</a>
           {options?.enabled && <p><a className="textRoute" href="/group-buy/dispatch-preview">發起者出貨驗收 →</a></p>}
           {!options && !message && <p>查詢申請資格中。</p>}

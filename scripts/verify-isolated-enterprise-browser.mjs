@@ -190,7 +190,17 @@ try {
     await expect(applicantTerms).toContainText('有效個人會員每檔行政費 NT$1,000，另須免費提供兩件實體共享品');
     await expect(applicantTerms).toContainText('送件時無須繳費');
     await expect(publicCatalogPage.getByText('正式交易待協會公告。',{exact:false})).toBeVisible();
-    await expect(publicCatalogPage.getByRole('link',{name:'下單驗收 →',exact:true})).toHaveAttribute('href','/group-buy/checkout-v2');
+    const previewNav=publicCatalogPage.getByRole('navigation',{name:'新制團購驗收',exact:true});
+    await expect(previewNav).toContainText('驗收單不收款、不出貨');
+    await previewNav.getByRole('link',{name:'新制團購申請驗收 →',exact:true}).click();
+    await expect(publicCatalogPage.getByRole('heading',{name:'共享團購申請驗收',exact:true})).toBeVisible();
+    await expect(publicCatalogPage.getByText('此入口供授權人員驗收申請流程。正式收件待協會公告。',{exact:true})).toBeVisible();
+    await expect(publicCatalogPage.getByRole('button',{name:'送交審核',exact:true})).toHaveCount(0);
+    await publicCatalogPage.getByRole('link',{name:'返回共享團購',exact:true}).click();
+    await previewNav.getByRole('link',{name:'下單驗收 →',exact:true}).click();
+    await expect(publicCatalogPage.getByRole('heading',{name:'共享團購下單驗收',exact:true})).toBeVisible();
+    await expect(publicCatalogPage.getByText('請使用合成收件資料。驗收單不收款、不出貨。',{exact:true})).toBeVisible();
+    await expect(publicCatalogPage.getByRole('button',{name:'確認保留驗收單',exact:true})).toHaveCount(0);
   } finally {
     await publicCatalogPage.close();
   }
