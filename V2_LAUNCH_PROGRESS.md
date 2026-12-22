@@ -1566,3 +1566,8 @@
 
 - 後台「資料與營運準備」集中企業共享承諾、商品驗收入庫、服務名額與核銷準備、會員團購提案的入口與四份空白 CSV。營運人員可先離線整理欄位，再由有權限的人員到對應入口填報。
 - 提交 `57f0777d22720e5b5350b605c40341d0ef69c867` 通過 [資料庫 CI #706](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51016193260) 與 [全站 CI #893](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51016193244)。隔離驗收實際下載四份欄位表並核對檔名與欄位。整體加權工程估算維持 59.05%。
+
+## 新制資料準備工作區導覽
+
+- 企業審核、共享所管理與新制團購審核的四個資料準備捷徑，可直接開啟對應的空白欄位表下載區。
+- 提交 `1606a359aeef96e9e9474d7eb85048b3fa683f35` 通過 [資料庫 CI #708](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51027795394) 與 [全站 CI #895](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51027795296)。隔離驗收逐一點擊四個捷徑並下載欄位表。整體加權工程估算維持 59.05%。
