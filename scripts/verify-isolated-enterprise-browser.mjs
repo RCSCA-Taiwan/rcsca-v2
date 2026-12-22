@@ -1197,10 +1197,23 @@ try {
   await preissuedIntake.getByRole('button',{name:'入庫 1 筆',exact:true}).click();
   await expect(preissuedIntake.getByRole('status')).toContainText('已入庫');
   const balanceBeforePreissued=packingBalance();
+  const issuanceCountBeforePreissued=sql(`select count(*) from private.enterprise_service_issuances_v2
+    where user_id='${packingMember.id}'`);
+  sql(`delete from private.enterprise_service_member_preview_v2 where user_id='${packingMember.id}'`);
   await packingPage.reload();
   const preissuedOffer=packingPage.getByRole('listitem').filter({
     has:packingPage.getByRole('heading',{name:'Browser service receipt fixture',exact:true,level:2}),
   });
+  await expect(preissuedOffer).toContainText('One synthetic preissued appointment.');
+  await expect(preissuedOffer).toContainText('兌換尚未開放');
+  await expect(preissuedOffer.getByRole('button',{name:'兌換服務券',exact:true})).toHaveCount(0);
+  expect(packingBalance()).toBe(balanceBeforePreissued);
+  expect(sql(`select count(*) from private.enterprise_service_issuances_v2
+    where user_id='${packingMember.id}'`)).toBe(issuanceCountBeforePreissued);
+  sql(`insert into private.enterprise_service_member_preview_v2(user_id) values('${packingMember.id}')`);
+  await packingPage.getByRole('button',{name:'重新讀取服務目錄',exact:true}).click();
+  await expect(preissuedOffer.getByRole('button',{name:'兌換服務券',exact:true})).toBeEnabled();
+  console.log('PASS: service catalog remains readable with checkout closed and refresh respects updated preview eligibility');
   packingPage.once('dialog',dialog=>dialog.accept());
   await preissuedOffer.getByRole('button',{name:'兌換服務券',exact:true}).click();
   const preissuedMemberCard=packingPage.getByRole('listitem').filter({hasText:'One synthetic preissued appointment.'})

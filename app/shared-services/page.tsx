@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import MemberServiceBookings from './MemberServiceBookings';
 import ServiceVoucherCode from './ServiceVoucherCode';
 import PreissuedServiceCredential from './PreissuedServiceCredential';
@@ -28,19 +28,28 @@ export default function SharedServicesPage() {
   const [services, setServices] = useState<Service[] | null>(null);
   const [vouchers, setVouchers] = useState<Voucher[] | null>(null);
   const [catalogMessage, setCatalogMessage] = useState('');
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const catalogRequest = useRef(0);
   const [voucherMessage, setVoucherMessage] = useState('');
   const [checkoutMessage, setCheckoutMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Request | null>(null);
 
   async function loadCatalog() {
+    const request = ++catalogRequest.current;
+    setCatalogLoading(true);
+    setCatalogMessage('');
     try {
       const {data, error} = await getFulfillmentClient().rpc('member_enterprise_service_offers_v2');
+      if (request !== catalogRequest.current) return;
       setServices(error ? null : data ?? []);
       setCatalogMessage(error ? '請登入並確認本年度會籍有效，或稍後重試。' : '');
     } catch {
+      if (request !== catalogRequest.current) return;
       setServices(null);
       setCatalogMessage('暫時無法讀取服務目錄。');
+    } finally {
+      if (request === catalogRequest.current) setCatalogLoading(false);
     }
   }
 
@@ -95,6 +104,8 @@ export default function SharedServicesPage() {
           <h1>共享服務</h1>
           <p>服務須經協會確認可履行名額。請登入有效會員帳號查閱目錄、使用條件與自己的服務券。</p>
           <a className="textRoute" href="/shared-products">共享商品</a>
+          <button type="button" disabled={catalogLoading || busy} onClick={() => void loadCatalog()}>重新讀取服務目錄</button>
+          {catalogLoading && <p role="status">正在讀取服務目錄。</p>}
           {catalogMessage && <p role="status">{catalogMessage}</p>}
           {services?.length === 0 && <p>目前沒有可兌換的服務。</p>}
           <ul>
@@ -107,7 +118,7 @@ export default function SharedServicesPage() {
                 {service.valid_from && <p>可使用起日 {service.valid_from}</p>}
                 {service.valid_until && <p>有效至 {service.valid_until}</p>}
                 {service.checkout_enabled
-                  ? <button type="button" disabled={busy || Boolean(pending)} onClick={() => void checkout(service)}>兌換服務券</button>
+                  ? <button type="button" disabled={catalogLoading || busy || Boolean(pending)} onClick={() => void checkout(service)}>兌換服務券</button>
                   : <p>兌換尚未開放</p>}
               </li>
             ))}
