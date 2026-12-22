@@ -448,6 +448,31 @@ try {
 
   await packingPage.reload();
   const packingPartial=await submitPackingOrder();
+  const installmentReconciliation=()=>JSON.parse(sql(`
+    select json_agg(json_build_array(r.batch, r.quantity, -spend.points, r.returned, r.restocked,
+      refunds.entries, refunds.points, refunds.original_expiry, stock.available_quantity) order by r.batch)
+    from private.enterprise_product_return_quantities_v2 r
+    join public.enterprise_reward_stock_v2 stock on stock.receipt_id=r.batch_id
+    join public.point_transactions spend on spend.source_id=r.reservation_id
+      and spend.source_type='enterprise_product_spend_v2' and spend.tx_type='spend'
+      and spend.user_id='${packingMember.id}'
+    cross join lateral (
+      select count(t.source_id) as entries, coalesce(sum(t.points),0) as points,
+        coalesce(bool_and(t.expires_at is not distinct from spend.expires_at),true) as original_expiry
+      from private.enterprise_product_return_items_v2 item
+      join public.point_transactions t on t.source_id=item.id
+        and t.source_type='enterprise_product_installment_refund_v2' and t.tx_type='adjust'
+        and t.user_id=spend.user_id
+      where (item.reservation_id,item.batch_source,item.batch_id)=(r.reservation_id,r.batch_source,r.batch_id)
+    ) refunds
+    where r.order_id='${packingPartial}'
+  `));
+  const stockBeforeReturn=installmentReconciliation();
+  expect(stockBeforeReturn).toEqual([
+    ['PACK-A',2,60,0,0,0,0,true,0],
+    ['PACK-B',1,30,0,0,0,0,true,3],
+  ]);
+  expect(packingBalance()).toBe(210);
   await historyAdminPage.reload();
   const partialCard=packingQueue.locator('article').filter({hasText:packingPartial});
   await partialCard.getByLabel('物流單號',{exact:true}).fill('PARTIAL-001');
@@ -518,6 +543,10 @@ try {
   await expect(partialCard).toContainText('分次退件處理中');
   await expect(batchA).toContainText('已退回 1 件 · 剩餘可退 1 件 · 已回補 1 件');
   expect(packingBalance()).toBe(240);
+  expect(installmentReconciliation()).toEqual([
+    ['PACK-A',2,60,1,1,1,30,true,1],
+    ['PACK-B',1,30,0,0,0,0,true,3],
+  ]);
   expect(sql(`select available_quantity from public.enterprise_reward_stock_v2
     where receipt_id in ('${packingItems[0].receipt}','${packingItems[1].receipt}') order by available_quantity`)).toBe('1\n3');
 
@@ -546,6 +575,11 @@ try {
   await expect(batchA).toContainText('已退回 2 件 · 剩餘可退 0 件 · 已回補 1 件');
   await expect(batchB).toContainText('已退回 1 件 · 剩餘可退 0 件 · 已回補 1 件');
   expect(packingBalance()).toBe(300);
+  expect(installmentReconciliation()).toEqual([
+    ['PACK-A',2,60,2,1,2,60,true,1],
+    ['PACK-B',1,30,1,1,1,30,true,4],
+  ]);
+  console.log('PASS: cross-enterprise checkout, dispatch and two return installments reconcile stock, original point expiration and duplicate submission');
   expect(sql(`select available_quantity from public.enterprise_reward_stock_v2
     where receipt_id in ('${packingItems[0].receipt}','${packingItems[1].receipt}') order by available_quantity`)).toBe('1\n4');
 
