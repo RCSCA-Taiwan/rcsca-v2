@@ -1596,3 +1596,8 @@
 
 - 企業註冊、每期供應及新制團購申請入口可直接下載對應的空白 CSV，前後台共用同一份欄位定義。
 - 前幾次全站驗收在企業註冊手機版下載步驟失敗。改用原生下載連結並移至表單區後，提交 `9452f3a9e69178778f0892557e57b5034464a5e3` 通過 [資料庫 CI #721](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51120223619) 與 [全站 CI #908](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51120223700)。隔離驗收實際從三個填報入口及後台下載。整體加權工程估算維持 59.05%。
+
+## 2026-12-23 公開團購頁對齊新制發起條件
+
+- 公開頁分別說明企業／店家及個人會員費用、個人會員兩件實體共享品義務及最終撥款扣費。保留既有團購意向登記並標明新制正式交易待公告。
+- 提交 `d35c6a6f2a6a63bf8f3a5ce852efcbe5cc35998e` 通過 [資料庫 CI #723](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51132597579) 與 [全站 CI #910](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51132597668)。未登入手機隔離驗收核對兩種身分條件、繳費時點與下單驗收入口。整體加權工程估算維持 59.05%。
