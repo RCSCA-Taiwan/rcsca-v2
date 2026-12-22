@@ -289,6 +289,12 @@ try {
   await expect(filteredTrackingButton).toBeDisabled();
   await correctionThrough.fill(correctedDay);
   await expect(filteredTrackingButton).toBeEnabled();
+  const operationSearch=dispatchCard.getByRole('searchbox',{name:'完整更正操作編號',exact:true});
+  const correctionOperationId=trackingRows[1][1];
+  await operationSearch.fill(correctionOperationId.slice(0,-1));
+  await expect(filteredTrackingButton).toBeDisabled();
+  await operationSearch.fill(correctionOperationId.toUpperCase());
+  await expect(correctionList.locator('code')).toHaveText(correctionOperationId);
   const filteredTrackingDownload=historyAdminPage.waitForEvent('download');
   await filteredTrackingButton.click();
   const filteredTrackingFile=await filteredTrackingDownload;
@@ -298,6 +304,7 @@ try {
   expect(parseCSVMatrix(Buffer.concat(filteredTrackingChunks).toString('utf8').replace(/^\uFEFF/,''))).toEqual(trackingRows);
   await dispatchCard.getByRole('button',{name:'重設更正紀錄篩選',exact:true}).click();
   await expect(correctionSearch).toHaveValue('');
+  await expect(operationSearch).toHaveValue('');
   await expect(correctionFrom).toHaveValue('');
   await expect(correctionThrough).toHaveValue('');
 

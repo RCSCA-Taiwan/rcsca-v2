@@ -25,6 +25,7 @@ export default function ProductTrackingCorrection({orderId, tracking, initialTra
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [historyError, setHistoryError] = useState(false);
   const [trackingSearch, setTrackingSearch] = useState(initialTrackingSearch);
+  const [operationSearch, setOperationSearch] = useState('');
   const [from, setFrom] = useState('');
   const [through, setThrough] = useState('');
   const readingHistory = useRef(false);
@@ -79,11 +80,13 @@ export default function ProductTrackingCorrection({orderId, tracking, initialTra
   }
 
   const trackingNumber = trackingSearch.trim();
-  const filtered = !!(trackingNumber || from || through);
+  const operationId = operationSearch.trim().toLowerCase();
+  const filtered = !!(trackingNumber || operationId || from || through);
   const invalidDates = !!from && !!through && from > through;
   const visibleHistory = history?.filter(item => {
-    if (invalidDates || (trackingNumber && item.previous_tracking !== trackingNumber
-      && item.new_tracking !== trackingNumber)) return false;
+    if (invalidDates || (operationId && item.operation_id !== operationId)) return false;
+    if (trackingNumber && item.previous_tracking !== trackingNumber
+      && item.new_tracking !== trackingNumber) return false;
     if (!from && !through) return true;
     const day = correctionDay.format(new Date(item.created_at));
     return (!from || day >= from) && (!through || day <= through);
@@ -110,12 +113,15 @@ export default function ProductTrackingCorrection({orderId, tracking, initialTra
       {!!history?.length && <>
         <label>搜尋更正前後的完整物流單號 <input type="search" value={trackingSearch}
           onChange={event => setTrackingSearch(event.target.value)} /></label>
+        <label>完整更正操作編號 <input type="search" value={operationSearch}
+          onChange={event => setOperationSearch(event.target.value)} /></label>
         <label>更正起日（台北時間） <input type="date" value={from}
           onChange={event => setFrom(event.target.value)} /></label>
         <label>更正迄日（台北時間） <input type="date" value={through}
           onChange={event => setThrough(event.target.value)} /></label>
         {filtered && <button type="button" onClick={() => {
           setTrackingSearch('');
+          setOperationSearch('');
           setFrom('');
           setThrough('');
         }}>重設更正紀錄篩選</button>}
@@ -132,6 +138,7 @@ export default function ProductTrackingCorrection({orderId, tracking, initialTra
           <li key={item.operation_id}>
             <time dateTime={item.created_at}>{correctionTime.format(new Date(item.created_at))}</time>
             {' · '}{item.previous_tracking} → {item.new_tracking} · {item.reason}
+            <div>更正操作編號 <code>{item.operation_id}</code></div>
           </li>
         ))}</ul>}
       </>}
