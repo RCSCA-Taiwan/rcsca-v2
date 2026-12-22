@@ -54,6 +54,7 @@ export default function SharedProductsPage() {
       <section className="portalSection">
         <div className="portalWrap">
           <h1>共享商品</h1>
+          <p>商品經協會實體驗收入庫後才會列入會員目錄。兌換資格及配送條件依目前開放狀態顯示。</p>
           <a className="textRoute" href="/shared-services">共享服務與我的服務券</a>
           {message && <p role="status">{message}</p>}
           {catalog?.items.length === 0 && <p>目前沒有可兌換的商品。</p>}

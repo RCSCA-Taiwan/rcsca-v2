@@ -93,6 +93,7 @@ export default function SharedServicesPage() {
       <section className="portalSection">
         <div className="portalWrap">
           <h1>共享服務</h1>
+          <p>服務須經協會確認可履行名額。請登入有效會員帳號查閱目錄、使用條件與自己的服務券。</p>
           <a className="textRoute" href="/shared-products">共享商品</a>
           {catalogMessage && <p role="status">{catalogMessage}</p>}
           {services?.length === 0 && <p>目前沒有可兌換的服務。</p>}
