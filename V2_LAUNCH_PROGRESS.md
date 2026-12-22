@@ -1550,3 +1550,8 @@
 
 - 管理員用舊物流單號查到訂單時，畫面顯示目前單號，並自動展開、篩選對應的更正紀錄。
 - 提交 `cab0a37c231746182b9c6262297026bf9934eaee` 通過 [資料庫 CI #700](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50980076488) 與 [全站 CI #887](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50980076345)。手機隔離驗收確認舊單號會開啟對應更正，改查目前單號會清除該查閱狀態。整體加權工程估算維持 59.05%。
+
+## 2026-12-22 依物流單號更正操作編號回查
+
+- 管理員可查閱完整更正操作編號，並搭配物流單號及台北日期定位更正紀錄與匯出 CSV。
+- 提交 `051503b09f0ebd08fe11d3b540951b0c5dc30c60` 通過 [資料庫 CI #702](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50993867735) 與 [全站 CI #889](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/50993867772)。手機隔離驗收核對不完整編號停用匯出、完整編號回查、CSV 及重設。整體加權工程估算維持 59.05%。
