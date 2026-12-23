@@ -1026,6 +1026,18 @@ try {
   await copyVoucher().click();
   await expect(voucherCard.getByRole('status')).toHaveText('已複製券號。');
   expect(await packingPage.evaluate(()=>navigator.clipboard.readText())).toBe(serial);
+  const refreshVouchers=packingPage.getByRole('button',{name:'重新查詢',exact:true});
+  await packingPage.route('**/rest/v1/rpc/member_enterprise_service_voucher_details_v4',
+    route=>route.fulfill({status:503,json:{message:'Synthetic voucher lookup error'}}),{times:1});
+  await refreshVouchers.click();
+  await expect(packingPage.getByText('暫時無法更新服務券，請重新查詢。',{exact:true})).toBeVisible();
+  await expect(voucherCard).toBeVisible();
+  await expect(voucherCard.locator('code')).toHaveCount(0);
+  await expect(copyVoucher()).toHaveCount(0);
+  await refreshVouchers.click();
+  await expect(voucherCard.locator('code')).toHaveText(serial);
+  await expect(copyVoucher()).toBeEnabled();
+
 
   const receiptPage=await browser.newPage({viewport:{width:390,height:844}});
   diagnosticPages.push(receiptPage);

@@ -31,6 +31,8 @@ export default function SharedServicesPage() {
   const [catalogLoading, setCatalogLoading] = useState(true);
   const catalogRequest = useRef(0);
   const [voucherMessage, setVoucherMessage] = useState('');
+  const [voucherLoading, setVoucherLoading] = useState(true);
+  const voucherRequest = useRef(0);
   const [checkoutMessage, setCheckoutMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Request | null>(null);
@@ -58,17 +60,34 @@ export default function SharedServicesPage() {
   }
 
   async function loadVouchers() {
+    const request = ++voucherRequest.current;
+    setVoucherLoading(true);
     try {
       const {data, error} = await getFulfillmentClient().rpc('member_enterprise_service_voucher_details_v4');
-      setVouchers(error ? null : data ?? []);
-      setVoucherMessage(error ? '請登入查詢服務券，或稍後重試。' : '');
+      if (request !== voucherRequest.current) return;
+      if (error) {
+        const denied = ['login_required', 'active_member_required'].includes(error.message) || error.code === '42501';
+        if (denied) setVouchers(null);
+        setVoucherMessage(denied ? '請登入查詢服務券，或稍後重試。' : '暫時無法更新服務券，請重新查詢。');
+        return;
+      }
+      setVouchers(data ?? []);
+      setVoucherMessage('');
     } catch {
-      setVouchers(null);
-      setVoucherMessage('暫時無法讀取服務券。');
+      if (request === voucherRequest.current) setVoucherMessage('暫時無法更新服務券，請重新查詢。');
+    } finally {
+      if (request === voucherRequest.current) setVoucherLoading(false);
     }
   }
 
-  useEffect(() => { void loadCatalog(); void loadVouchers(); }, []);
+  useEffect(() => {
+    void loadCatalog();
+    void loadVouchers();
+    return () => {
+      catalogRequest.current += 1;
+      voucherRequest.current += 1;
+    };
+  }, []);
 
   async function checkout(service?: Service) {
     if (busy || (!pending && (!service || catalogLoading || catalogMessage))) return;
@@ -130,7 +149,8 @@ export default function SharedServicesPage() {
           {pending && <button type="button" disabled={busy} onClick={() => void checkout()}>重試原兌換</button>}
           {checkoutMessage && <p role="status">{checkoutMessage}</p>}
           <h2>我的服務券</h2>
-          <button type="button" disabled={busy} onClick={() => void loadVouchers()}>重新查詢</button>
+          <button type="button" disabled={busy || voucherLoading} onClick={() => void loadVouchers()}>重新查詢</button>
+          {voucherLoading && <p role="status">正在查詢服務券。</p>}
           {voucherMessage && <p role="status">{voucherMessage}</p>}
           {vouchers?.length === 0 && <p>目前沒有服務券。</p>}
           <ul>
@@ -141,14 +161,14 @@ export default function SharedServicesPage() {
                 {voucher.included_services && <p>包含項目：{voucher.included_services}</p>}
                 {voucher.booking_conditions && <p>預約條件：{voucher.booking_conditions}</p>}
                 {voucher.valid_from && <p>可使用起日 {voucher.valid_from}</p>}
-                {voucher.preissued && voucher.serial_number && <PreissuedServiceCredential issuanceId={voucher.issuance_id} />}
-                {voucher.delivery_status && <MemberServiceDelivery issuanceId={voucher.issuance_id}
+                {!voucherMessage && voucher.preissued && voucher.serial_number && <PreissuedServiceCredential issuanceId={voucher.issuance_id} />}
+                {!voucherMessage && voucher.delivery_status && <MemberServiceDelivery issuanceId={voucher.issuance_id}
                   status={voucher.delivery_status} resolution={voucher.resolution_note} onChange={loadVouchers} />}
-                {voucher.serial_number && <ServiceVoucherCode key={voucher.serial_number} serial={voucher.serial_number} />}
+                {!voucherMessage && voucher.serial_number && <ServiceVoucherCode key={voucher.serial_number} serial={voucher.serial_number} />}
               </li>
             ))}
           </ul>
-          <MemberServiceBookings vouchers={vouchers ?? []} />
+          <MemberServiceBookings vouchers={voucherMessage ? [] : vouchers ?? []} />
         </div>
       </section>
     </main>
