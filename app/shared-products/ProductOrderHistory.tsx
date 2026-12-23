@@ -96,7 +96,10 @@ function DeliveryTimeline({orderId}: {orderId: string}) {
     setFailed(false);
     try {
       const {data, error} = await getFulfillmentClient().rpc('member_product_delivery_timeline_v2', {p_order: orderId});
-      if (error) throw error;
+      if (error) {
+        if (error.code === '42501' || error.message === 'login_required') setEvents(null);
+        throw error;
+      }
       setEvents(data ?? []);
     } catch {
       setFailed(true);
@@ -136,18 +139,24 @@ function OrderItems({orderId, initiallyOpen}: {orderId: string; initiallyOpen: b
   const [items, setItems] = useState<{title: string; quantity: number; points: number; returned: number | null; remaining: number | null}[]>();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const loading = useRef(false);
 
   async function load() {
-    if (busy) return;
+    if (loading.current) return;
+    loading.current = true;
     setBusy(true);
     setFailed(false);
     try {
       const {data, error} = await getFulfillmentClient().rpc('member_product_order_items_v2', {p_order: orderId});
-      if (error) throw error;
+      if (error) {
+        if (error.code === '42501' || error.message === 'login_required') setItems(undefined);
+        throw error;
+      }
       setItems(data ?? []);
     } catch {
       setFailed(true);
     } finally {
+      loading.current = false;
       setBusy(false);
     }
   }
@@ -156,7 +165,10 @@ function OrderItems({orderId, initiallyOpen}: {orderId: string; initiallyOpen: b
     <details open={initiallyOpen || undefined} onToggle={event => { if (event.currentTarget.open && !items && !failed) void load(); }}>
       <summary>商品與退件明細</summary>
       {busy && <p role="status">讀取商品明細中</p>}
-      {failed && <button type="button" onClick={() => void load()}>重新讀取商品明細</button>}
+      {failed && <p role="status">目前無法更新商品明細，請再試一次。</p>}
+      {(items !== undefined || failed) && (
+        <button type="button" disabled={busy} onClick={() => void load()}>重新讀取商品明細</button>
+      )}
       {items?.length === 0 && <p>目前沒有可顯示的商品明細。</p>}
       {!!items?.length && (
         <ul aria-label="商品兌換明細">

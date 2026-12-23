@@ -610,6 +610,21 @@ try {
     'Packing fixture A · 原兌換 2 件 · 扣除 60 共享點',
     'Packing fixture B · 原兌換 1 件 · 扣除 30 共享點',
   ]);
+  const lineItemsEndpoint='**/rest/v1/rpc/member_product_order_items_v2';
+  const refreshLineItems=cancelledOrder.getByRole('button',{name:'重新讀取商品明細',exact:true});
+  await packingPage.route(lineItemsEndpoint,
+    route=>route.fulfill({status:503,json:{message:'Synthetic line item read failure'}}),{times:1});
+  await refreshLineItems.click();
+  await expect(cancelledOrder.getByText('目前無法更新商品明細，請再試一次。',{exact:true})).toBeVisible();
+  await expect(cancelledLines.getByRole('listitem')).toHaveCount(2);
+  await packingPage.route(lineItemsEndpoint,
+    route=>route.fulfill({status:403,json:{code:'42501',message:'Synthetic access denial'}}),{times:1});
+  await refreshLineItems.click();
+  await expect(cancelledOrder.getByText('目前無法更新商品明細，請再試一次。',{exact:true})).toBeVisible();
+  await expect(cancelledLines).toHaveCount(0);
+  await refreshLineItems.click();
+  await expect(cancelledLines.getByRole('listitem')).toHaveCount(2);
+
   expect(sql(`set role authenticated;
     select set_config('request.jwt.claims','{"sub":"${historyAdmin.id}","role":"authenticated"}',false);
     select count(*) from public.member_product_order_items_v2('${packingCancel}');`).split('\n').at(-1)).toBe('0');
@@ -1054,7 +1069,14 @@ try {
   expect((await timelineRetry).ok()).toBeTruthy();
   await expect(partialHistory.getByText('目前無法更新配送紀錄，請再試一次。',{exact:true})).toHaveCount(0);
   await expect(timeline.getByRole('listitem')).toHaveCount(6);
-  console.log('PASS: mobile delivery timeline retains loaded entries on refresh failure and retries');
+  await packingPage.route(timelineEndpoint,
+    route=>route.fulfill({status:403,json:{code:'42501',message:'Synthetic timeline access denial'}}),{times:1});
+  await refreshTimeline.click();
+  await expect(partialHistory.getByText('目前無法更新配送紀錄，請再試一次。',{exact:true})).toBeVisible();
+  await expect(timeline).toHaveCount(0);
+  await refreshTimeline.click();
+  await expect(timeline.getByRole('listitem')).toHaveCount(6);
+  console.log('PASS: product lines and delivery timeline retain data on transient failures, clear on access denial, and recover on retry');
 
 
   // A separate staff account uses the real service receipt and member voucher pages.
