@@ -549,6 +549,59 @@ try {
     where p.order_id in ('${packingCancel}','${packingDispatch}');
     rollback;`).split('\n').slice(-4,-1)).toEqual(['0','1','2']);
   console.log('PASS: exact product order lookup finds orders beyond the 50 most recent records');
+  const orderHistoryPageEndpoint='**/rest/v1/rpc/member_enterprise_product_order_history_page_v2';
+  let firstPageOrders;
+  let secondPageOrder;
+  await packingPage.route(orderHistoryPageEndpoint,async route=>{
+    const response=await route.fetch();
+    expect(response.ok()).toBeTruthy();
+    const orders=await response.json();
+    const sample=orders.find(order=>order.order_id===packingCancel);
+    expect(sample).toBeTruthy();
+    secondPageOrder=orders.find(order=>order.order_id===packingDispatch);
+    expect(secondPageOrder).toBeTruthy();
+    firstPageOrders=Array.from({length:51},(_,index)=>({
+      ...sample,order_id:randomUUID(),title:`Synthetic page-one order ${index+1}`,
+    }));
+    await route.fulfill({response,json:firstPageOrders});
+  },{times:1});
+  await searchOrders.click();
+  const pagination=packingHistory.getByRole('navigation',{name:'商品兌換紀錄分頁',exact:true});
+  const nextOrderPage=pagination.getByRole('button',{name:'下一頁',exact:true});
+  const previousOrderPage=pagination.getByRole('button',{name:'上一頁',exact:true});
+  const firstPageTail=packingHistory.getByRole('heading',{name:'Synthetic page-one order 50',exact:true});
+  await expect(firstPageTail).toBeVisible();
+  await expect(packingHistory.getByRole('heading',{name:'Synthetic page-one order 51',exact:true})).toHaveCount(0);
+  const attemptedCursors=[];
+  await packingPage.route(orderHistoryPageEndpoint,route=>{
+    attemptedCursors.push(route.request().postDataJSON());
+    return route.fulfill({status:503,json:{message:'Synthetic next-page read failure'}});
+  },{times:1});
+  await nextOrderPage.click();
+  await expect(packingHistory.getByText('無法讀取兌換紀錄，請稍後再試。',{exact:true})).toBeVisible();
+  await expect(pagination).toContainText('第 1 頁');
+  await expect(firstPageTail).toBeVisible();
+  await packingPage.route(orderHistoryPageEndpoint,route=>{
+    attemptedCursors.push(route.request().postDataJSON());
+    return route.fulfill({json:[secondPageOrder]});
+  },{times:1});
+  await nextOrderPage.click();
+  await expect(pagination).toContainText('第 2 頁');
+  await expect(packingHistory.getByText(`訂單編號 ${packingDispatch}`,{exact:true})).toBeVisible();
+  const expectedCursor={p_before:firstPageOrders[49].created_at,p_after_id:firstPageOrders[49].order_id};
+  expect(attemptedCursors).toEqual([expectedCursor,expectedCursor]);
+  await expect(nextOrderPage).toBeDisabled();
+  await packingPage.route(orderHistoryPageEndpoint,
+    route=>route.fulfill({status:503,json:{message:'Synthetic previous-page read failure'}}),{times:1});
+  await previousOrderPage.click();
+  await expect(packingHistory.getByText('無法讀取兌換紀錄，請稍後再試。',{exact:true})).toBeVisible();
+  await expect(pagination).toContainText('第 2 頁');
+  await expect(packingHistory.getByText(`訂單編號 ${packingDispatch}`,{exact:true})).toBeVisible();
+  await previousOrderPage.click();
+  await expect(pagination).toHaveCount(0);
+  await expect(packingHistory.getByText(`訂單編號 ${packingCancel}`,{exact:true})).toBeVisible();
+  console.log('PASS: mobile product order pagination retains the loaded page on failure and retries the same cursor');
+
 
   const cancelledOrder=packingHistory.getByRole('listitem').filter({hasText:packingCancel});
   await cancelledOrder.getByText('商品與退件明細',{exact:true}).click();
