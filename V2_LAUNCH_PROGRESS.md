@@ -1636,3 +1636,8 @@
 
 - 隔離手機測試模擬上一頁與下一頁的查詢失敗，確認保留已載入頁次與訂單。重試下一頁送出相同游標，並正確顯示第二頁及最後一頁狀態。既有資料庫驗收另核對真實分頁邊界。
 - 提交 `8112a12acd488a988db97a694f14cbcb02c9de56` 通過 [資料庫 CI #737](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51392749366) 與 [全站 CI #924](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51392749362)。整體加權工程估算維持 59.05%。
+
+## 2026-12-24 商品明細與配送紀錄重讀
+
+- 商品明細可重新讀取。商品明細與配送紀錄在暫時失敗時保留已載入結果，權限遭拒時清除舊資料，重讀成功後恢復顯示。
+- 提交 `a6e653137b6eb011ba5bc53fbdb9fdc2cfcfa6af` 通過 [資料庫 CI #739](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51403695959) 與 [全站 CI #926](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51403695843)。手機隔離驗收模擬 503 與 403，核對兩種明細的保留、清除及重讀恢復。整體加權工程估算維持 59.05%。
