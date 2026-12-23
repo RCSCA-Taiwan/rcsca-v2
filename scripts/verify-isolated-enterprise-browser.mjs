@@ -490,6 +490,16 @@ try {
   await orderLookup.fill(packingCancel);
   await searchOrders.click();
   await expect(packingHistory.getByRole('listitem').filter({hasText:packingCancel})).toContainText('已退回 90 共享點');
+  const exactOrderEndpoint='**/rest/v1/rpc/member_enterprise_product_order_history_v3';
+  await packingPage.route(exactOrderEndpoint,
+    route=>route.fulfill({status:503,json:{message:'Synthetic order history error'}}),{times:1});
+  await searchOrders.click();
+  await expect(packingHistory.getByText('無法讀取兌換紀錄，請稍後再試。',{exact:true})).toBeVisible();
+  await expect(packingHistory.getByRole('listitem').filter({hasText:packingCancel})).toContainText('已退回 90 共享點');
+  await searchOrders.click();
+  await expect(packingHistory.getByText('無法讀取兌換紀錄，請稍後再試。',{exact:true})).toHaveCount(0);
+  await expect(packingHistory.getByRole('listitem').filter({hasText:packingCancel})).toContainText('已退回 90 共享點');
+
   await expect(packingHistory.getByText(`訂單編號 ${packingDispatch}`,{exact:true})).toHaveCount(0);
   await orderLookup.fill(randomUUID());
   await searchOrders.click();

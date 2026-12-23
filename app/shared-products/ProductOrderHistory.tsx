@@ -235,11 +235,13 @@ export default function ProductOrderHistory({requestedOrder}: {requestedOrder: {
   const loadOrders = useCallback(async (lookup = '', nextPages: (Cursor | null)[] = [null], keepResults = false) => {
     const version = ++loadVersion.current;
     setLoading(true);
-    if (!keepResults) setOrders(null);
     setMessage('');
-    setActiveLookup(lookup);
-    setPages(nextPages);
-    if (!keepResults) setHasMore(false);
+    if (!keepResults) {
+      setOrders(null);
+      setHasMore(false);
+      setActiveLookup(lookup);
+      setPages(nextPages);
+    }
     if (lookup && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(lookup)) {
       setMessage('請輸入完整的商品兌換訂單編號。');
       setLoading(false);
@@ -255,7 +257,13 @@ export default function ProductOrderHistory({requestedOrder}: {requestedOrder: {
         });
       if (version !== loadVersion.current) return;
       if (error) {
-        setMessage(error.message === 'login_required' || error.code === '42501'
+        const denied = error.message === 'login_required' || error.code === '42501';
+        if (denied) {
+          setOrders(null);
+          setPages([null]);
+          setHasMore(false);
+        }
+        setMessage(denied
           ? '請登入查詢兌換紀錄。'
           : '無法讀取兌換紀錄，請稍後再試。');
       } else {
@@ -268,6 +276,8 @@ export default function ProductOrderHistory({requestedOrder}: {requestedOrder: {
             return next;
           });
         }
+        setActiveLookup(lookup);
+        setPages(nextPages);
         setOrders(data?.slice(0,pageSize) ?? []);
         setHasMore((data?.length ?? 0) > pageSize);
       }
@@ -295,7 +305,9 @@ export default function ProductOrderHistory({requestedOrder}: {requestedOrder: {
         <h2 ref={historyHeading} tabIndex={-1}>我的商品兌換</h2>
         <form onSubmit={event => {
           event.preventDefault();
-          void loadOrders(lookupInput.current?.value.trim());
+          const lookup = lookupInput.current?.value.trim() ?? '';
+          const sameQuery = lookup === activeLookup && pages.length === 1 && orders !== null;
+          void loadOrders(lookup, [null], sameQuery);
         }}>
           <label>商品兌換訂單編號 <input ref={lookupInput} name="order" maxLength={40} disabled={loading} /></label>
           <button disabled={loading}>{loading ? '讀取中' : '查詢兌換紀錄'}</button>
@@ -308,11 +320,11 @@ export default function ProductOrderHistory({requestedOrder}: {requestedOrder: {
         {!activeLookup && (hasMore || pages.length > 1) && (
           <nav aria-label="商品兌換紀錄分頁">
             <button type="button" disabled={loading || pages.length === 1}
-              onClick={() => void loadOrders('', pages.slice(0,-1))}>上一頁</button>
+              onClick={() => void loadOrders('', pages.slice(0,-1), true)}>上一頁</button>
             <span>第 {pages.length} 頁</span>
             <button type="button" disabled={loading || !hasMore} onClick={() => {
               const last = orders?.at(-1);
-              if (last) void loadOrders('', [...pages, {createdAt: last.created_at, orderId: last.order_id}]);
+              if (last) void loadOrders('', [...pages, {createdAt: last.created_at, orderId: last.order_id}], true);
             }}>下一頁</button>
           </nav>
         )}
@@ -345,7 +357,7 @@ export default function ProductOrderHistory({requestedOrder}: {requestedOrder: {
                 {order.tracking_reference && <DeliveryTimeline orderId={order.order_id} />}
                 {reportedOrders.has(order.order_id) ? (
                   <p role="status">已送出配送問題回報。</p>
-                ) : ['dispatched', 'delivered'].includes(order.status) && (
+                ) : !message && ['dispatched', 'delivered'].includes(order.status) && (
                   <DeliveryIssueForm orderId={order.order_id} onReported={() => {
                     setReportedOrders(current => new Set(current).add(order.order_id));
                     void loadOrders(activeLookup, pages, true);
