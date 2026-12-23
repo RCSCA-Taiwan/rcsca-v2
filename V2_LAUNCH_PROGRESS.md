@@ -1641,3 +1641,8 @@
 
 - 商品明細可重新讀取。商品明細與配送紀錄在暫時失敗時保留已載入結果，權限遭拒時清除舊資料，重讀成功後恢復顯示。
 - 提交 `a6e653137b6eb011ba5bc53fbdb9fdc2cfcfa6af` 通過 [資料庫 CI #739](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51403695959) 與 [全站 CI #926](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51403695843)。手機隔離驗收模擬 503 與 403，核對兩種明細的保留、清除及重讀恢復。整體加權工程估算維持 59.05%。
+
+## 2026-12-24 訂單更新時同步重讀已展開明細
+
+- 訂單狀態或退點內容變動時，已展開的商品明細會重讀。配送時間軸也會在相關狀態或物流資訊變動時重讀。
+- 提交 `be3253243b06ec17fbfcb7566a5f27d18d33fa23` 通過 [資料庫 CI #741](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51416418388) 與 [全站 CI #928](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51416418431)。手機隔離驗收確認分次退件結案後，重查訂單即可更新已展開的退回件數與配送時間軸。整體加權工程估算維持 59.05%。
