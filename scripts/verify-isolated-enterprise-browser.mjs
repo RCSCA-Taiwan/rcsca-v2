@@ -772,6 +772,9 @@ try {
     'Packing fixture A · 原兌換 2 件 · 扣除 60 共享點 · 已退回 1 件 · 剩餘可退 1 件',
     'Packing fixture B · 原兌換 1 件 · 扣除 30 共享點 · 已退回 0 件 · 剩餘可退 1 件',
   ]);
+  await partialHistory.getByText('配送與退件紀錄',{exact:true}).click();
+  const timeline=partialHistory.getByRole('list',{name:'配送與退件時間軸',exact:true});
+  await expect(timeline).toContainText('協會已驗收本次退件');
   console.log('PASS: mobile member can reconcile cross-enterprise order lines, original points and partial returns; an unrelated account cannot read them');
 
   await batchA.getByLabel('本次收回件數',{exact:true}).fill('1');
@@ -1045,10 +1048,14 @@ try {
 
   await expect(partialHistory).toContainText('退件已結案，共享點已按原效期退回');
   await expect(partialHistory).toContainText('已退回 90 共享點');
+  await expect(partialLines.getByRole('listitem')).toHaveText([
+    'Packing fixture A · 原兌換 2 件 · 扣除 60 共享點 · 已退回 2 件 · 剩餘可退 0 件',
+    'Packing fixture B · 原兌換 1 件 · 扣除 30 共享點 · 已退回 1 件 · 剩餘可退 0 件',
+  ]);
+
   await expect(refundedItems).toContainText('Packing fixture A · 2 件 · 退回 60 共享點');
   await expect(refundedItems).toContainText('Packing fixture B · 1 件 · 退回 30 共享點');
-  await partialHistory.getByText('配送與退件紀錄',{exact:true}).click();
-  const timeline=partialHistory.getByRole('list',{name:'配送與退件時間軸',exact:true});
+
   await expect(timeline.getByRole('listitem')).toHaveCount(6);
   await expect(timeline.getByRole('listitem').first()).toContainText('退件已結案');
   await expect(timeline).toContainText('協會已驗收本次退件');

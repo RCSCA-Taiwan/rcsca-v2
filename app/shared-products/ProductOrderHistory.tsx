@@ -83,35 +83,41 @@ function OrderReferences({orderId, tracking}: {orderId: string; tracking: string
   );
 }
 
-function DeliveryTimeline({orderId}: {orderId: string}) {
+function DeliveryTimeline({orderId, revision}: {orderId: string; revision: string}) {
   const [events, setEvents] = useState<{event_type: string; occurred_at: string}[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const loading = useRef(false);
+  const details = useRef<HTMLDetailsElement>(null);
+  const requestedRevision = useRef<string | undefined>(undefined);
+  const request = useRef(0);
 
-  async function load() {
-    if (loading.current) return;
-    loading.current = true;
+  const load = useCallback(async () => {
+    const version = ++request.current;
+    requestedRevision.current = revision;
     setBusy(true);
     setFailed(false);
     try {
       const {data, error} = await getFulfillmentClient().rpc('member_product_delivery_timeline_v2', {p_order: orderId});
+      if (version !== request.current) return;
       if (error) {
         if (error.code === '42501' || error.message === 'login_required') setEvents(null);
         throw error;
       }
       setEvents(data ?? []);
     } catch {
-      setFailed(true);
+      if (version === request.current) setFailed(true);
     } finally {
-      loading.current = false;
-      setBusy(false);
+      if (version === request.current) setBusy(false);
     }
-  }
+  }, [orderId, revision]);
+
+  useEffect(() => {
+    if (details.current?.open && requestedRevision.current !== revision) void load();
+  }, [load, revision]);
 
   return (
-    <details onToggle={event => {
-      if (event.currentTarget.open && events === null && !failed) void load();
+    <details ref={details} onToggle={event => {
+      if (event.currentTarget.open && requestedRevision.current !== revision) void load();
     }}>
       <summary>配送與退件紀錄</summary>
       {busy && <p role="status">讀取紀錄中</p>}
@@ -135,34 +141,42 @@ function DeliveryTimeline({orderId}: {orderId: string}) {
   );
 }
 
-function OrderItems({orderId, initiallyOpen}: {orderId: string; initiallyOpen: boolean}) {
+function OrderItems({orderId, initiallyOpen, revision}: {orderId: string; initiallyOpen: boolean; revision: string}) {
   const [items, setItems] = useState<{title: string; quantity: number; points: number; returned: number | null; remaining: number | null}[]>();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const loading = useRef(false);
+  const details = useRef<HTMLDetailsElement>(null);
+  const requestedRevision = useRef<string | undefined>(undefined);
+  const request = useRef(0);
 
-  async function load() {
-    if (loading.current) return;
-    loading.current = true;
+  const load = useCallback(async () => {
+    const version = ++request.current;
+    requestedRevision.current = revision;
     setBusy(true);
     setFailed(false);
     try {
       const {data, error} = await getFulfillmentClient().rpc('member_product_order_items_v2', {p_order: orderId});
+      if (version !== request.current) return;
       if (error) {
         if (error.code === '42501' || error.message === 'login_required') setItems(undefined);
         throw error;
       }
       setItems(data ?? []);
     } catch {
-      setFailed(true);
+      if (version === request.current) setFailed(true);
     } finally {
-      loading.current = false;
-      setBusy(false);
+      if (version === request.current) setBusy(false);
     }
-  }
+  }, [orderId, revision]);
+
+  useEffect(() => {
+    if (details.current?.open && requestedRevision.current !== revision) void load();
+  }, [load, revision]);
 
   return (
-    <details open={initiallyOpen || undefined} onToggle={event => { if (event.currentTarget.open && !items && !failed) void load(); }}>
+    <details ref={details} open={initiallyOpen || undefined} onToggle={event => {
+      if (event.currentTarget.open && requestedRevision.current !== revision) void load();
+    }}>
       <summary>商品與退件明細</summary>
       {busy && <p role="status">讀取商品明細中</p>}
       {failed && <p role="status">目前無法更新商品明細，請再試一次。</p>}
@@ -365,8 +379,8 @@ export default function ProductOrderHistory({requestedOrder}: {requestedOrder: {
                   </Fragment>
                 ))}
                 <OrderReferences orderId={order.order_id} tracking={order.tracking_reference} />
-                <OrderItems orderId={order.order_id} initiallyOpen={order.order_id === requestedOrder?.id} />
-                {order.tracking_reference && <DeliveryTimeline orderId={order.order_id} />}
+                <OrderItems revision={JSON.stringify([order.status, order.point_refunds])} orderId={order.order_id} initiallyOpen={order.order_id === requestedOrder?.id} />
+                {order.tracking_reference && <DeliveryTimeline revision={JSON.stringify([order.status, order.tracking_reference, order.point_refunds])} orderId={order.order_id} />}
                 {reportedOrders.has(order.order_id) ? (
                   <p role="status">已送出配送問題回報。</p>
                 ) : !message && ['dispatched', 'delivered'].includes(order.status) && (
