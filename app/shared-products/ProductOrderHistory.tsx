@@ -198,14 +198,18 @@ function OrderItems({orderId, initiallyOpen, revision}: {orderId: string; initia
   );
 }
 
-function DeliveryIssueForm({orderId, onReported}: {orderId: string; onReported: () => void}) {
+function DeliveryIssueForm({orderId, orderRefreshing, onReported}: {
+  orderId: string;
+  orderRefreshing: boolean;
+  onReported: () => void;
+}) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const operation = useRef<{id: string; note: string} | null>(null);
   const submitting = useRef(false);
 
   async function submit(note: string) {
-    if (submitting.current || !note) return;
+    if (orderRefreshing || submitting.current || !note) return;
     submitting.current = true;
     if (operation.current?.note !== note) operation.current = {id: crypto.randomUUID(), note};
     setBusy(true);
@@ -237,7 +241,7 @@ function DeliveryIssueForm({orderId, onReported}: {orderId: string; onReported: 
         void submit(String(new FormData(event.currentTarget).get('note') ?? '').trim());
       }}>
         <label>配送問題說明 <textarea name="note" required maxLength={500} disabled={busy} /></label>
-        <button type="submit" disabled={busy}>{busy ? '送出中' : '送出配送回報'}</button>
+        <button type="submit" disabled={busy || orderRefreshing}>{busy ? '送出中' : '送出配送回報'}</button>
       </form>
       {message && <p role="status">{message}</p>}
     </details>
@@ -343,6 +347,11 @@ export default function ProductOrderHistory({requestedOrder}: {requestedOrder: {
           }}>查看近期兌換</button>}
         </form>
         {message && <p role="status">{message}</p>}
+        {orders !== null && (
+          <button type="button" disabled={loading} onClick={() => void loadOrders(activeLookup, pages, true)}>
+            重新讀取目前訂單紀錄
+          </button>
+        )}
         {!activeLookup && (hasMore || pages.length > 1) && (
           <nav aria-label="商品兌換紀錄分頁">
             <button type="button" disabled={loading || pages.length === 1}
@@ -383,8 +392,8 @@ export default function ProductOrderHistory({requestedOrder}: {requestedOrder: {
                 {order.tracking_reference && <DeliveryTimeline revision={JSON.stringify([order.status, order.tracking_reference, order.point_refunds])} orderId={order.order_id} />}
                 {reportedOrders.has(order.order_id) ? (
                   <p role="status">已送出配送問題回報。</p>
-                ) : !message && ['dispatched', 'delivered'].includes(order.status) && (
-                  <DeliveryIssueForm orderId={order.order_id} onReported={() => {
+                ) : ['dispatched', 'delivered'].includes(order.status) && (
+                  <DeliveryIssueForm orderId={order.order_id} orderRefreshing={loading || Boolean(message)} onReported={() => {
                     setReportedOrders(current => new Set(current).add(order.order_id));
                     void loadOrders(activeLookup, pages, true);
                   }} />

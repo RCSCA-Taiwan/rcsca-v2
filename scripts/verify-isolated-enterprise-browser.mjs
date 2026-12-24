@@ -698,6 +698,19 @@ try {
   const issueOrder=packingHistory.getByRole('listitem').filter({hasText:packingPartial});
   await issueOrder.getByText('回報配送問題',{exact:true}).click();
   await issueOrder.getByLabel('配送問題說明',{exact:true}).fill('部分商品需要退回');
+  const historyEndpoint='**/rest/v1/rpc/member_enterprise_product_order_history_page_v2';
+  const refreshHistory=packingHistory.getByRole('button',{name:'重新讀取目前訂單紀錄',exact:true});
+  const issueNote=issueOrder.getByLabel('配送問題說明',{exact:true});
+  const submitIssue=issueOrder.getByRole('button',{name:'送出配送回報',exact:true});
+  await packingPage.route(historyEndpoint,
+    route=>route.fulfill({status:503,json:{message:'Synthetic history unavailable'}}),{times:1});
+  await refreshHistory.click();
+  await expect(packingHistory.getByText('無法讀取兌換紀錄，請稍後再試。',{exact:true})).toBeVisible();
+  await expect(submitIssue).toBeDisabled();
+  await expect(issueNote).toHaveValue('部分商品需要退回');
+  await refreshHistory.click();
+  await expect(submitIssue).toBeEnabled();
+  await expect(issueNote).toHaveValue('部分商品需要退回');
   const issueEndpoint='**/rest/v1/rpc/member_report_product_delivery_issue_v2';
   let savedReport;
   await packingPage.route(issueEndpoint,async route=>{
@@ -709,7 +722,7 @@ try {
   await issueOrder.getByRole('button',{name:'送出配送回報',exact:true}).click();
   await expect(issueOrder.getByRole('status')).toContainText('可重送相同內容');
   await expect(issueOrder.getByLabel('配送問題說明',{exact:true})).toHaveValue('部分商品需要退回');
-  await packingPage.route('**/rest/v1/rpc/member_enterprise_product_order_history_page_v2',
+  await packingPage.route(historyEndpoint,
     route=>route.fulfill({status:503,json:{message:'Synthetic readback unavailable'}}),{times:1});
   const reportRetry=packingPage.waitForRequest(issueEndpoint);
   await issueOrder.getByRole('button',{name:'送出配送回報',exact:true}).click();
