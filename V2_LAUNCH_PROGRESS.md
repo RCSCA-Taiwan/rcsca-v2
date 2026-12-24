@@ -1646,3 +1646,8 @@
 
 - 訂單狀態或退點內容變動時，已展開的商品明細會重讀。配送時間軸也會在相關狀態或物流資訊變動時重讀。
 - 提交 `be3253243b06ec17fbfcb7566a5f27d18d33fa23` 通過 [資料庫 CI #741](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51416418388) 與 [全站 CI #928](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51416418431)。手機隔離驗收確認分次退件結案後，重查訂單即可更新已展開的退回件數與配送時間軸。整體加權工程估算維持 59.05%。
+
+## 2026-12-24 商品配送回報草稿與訂單紀錄重讀
+
+- 會員可重讀目前訂單查詢或頁次。暫時讀取失敗會保留已載入的訂單與配送問題草稿，並暫停送出。重讀成功且訂單仍可回報時，會員可接續送出。
+- 提交 `2c1c9c079d8bdadb687506dbf74a8bd35116c6a9` 通過 [資料庫 CI #743](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51526800347) 與 [全站 CI #930](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/51526800296)。手機隔離驗收模擬 503，核對草稿保留、暫停與恢復送出，並驗證回應遺失後重送同一操作只留下單筆回報。整體加權工程估算維持 59.05%。
