@@ -1,0 +1,31 @@
+create or replace function public.partner_service_share_workspace_v2()
+returns jsonb language plpgsql stable security definer set search_path=''
+as $$
+begin
+  if auth.uid() is null then raise exception 'login_required'; end if;
+  return jsonb_build_object(
+    'enterprises',coalesce((
+      select jsonb_agg(jsonb_build_object('id',e.id,'name',coalesce(e.display_name,e.legal_name),
+        'can_submit',private.partner_offer_member(e.id,true)) order by e.legal_name,e.id)
+      from public.enterprises e
+      join public.enterprise_users u on u.enterprise_id=e.id and u.user_id=auth.uid()
+      where private.partner_offer_member(e.id,false)
+    ),'[]'::jsonb),
+    'plans',coalesce((
+      select jsonb_agg(to_jsonb(q) order by (q.status='needs_info') desc,q.created_at desc,q.id) from (
+        select p.id,p.enterprise_id,p.resource_type,p.title,p.period_year,p.period_quarter,p.committed_quantity,p.status,
+          p.approved_points,p.points_review_note,p.supplement_request_id,p.created_at,
+          case when source.id is not null then
+            jsonb_build_object('period_year',source.period_year,'period_quarter',source.period_quarter)
+          end as renewal_source
+        from public.enterprise_share_plans p
+        join public.enterprise_users u on u.enterprise_id=p.enterprise_id and u.user_id=auth.uid()
+        left join public.enterprise_share_plans source
+          on source.id=p.renewed_from_plan_id and source.enterprise_id=p.enterprise_id
+        where p.resource_type in ('product','service') and private.partner_offer_member(p.enterprise_id,false)
+        order by (p.status='needs_info') desc,p.created_at desc,p.id limit 50
+      ) q
+    ),'[]'::jsonb)
+  );
+end;
+$$;
