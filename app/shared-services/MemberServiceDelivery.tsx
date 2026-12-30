@@ -11,19 +11,22 @@ const statuses: Record<string, string> = {
 };
 
 export default function MemberServiceDelivery({
-  issuanceId, status, resolution, onChange,
+  issuanceId, status, resolution, refreshing, onChange,
 }: {
   issuanceId: string;
   status: string;
   resolution: string | null;
+  refreshing: boolean;
   onChange: () => Promise<void>;
 }) {
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [savedStatus, setSavedStatus] = useState<string | null>(null);
+  const disabled = busy || refreshing || savedStatus === status;
   const [message, setMessage] = useState('');
 
   async function record(note: string | null) {
-    if (busy) return;
+    if (disabled) return;
     setBusy(true);
     setMessage('');
     try {
@@ -32,6 +35,7 @@ export default function MemberServiceDelivery({
       });
       if (error) throw error;
       setEditing(false);
+      setSavedStatus(status);
       await onChange();
     } catch {
       setMessage('無法儲存履約回報，請重新查詢服務券。');
@@ -48,15 +52,16 @@ export default function MemberServiceDelivery({
 
   return <div>
     <p>{statuses[status]}</p>
-    {resolution && <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>協會處理結果：{resolution}</p>}
-    {status === 'pending' && <button type="button" disabled={busy} onClick={() => void record(null)}>確認已收到服務</button>}
+    {!refreshing && resolution && <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>協會處理結果：{resolution}</p>}
+    {status === 'pending' && <button type="button" disabled={disabled} onClick={() => void record(null)}>確認已收到服務</button>}
     {(status === 'pending' || status === 'confirmed') && <>
-      <button type="button" aria-expanded={editing} disabled={busy} onClick={() => setEditing(current => !current)}>回報履約爭議</button>
+      <button type="button" aria-expanded={editing} disabled={disabled} onClick={() => setEditing(current => !current)}>回報履約爭議</button>
       {editing && <form onSubmit={dispute}>
         <label>爭議說明<textarea name="dispute" required maxLength={2000} disabled={busy}/></label>
-        <button disabled={busy}>送出履約爭議</button>
+        <button disabled={disabled}>送出履約爭議</button>
       </form>}
     </>}
+    {savedStatus === status && <p role="status">已送出履約回報，請重新查詢服務券以確認最新狀態。</p>}
     {message && <p role="status">{message}</p>}
   </div>;
 }

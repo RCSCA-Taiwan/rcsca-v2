@@ -162,8 +162,9 @@ export default function SharedServicesPage() {
                 {voucher.booking_conditions && <p>預約條件：{voucher.booking_conditions}</p>}
                 {voucher.valid_from && <p>可使用起日 {voucher.valid_from}</p>}
                 {!voucherMessage && voucher.preissued && voucher.serial_number && <PreissuedServiceCredential issuanceId={voucher.issuance_id} />}
-                {!voucherMessage && voucher.delivery_status && <MemberServiceDelivery issuanceId={voucher.issuance_id}
-                  status={voucher.delivery_status} resolution={voucher.resolution_note} onChange={loadVouchers} />}
+                {voucher.delivery_status && <MemberServiceDelivery issuanceId={voucher.issuance_id}
+                  status={voucher.delivery_status} resolution={voucher.resolution_note}
+                  refreshing={voucherLoading || Boolean(voucherMessage)} onChange={loadVouchers} />}
                 {!voucherMessage && voucher.serial_number && <ServiceVoucherCode key={voucher.serial_number} serial={voucher.serial_number} />}
               </li>
             ))}
