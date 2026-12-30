@@ -83,6 +83,10 @@ function OrderReferences({orderId, tracking}: {orderId: string; tracking: string
   );
 }
 
+function orderReadDenied(status: number, error: {code?: string; message: string}) {
+  return status === 401 || status === 403 || error.code === '42501' || error.message === 'login_required';
+}
+
 function DeliveryTimeline({orderId, revision}: {orderId: string; revision: string}) {
   const [events, setEvents] = useState<{event_type: string; occurred_at: string}[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -97,10 +101,10 @@ function DeliveryTimeline({orderId, revision}: {orderId: string; revision: strin
     setBusy(true);
     setFailed(false);
     try {
-      const {data, error} = await getFulfillmentClient().rpc('member_product_delivery_timeline_v2', {p_order: orderId});
+      const {data, error, status} = await getFulfillmentClient().rpc('member_product_delivery_timeline_v2', {p_order: orderId});
       if (version !== request.current) return;
       if (error) {
-        if (error.code === '42501' || error.message === 'login_required') setEvents(null);
+        if (orderReadDenied(status, error)) setEvents(null);
         throw error;
       }
       setEvents(data ?? []);
@@ -155,10 +159,10 @@ function OrderItems({orderId, initiallyOpen, revision}: {orderId: string; initia
     setBusy(true);
     setFailed(false);
     try {
-      const {data, error} = await getFulfillmentClient().rpc('member_product_order_items_v2', {p_order: orderId});
+      const {data, error, status} = await getFulfillmentClient().rpc('member_product_order_items_v2', {p_order: orderId});
       if (version !== request.current) return;
       if (error) {
-        if (error.code === '42501' || error.message === 'login_required') setItems(undefined);
+        if (orderReadDenied(status, error)) setItems(undefined);
         throw error;
       }
       setItems(data ?? []);
@@ -280,15 +284,16 @@ export default function ProductOrderHistory({requestedOrder}: {requestedOrder: {
     try {
       const cursor = nextPages.at(-1);
       const client = getFulfillmentClient();
-      const {data, error} = lookup
+      const {data, error, status} = lookup
         ? await client.rpc('member_enterprise_product_order_history_v3', {p_order: lookup})
         : await client.rpc('member_enterprise_product_order_history_page_v2', {
           p_before: cursor?.createdAt ?? null, p_after_id: cursor?.orderId ?? null,
         });
       if (version !== loadVersion.current) return;
       if (error) {
-        const denied = error.message === 'login_required' || error.code === '42501';
+        const denied = orderReadDenied(status, error);
         if (denied) {
+          setReportedOrders(new Set());
           setOrders(null);
           setPages([null]);
           setHasMore(false);

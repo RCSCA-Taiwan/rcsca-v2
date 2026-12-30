@@ -618,7 +618,7 @@ try {
   await expect(cancelledOrder.getByText('目前無法更新商品明細，請再試一次。',{exact:true})).toBeVisible();
   await expect(cancelledLines.getByRole('listitem')).toHaveCount(2);
   await packingPage.route(lineItemsEndpoint,
-    route=>route.fulfill({status:403,json:{code:'42501',message:'Synthetic access denial'}}),{times:1});
+    route=>route.fulfill({status:401,json:{message:'Synthetic expired session'}}),{times:1});
   await refreshLineItems.click();
   await expect(cancelledOrder.getByText('目前無法更新商品明細，請再試一次。',{exact:true})).toBeVisible();
   await expect(cancelledLines).toHaveCount(0);
@@ -734,6 +734,14 @@ try {
   await packingPage.getByRole('button',{name:'查詢兌換紀錄',exact:true}).click();
   console.log('PASS: member delivery report retries one operation and confirms success after failed readback');
   await expect(issueOrder).toContainText('配送異常，協會處理中');
+  await packingPage.route(historyEndpoint,
+    route=>route.fulfill({status:401,json:{message:'Synthetic expired session'}}),{times:1});
+  await refreshHistory.click();
+  await expect(packingHistory.getByText('請登入查詢兌換紀錄。',{exact:true})).toBeVisible();
+  await expect(issueOrder).toHaveCount(0);
+  await packingHistory.getByRole('button',{name:'查詢兌換紀錄',exact:true}).click();
+  await expect(issueOrder).toContainText('配送異常，協會處理中');
+
   await historyAdminPage.reload();
   await expect(partialPanel).toContainText('部分商品需要退回');
   await packingQueue.getByRole('combobox',{name:'處理狀態',exact:true}).selectOption('unacknowledged');
@@ -1090,7 +1098,7 @@ try {
   await expect(partialHistory.getByText('目前無法更新配送紀錄，請再試一次。',{exact:true})).toHaveCount(0);
   await expect(timeline.getByRole('listitem')).toHaveCount(6);
   await packingPage.route(timelineEndpoint,
-    route=>route.fulfill({status:403,json:{code:'42501',message:'Synthetic timeline access denial'}}),{times:1});
+    route=>route.fulfill({status:403,json:{message:'Synthetic timeline access denial'}}),{times:1});
   await refreshTimeline.click();
   await expect(partialHistory.getByText('目前無法更新配送紀錄，請再試一次。',{exact:true})).toBeVisible();
   await expect(timeline).toHaveCount(0);
