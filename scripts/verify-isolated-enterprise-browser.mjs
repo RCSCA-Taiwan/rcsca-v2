@@ -1224,23 +1224,33 @@ try {
   await voucherCard.getByRole('button',{name:'回報履約爭議',exact:true}).click();
   await voucherCard.getByLabel('爭議說明',{exact:true}).fill('Synthetic incomplete service');
   const disputeSubmit=voucherCard.getByRole('button',{name:'送出履約爭議',exact:true});
-  const reloadVouchers=packingPage.getByRole('button',{name:'重新查詢',exact:true});
   const voucherDetailsEndpoint='**/rest/v1/rpc/member_enterprise_service_voucher_details_v4';
+  await packingPage.route(voucherDetailsEndpoint,
+    route=>route.fulfill({status:403,json:{message:'Synthetic access expired'}}),{times:1});
+  await refreshVouchers.click();
+  await expect(packingPage.getByText('請登入查詢服務券，或稍後重試。',{exact:true})).toBeVisible();
+  await expect(voucherCard).toHaveCount(0);
+  await expect(packingPage.getByRole('heading',{name:'服務預約',exact:true})).toHaveCount(0);
+  await refreshVouchers.click();
+  await expect(voucherCard).toContainText('會員已確認履約');
+  await voucherCard.getByRole('button',{name:'回報履約爭議',exact:true}).click();
+  await expect(voucherCard.getByLabel('爭議說明',{exact:true})).toHaveValue('');
+  await voucherCard.getByLabel('爭議說明',{exact:true}).fill('Synthetic incomplete service');
   const failVoucherRead=()=>packingPage.route(voucherDetailsEndpoint,
     route=>route.fulfill({status:503,json:{message:'Synthetic voucher lookup unavailable'}}),{times:1});
   await failVoucherRead();
-  await reloadVouchers.click();
+  await refreshVouchers.click();
   await expect(packingPage.getByText('暫時無法更新服務券，請重新查詢。',{exact:true})).toBeVisible();
   await expect(disputeSubmit).toBeDisabled();
   await expect(voucherCard.getByLabel('爭議說明',{exact:true})).toHaveValue('Synthetic incomplete service');
-  await reloadVouchers.click();
+  await refreshVouchers.click();
   await expect(disputeSubmit).toBeEnabled();
   await failVoucherRead();
   await disputeSubmit.click();
   await expect(voucherCard.getByText('已送出履約回報，請重新查詢服務券以確認最新狀態。',{exact:true})).toBeVisible();
   await expect(packingPage.getByText('暫時無法更新服務券，請重新查詢。',{exact:true})).toBeVisible();
   await expect(voucherCard.getByRole('button',{name:'回報履約爭議',exact:true})).toBeDisabled();
-  await reloadVouchers.click();
+  await refreshVouchers.click();
   await expect(voucherCard).toContainText('爭議處理中');
   await receiptPage.close();
   console.log('PASS: mobile service redemption rejects invalid serial, displays stable receipt, logs once and hides redeemed member code');

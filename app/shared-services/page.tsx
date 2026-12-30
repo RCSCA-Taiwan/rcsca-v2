@@ -63,10 +63,11 @@ export default function SharedServicesPage() {
     const request = ++voucherRequest.current;
     setVoucherLoading(true);
     try {
-      const {data, error} = await getFulfillmentClient().rpc('member_enterprise_service_voucher_details_v4');
+      const {data, error, status} = await getFulfillmentClient().rpc('member_enterprise_service_voucher_details_v4');
       if (request !== voucherRequest.current) return;
       if (error) {
-        const denied = ['login_required', 'active_member_required'].includes(error.message) || error.code === '42501';
+        const denied = status === 401 || status === 403 || error.code === '42501'
+          || ['login_required', 'active_member_required'].includes(error.message);
         if (denied) setVouchers(null);
         setVoucherMessage(denied ? '請登入查詢服務券，或稍後重試。' : '暫時無法更新服務券，請重新查詢。');
         return;
@@ -119,6 +120,8 @@ export default function SharedServicesPage() {
     }
   }
 
+  const vouchersRefreshing = voucherLoading || Boolean(voucherMessage);
+
   return (
     <main>
       <SiteHeader />
@@ -161,15 +164,15 @@ export default function SharedServicesPage() {
                 {voucher.included_services && <p>包含項目：{voucher.included_services}</p>}
                 {voucher.booking_conditions && <p>預約條件：{voucher.booking_conditions}</p>}
                 {voucher.valid_from && <p>可使用起日 {voucher.valid_from}</p>}
-                {!voucherMessage && voucher.preissued && voucher.serial_number && <PreissuedServiceCredential issuanceId={voucher.issuance_id} />}
+                {!vouchersRefreshing && voucher.preissued && voucher.serial_number && <PreissuedServiceCredential issuanceId={voucher.issuance_id} />}
                 {voucher.delivery_status && <MemberServiceDelivery issuanceId={voucher.issuance_id}
                   status={voucher.delivery_status} resolution={voucher.resolution_note}
-                  refreshing={voucherLoading || Boolean(voucherMessage)} onChange={loadVouchers} />}
-                {!voucherMessage && voucher.serial_number && <ServiceVoucherCode key={voucher.serial_number} serial={voucher.serial_number} />}
+                  refreshing={vouchersRefreshing} onChange={loadVouchers} />}
+                {!vouchersRefreshing && voucher.serial_number && <ServiceVoucherCode key={voucher.serial_number} serial={voucher.serial_number} />}
               </li>
             ))}
           </ul>
-          <MemberServiceBookings vouchers={voucherMessage ? [] : vouchers ?? []} />
+          {vouchers && <MemberServiceBookings vouchers={vouchersRefreshing ? [] : vouchers} />}
         </div>
       </section>
     </main>
