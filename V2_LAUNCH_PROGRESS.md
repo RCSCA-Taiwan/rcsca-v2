@@ -1666,3 +1666,8 @@
 
 - 手機隔離驗收模擬送出履約爭議時收到 HTTP 401，確認清除服務券、預約與草稿。重新查詢後可重新填報，並可在儲存成功但重查暫時失敗時查看送出確認。
 - 提交 `1d12b43015666dcad4a4e7d5a6dfa096c1143c01` 通過 [資料庫 CI #748](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/53168594609) 與 [全站 CI #935](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/53168594668)。整體加權工程估算維持 59.05%。
+
+## 2027-01-02 服務預約撤回後重新查詢
+
+- 隔離手機驗收模擬撤回成功後，預約紀錄查詢收到 HTTP 503。畫面保留撤回確認並提示重新查詢，重查成功後清除讀取錯誤。服務券及已扣點數保持原狀。
+- 提交 `eeafb4710812adf26d6664984630d08a57ab330c` 通過 [資料庫 CI #750](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/53174372380) 與 [全站 CI #937](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/53174372320)。整體加權工程估算維持 59.05%。
