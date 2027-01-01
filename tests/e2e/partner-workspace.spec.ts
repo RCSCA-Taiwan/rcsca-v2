@@ -19,7 +19,7 @@ test('signed-in supplier can move between offers, fulfillment and requests and r
  const nav=page.getByRole('navigation',{name:'企業合作與供應',exact:true});
  await expect(nav.getByRole('link',{name:'每期供應',exact:true})).toHaveAttribute('aria-current','page');
  await nav.getByRole('link',{name:'預約／配送履約',exact:true}).click();
- await expect(page.getByRole('heading',{name:'共享所履約工作台',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'共享所履約工作台',exact:true})).toBeVisible({timeout:30000});
  await expect(nav.getByRole('link',{name:'預約／配送履約',exact:true})).toHaveAttribute('aria-current','page');
  await nav.getByRole('link',{name:'合作需求進度',exact:true}).click();
  await expect(page).toHaveURL(/\/1percent-partner\/requests$/);

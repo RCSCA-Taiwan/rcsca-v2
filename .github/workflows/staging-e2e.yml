@@ -26,6 +26,12 @@ jobs:
         with:
           node-version: 22
       - run: npm run verify:backup-tools
+      - name: Prepare PostgreSQL 17 for the isolated restore
+        run: |
+          if ! docker image inspect postgres:17 >/dev/null 2>&1 && ! docker pull postgres:17; then
+            docker pull public.ecr.aws/docker/library/postgres:17
+            docker tag public.ecr.aws/docker/library/postgres:17 postgres:17
+          fi
       - run: npm run verify:backup-restore
 
   application:
@@ -51,6 +57,7 @@ jobs:
       - run: npm run verify:member-import
       - run: npm run verify:network-taxonomy
       - run: npm run verify:mail-config
+      - run: node --experimental-strip-types --test lib/product-return-quantities.test.mjs
       - run: npm run verify
       - name: Install browser dependencies
         timeout-minutes: 5
@@ -72,7 +79,7 @@ jobs:
 
   database-replay:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0

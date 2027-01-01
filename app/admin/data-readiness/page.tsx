@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import SiteHeader from '../../SiteHeader';
+import V2Preparation from './V2Preparation';
 const foundations=[
  ['個人與會籍','註冊驗證、入會／續會、歷年會籍認領、生日與個人資料異動／重置／刪除審核'],
  ['關懷與活動','活動主檔、參與登記、完成核實、受保護需求與公開成果'],
@@ -28,6 +29,7 @@ const remaining=[
 function Rows({items}:{items:string[][]}){return <>{items.map(([label,status])=><div className="statusRow" key={label}><span>{label}</span><strong>{status}</strong></div>)}</>}
 export default function DataReadiness(){return <main className="shell"><SiteHeader/>
  <section className="pageHero compactHero"><p className="eyebrow">後台｜資料與營運準備</p><h1>核心架構已完成，正式上線仍受 Auth Email 與外部營運設定阻塞。</h1><p className="lead">更新：2026 年 10 月 25 日。此頁只以實際 Production、資料庫與真實端到端驗收紀錄為準；CI、設定存在或 worker 正常都不能替代真人收件與完成流程。</p><p><Link href="/admin/operations#workspaces">開啟完整後台工作區 →</Link>　<Link href="/guide">查看全站功能指南 →</Link></p></section>
+ <V2Preparation />
  <section className="glassCard"><h2>已有的主要功能架構</h2><p>下列功能已有實作與入口；實際資料及可用操作仍依帳號角色、正式資料與個別審核狀態顯示。</p><Rows items={foundations}/></section>
  <section className="sectionGrid twoCol"><article className="glassCard"><h2>目前已驗證</h2><p>以下為 2026/10/25 的營運基準；CI 通過不等同於所有正式資料與實機流程都已驗收。</p><Rows items={checks}/></article><article className="glassCard"><h2>尚未關閉的正式營運缺口</h2><Rows items={remaining}/></article></section>
  <section className="glassCard"><h2>資料補入與上線原則</h2><p>歷史名單依來源核對會員身分、聯絡方式、原入會日期、會籍類型、有效年度、生日與介紹人資訊；舊會員認領恢復歷史會籍，但不會自動加入小隊或發放積分。</p><p>新會員的介紹人／所屬企業只有在來源唯一且只有一個有效小隊時才會自動帶入；無匹配、同名或多小隊情況必須人工確認，避免錯配。</p><p>共享等級、協會會籍、捐款貢獻徽章及可兌換點數各自依核定規則處理。正式備份必須有真實異地副本與隔離還原證據後才能標示完成；Auth Email 必須有真實收件、點擊與登入成功證據後才能重新開放。</p><p><Link href="/admin/members">會員與名冊管理 →</Link>　<Link href="/admin/contributions">認購與捐款核實 →</Link>　<Link href="/admin/rewards">共享所與履約管理 →</Link>　<Link href="/admin/data-requests">個人資料申請 →</Link></p></section>
