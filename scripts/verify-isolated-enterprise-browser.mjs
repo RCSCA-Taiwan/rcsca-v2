@@ -1170,6 +1170,24 @@ try {
   const bookingCard=fixedMemberBookingPanel.locator('article').filter({has:packingPage.getByRole('heading',{name:'Browser service receipt fixture',level:3,exact:true})});
   await bookingCard.getByRole('button',{name:'查詢固定場次',exact:true}).click();
   await expect(bookingCard.getByText(/剩餘 3 名/)).toBeVisible();
+  await packingPage.route('**/rest/v1/rpc/member_service_slots_v2',
+    route=>route.fulfill({status:503,json:{message:'Synthetic slot lookup unavailable'}}),{times:1});
+  await bookingCard.getByRole('button',{name:'查詢固定場次',exact:true}).click();
+  await expect(bookingCard.getByText('無法讀取固定場次，請重新查詢。',{exact:true})).toBeVisible();
+  await expect(bookingCard.getByRole('button',{name:'選擇場次',exact:true})).toHaveCount(0);
+  await bookingCard.getByRole('button',{name:'查詢固定場次',exact:true}).click();
+  await expect(bookingCard.getByText(/剩餘 3 名/)).toBeVisible();
+  await packingPage.route('**/rest/v1/rpc/member_book_service_slot_v2',
+    route=>route.fulfill({status:400,json:{code:'P0001',message:'service_slot_full'}}),{times:1});
+  await packingPage.route('**/rest/v1/rpc/member_service_slots_v2',
+    route=>route.fulfill({status:503,json:{message:'Synthetic slot readback unavailable'}}),{times:1});
+  packingPage.once('dialog',dialog=>dialog.accept());
+  await bookingCard.getByRole('button',{name:'選擇場次',exact:true}).click();
+  await expect(bookingCard.getByText('此場次已額滿。',{exact:true})).toBeVisible();
+  await expect(bookingCard.getByText('無法讀取固定場次，請重新查詢。',{exact:true})).toBeVisible();
+  await expect(bookingCard.getByRole('button',{name:'重試原場次',exact:true})).toHaveCount(0);
+  await bookingCard.getByRole('button',{name:'查詢固定場次',exact:true}).click();
+  await expect(bookingCard.getByText(/剩餘 3 名/)).toBeVisible();
   const pointsBeforeSlot=packingBalance();
   packingPage.once('dialog',dialog=>dialog.accept());
   await bookingCard.getByRole('button',{name:'選擇場次',exact:true}).click();

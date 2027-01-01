@@ -13,11 +13,17 @@ export default function MemberServiceSlots({issuanceId, onBooked, existing}: {
   const [pending, setPending] = useState<{p_slot: string; p_request: string} | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [readFailed, setReadFailed] = useState(false);
 
   async function load() {
-    const {data, error} = await getFulfillmentClient().rpc('member_service_slots_v2', {p_issuance: issuanceId});
-    if (error) throw error;
-    setSlots((data ?? []).filter(slot => slot.slot_id !== existing?.slotId));
+    try {
+      const {data, error} = await getFulfillmentClient().rpc('member_service_slots_v2', {p_issuance: issuanceId});
+      if (error) throw error;
+      setSlots((data ?? []).filter(slot => slot.slot_id !== existing?.slotId));
+    } catch {
+      setSlots(null);
+      setReadFailed(true);
+    }
   }
 
   async function run(slot?: Slot) {
@@ -26,6 +32,7 @@ export default function MemberServiceSlots({issuanceId, onBooked, existing}: {
     const request = pending ?? (slot && {p_slot: slot.slot_id, p_request: crypto.randomUUID()});
     setBusy(true);
     setMessage('');
+    setReadFailed(false);
     try {
       if (request) {
         setPending(request);
@@ -47,7 +54,7 @@ export default function MemberServiceSlots({issuanceId, onBooked, existing}: {
       }
       await load();
     } catch {
-      setMessage(request ? '預約狀態未確認，請重試原場次。' : '無法讀取固定場次。');
+      setMessage('預約狀態未確認，請重試原場次。');
     } finally {
       setBusy(false);
     }
@@ -57,6 +64,7 @@ export default function MemberServiceSlots({issuanceId, onBooked, existing}: {
     <div>
       <button type="button" disabled={busy} onClick={() => void run()}>{pending ? '重試原場次' : existing ? '查看可改期場次' : '查詢固定場次'}</button>
       {message && <p role="status">{message}</p>}
+      {readFailed && <p role="status">無法讀取固定場次，請重新查詢。</p>}
       {slots?.length === 0 && <p>目前沒有可選的固定場次。</p>}
       {slots?.map(slot => (
         <p key={slot.slot_id}>{time.format(new Date(slot.starts_at))} · 剩餘 {slot.remaining} 名
