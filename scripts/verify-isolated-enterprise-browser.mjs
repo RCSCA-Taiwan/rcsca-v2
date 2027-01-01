@@ -1245,6 +1245,15 @@ try {
   await expect(voucherCard.getByLabel('爭議說明',{exact:true})).toHaveValue('Synthetic incomplete service');
   await refreshVouchers.click();
   await expect(disputeSubmit).toBeEnabled();
+  await packingPage.route('**/rest/v1/rpc/member_record_service_delivery_v2',
+    route=>route.fulfill({status:401,json:{message:'Synthetic write access expired'}}),{times:1});
+  await disputeSubmit.click();
+  await expect(packingPage.getByText('請登入查詢服務券，或稍後重試。',{exact:true})).toBeVisible();
+  await expect(voucherCard).toHaveCount(0);
+  await refreshVouchers.click();
+  await voucherCard.getByRole('button',{name:'回報履約爭議',exact:true}).click();
+  await expect(voucherCard.getByLabel('爭議說明',{exact:true})).toHaveValue('');
+  await voucherCard.getByLabel('爭議說明',{exact:true}).fill('Synthetic incomplete service');
   await failVoucherRead();
   await disputeSubmit.click();
   await expect(voucherCard.getByText('已送出履約回報，請重新查詢服務券以確認最新狀態。',{exact:true})).toBeVisible();

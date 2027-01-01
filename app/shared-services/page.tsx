@@ -167,7 +167,13 @@ export default function SharedServicesPage() {
                 {!vouchersRefreshing && voucher.preissued && voucher.serial_number && <PreissuedServiceCredential issuanceId={voucher.issuance_id} />}
                 {voucher.delivery_status && <MemberServiceDelivery issuanceId={voucher.issuance_id}
                   status={voucher.delivery_status} resolution={voucher.resolution_note}
-                  refreshing={vouchersRefreshing} onChange={loadVouchers} />}
+                  refreshing={vouchersRefreshing} onChange={loadVouchers}
+                  onAccessDenied={() => {
+                    voucherRequest.current += 1;
+                    setVouchers(null);
+                    setVoucherLoading(false);
+                    setVoucherMessage('請登入查詢服務券，或稍後重試。');
+                  }} />}
                 {!vouchersRefreshing && voucher.serial_number && <ServiceVoucherCode key={voucher.serial_number} serial={voucher.serial_number} />}
               </li>
             ))}

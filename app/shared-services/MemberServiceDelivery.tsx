@@ -11,13 +11,14 @@ const statuses: Record<string, string> = {
 };
 
 export default function MemberServiceDelivery({
-  issuanceId, status, resolution, refreshing, onChange,
+  issuanceId, status, resolution, refreshing, onChange, onAccessDenied,
 }: {
   issuanceId: string;
   status: string;
   resolution: string | null;
   refreshing: boolean;
   onChange: () => Promise<void>;
+  onAccessDenied: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -30,9 +31,14 @@ export default function MemberServiceDelivery({
     setBusy(true);
     setMessage('');
     try {
-      const { error } = await getFulfillmentClient().rpc('member_record_service_delivery_v2', {
+      const { error, status: responseStatus } = await getFulfillmentClient().rpc('member_record_service_delivery_v2', {
         p_issuance: issuanceId, p_dispute_note: note,
       });
+      if (error && (responseStatus === 401 || responseStatus === 403 || error.code === '42501'
+        || ['login_required', 'active_member_required'].includes(error.message))) {
+        onAccessDenied();
+        return;
+      }
       if (error) throw error;
       setEditing(false);
       setSavedStatus(status);
