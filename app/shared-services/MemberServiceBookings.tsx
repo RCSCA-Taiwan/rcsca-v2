@@ -1,7 +1,7 @@
 'use client';
 
 import MemberServiceSlots from './MemberServiceSlots';
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {getFulfillmentClient} from '../../lib/reward-fulfillment-api';
 
 type Booking = {issuance_id: string; request_id: string; requested_at: string; status: string; is_current: boolean; slot_id: string | null};
@@ -17,27 +17,36 @@ export default function MemberServiceBookings({vouchers}: {vouchers: Voucher[]})
   const [stays, setStays] = useState<Stay[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [readFailed, setReadFailed] = useState(false);
+  const readVersion = useRef(0);
   const [request, setRequest] = useState<{p_issuance: string; p_request: string; localTime: string; checkout?: string} | null>(null);
 
   async function refresh() {
+    const version = ++readVersion.current;
     try {
       const client = getFulfillmentClient();
       const [schedule, lodging] = await Promise.all([
         client.rpc('member_service_booking_schedule_v2'),
         client.rpc('member_service_stays_v2'),
       ]);
+      if (version !== readVersion.current) return;
       if (schedule.error || lodging.error) throw schedule.error ?? lodging.error;
       setBookings(schedule.data ?? []);
       setStays(lodging.data ?? []);
+      setReadFailed(false);
     } catch {
+      if (version !== readVersion.current) return;
       setBookings(null);
       setStays([]);
-      setMessage('無法讀取預約紀錄，請重新查詢。');
+      setReadFailed(true);
     }
   }
 
   const hasVouchers = vouchers.length > 0;
-  useEffect(() => { if (hasVouchers) void refresh(); }, [vouchers, hasVouchers]);
+  useEffect(() => {
+    if (hasVouchers) void refresh();
+    return () => { readVersion.current += 1; };
+  }, [vouchers, hasVouchers]);
 
   async function submit(id: string, localTime: string, checkout?: string) {
     if (busy) return;
@@ -102,6 +111,7 @@ export default function MemberServiceBookings({vouchers}: {vouchers: Voucher[]})
       <h2 id="member-service-booking-heading">服務預約</h2>
       <button type="button" disabled={busy} onClick={() => void refresh()}>重新查詢預約</button>
       {message && <p role="status">{message}</p>}
+      {readFailed && <p role="status">無法讀取預約紀錄，請重新查詢。</p>}
       {request && <button type="button" disabled={busy} onClick={() => void submit(request.p_issuance, '')}>重試原預約</button>}
       {bookings && vouchers.map(voucher => {
         const booking = bookings.find(item => item.issuance_id === voucher.issuance_id && item.is_current);

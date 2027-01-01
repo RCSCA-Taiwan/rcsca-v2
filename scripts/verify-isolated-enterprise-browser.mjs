@@ -1291,9 +1291,21 @@ try {
     await desiredTime.fill(`${tomorrow}T${hour}:00`);
     await voidBooking.getByRole('button',{name:'提出預約',exact:true}).click();
     await expect(voidBooking).toContainText('待企業回覆');
+    if (hour === '11') {
+      await packingPage.route('**/rest/v1/rpc/member_service_booking_schedule_v2',
+        route=>route.fulfill({status:503,json:{message:'Synthetic booking readback unavailable'}}),{times:1});
+    }
     packingPage.once('dialog',dialog=>dialog.accept());
     await voidBooking.getByRole('button',{name:'撤回預約',exact:true}).click();
-    await expect(bookingPanel.getByRole('status')).toHaveText('已撤回預約，可以提出新時段。');
+    const withdrawalNotice=bookingPanel.getByText('已撤回預約，可以提出新時段。',{exact:true});
+    await expect(withdrawalNotice).toBeVisible();
+    if (hour === '11') {
+      const lookupError=bookingPanel.getByText('無法讀取預約紀錄，請重新查詢。',{exact:true});
+      await expect(lookupError).toBeVisible();
+      await bookingPanel.getByRole('button',{name:'重新查詢預約',exact:true}).click();
+      await expect(lookupError).toHaveCount(0);
+      await expect(withdrawalNotice).toBeVisible();
+    }
   }
   await voidBooking.getByText('先前提出的時段',{exact:true}).click();
   await expect(voidBooking.getByRole('listitem')).toHaveCount(1);
