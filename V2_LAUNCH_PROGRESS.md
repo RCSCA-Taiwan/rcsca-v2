@@ -1661,3 +1661,8 @@
 
 - 暫時查詢失敗時保留爭議草稿並暫停送出，重查成功後可接續。回報儲存後即使重查失敗，仍能看到送出確認。HTTP 401 或 403 時清除服務券、預約與草稿，恢復權限後可重新填報。
 - 提交 `af19a031d88783afbf9cec2f004460db66ede4f4` 通過 [資料庫 CI #746](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/52821033748) 與 [全站 CI #933](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/52821033506)，涵蓋隔離 Supabase 重播及手機驗收。整體加權工程估算維持 59.05%。
+
+## 2027-01-02 服務履約回報送出時清除失效權限資料
+
+- 手機隔離驗收模擬送出履約爭議時收到 HTTP 401，確認清除服務券、預約與草稿。重新查詢後可重新填報，並可在儲存成功但重查暫時失敗時查看送出確認。
+- 提交 `1d12b43015666dcad4a4e7d5a6dfa096c1143c01` 通過 [資料庫 CI #748](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/53168594609) 與 [全站 CI #935](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/53168594668)。整體加權工程估算維持 59.05%。
