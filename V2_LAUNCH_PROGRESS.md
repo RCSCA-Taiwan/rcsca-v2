@@ -1676,3 +1676,8 @@
 
 - 手機隔離驗收模擬場次查詢暫時失敗，確認舊名額與選擇操作會清除，成功重查後恢復。若預約已被拒絕為額滿，即使後續查詢失敗，也會保留額滿結果並提示重查。
 - 提交 `8d683dcabcd86940bd1ae5d5de8b724bf567ae16` 通過 [資料庫 CI #752](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/53183458879) 與 [全站 CI #939](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/53183458893)。整體加權工程估算維持 59.05%。
+
+## 2027-01-02 固定場次預約回應遺失後重試
+
+- 手機隔離驗收讓首筆預約實際寫入後中斷回應。會員重試時沿用原請求，後台只計入一個名額。撤回後名額釋出，原服務券與共享點數保留。
+- 提交 `f94a5989dd4bc1d040cf128eafa14bd377e1d32f` 通過 [資料庫 CI #754](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/53189987113) 與 [全站 CI #941](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/53189987074)。整體加權工程估算維持 59.05%。
