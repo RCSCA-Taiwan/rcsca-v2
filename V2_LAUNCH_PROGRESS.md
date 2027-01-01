@@ -1671,3 +1671,8 @@
 
 - 隔離手機驗收模擬撤回成功後，預約紀錄查詢收到 HTTP 503。畫面保留撤回確認並提示重新查詢，重查成功後清除讀取錯誤。服務券及已扣點數保持原狀。
 - 提交 `eeafb4710812adf26d6664984630d08a57ab330c` 通過 [資料庫 CI #750](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/53174372380) 與 [全站 CI #937](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/53174372320)。整體加權工程估算維持 59.05%。
+
+## 2027-01-02 固定場次名額重查
+
+- 手機隔離驗收模擬場次查詢暫時失敗，確認舊名額與選擇操作會清除，成功重查後恢復。若預約已被拒絕為額滿，即使後續查詢失敗，也會保留額滿結果並提示重查。
+- 提交 `8d683dcabcd86940bd1ae5d5de8b724bf567ae16` 通過 [資料庫 CI #752](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/53183458879) 與 [全站 CI #939](https://github.com/RCSCA-Taiwan/rcsca-v2/actions/runs/53183458893)。整體加權工程估算維持 59.05%。
