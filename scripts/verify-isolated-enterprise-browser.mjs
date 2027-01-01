@@ -1189,8 +1189,21 @@ try {
   await bookingCard.getByRole('button',{name:'查詢固定場次',exact:true}).click();
   await expect(bookingCard.getByText(/剩餘 3 名/)).toBeVisible();
   const pointsBeforeSlot=packingBalance();
+  const fixedBookingEndpoint='**/rest/v1/rpc/member_book_service_slot_v2';
+  let firstSlotRequest;
+  await packingPage.route(fixedBookingEndpoint,async route=>{
+    firstSlotRequest=route.request().postDataJSON();
+    const response=await route.fetch();
+    expect(response.ok()).toBeTruthy();
+    await route.abort();
+  },{times:1});
   packingPage.once('dialog',dialog=>dialog.accept());
   await bookingCard.getByRole('button',{name:'選擇場次',exact:true}).click();
+  await expect(bookingCard.getByText('預約狀態未確認，請重試原場次。',{exact:true})).toBeVisible();
+  await expect(bookingCard.getByRole('button',{name:'選擇場次',exact:true})).toBeDisabled();
+  const slotRetry=packingPage.waitForRequest(fixedBookingEndpoint);
+  await bookingCard.getByRole('button',{name:'重試原場次',exact:true}).click();
+  expect((await slotRetry).postDataJSON()).toEqual(firstSlotRequest);
   await expect(bookingCard.getByRole('button',{name:'撤回預約',exact:true})).toBeVisible();
   await fixedSlotPanel.getByRole('button',{name:'查詢可管理服務',exact:true}).click();
   await expect(fixedSlotRow).toContainText('已預約 1 / 3 名');
